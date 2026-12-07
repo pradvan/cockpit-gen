@@ -1296,6 +1296,8 @@ export function createCockpit(o = {}) {
     /** Clear all damage. */
     reset() { reset(); },
     /** The end of the ship. o.kind: "core", "chain", "shear", "impact" or "hulk" (otherwise one is picked from the seed); o.x, o.y: where it starts.
+     *  o.outside false: a game with its own world behind the glass. Nothing of hers is drawn outside the cockpit (parts, blasts,
+     *  pelts flying at us) and she does not roll (roll stays 0); the events still come so the game can make them happen.
      *  Plays out by itself over 2.6 to 4.8 s and ends at full black: events annihilate, explosion, eject, pelt, breach, powerdown, breakup, dark, gone.
      *  The view stays black until reset(). Returns the kind. */
     annihilate(o) { return AN.start(typeof o === "string" ? { kind: o } : o || {}); },

@@ -93,3 +93,35 @@ test("her lines burst behind the console as she fails: fluid on the glass", asyn
     assert.ok(got.every((k) => ["engine", "reactor", "hydraulics", "leak"].includes(k)));
   }
 });
+
+test("outside: false: nothing of hers is drawn outside and she does not roll, but every event still comes", async () => {
+  for (const kind of ANNIHILATIONS) {
+    const c = await make({ seed: 5 }), ev = []; for (const e of EVENTS) c.on(e, (d) => ev.push([e, d]));
+    let rolled = 0, parts = 0; c.annihilate({ kind, outside: false }); assert.equal(c.annihilation.outside, false);
+    for (let k = 0; k < 360 && c.annihilation.stage !== "gone"; k++) { c.step(); rolled = Math.max(rolled, Math.abs(c.roll)); parts = Math.max(parts, c._internals.AN_parts().length); }
+    const names = ev.map((e) => e[0]);
+    assert.equal(rolled, 0, kind + ": no roll"); assert.equal(parts, 0, kind + ": no parts drawn");
+    assert.ok(names.filter((n) => n === "eject").length >= 3, kind + ": eject still comes");
+    assert.ok(ev.every((e) => e[0] !== "eject" || (typeof e[1].part === "string" && e[1].x >= 0 && e[1].x <= 400)), kind + ": with its part");
+    assert.ok(ev.some((e) => e[0] === "explosion" && e[1].outside === true), kind + ": blasts on her hull still come");
+    assert.equal(names[names.length - 1], "gone"); assert.ok(black(c), kind + ": black at the end");
+    if (kind !== "hulk") assert.ok(ev.find((e) => e[0] === "breakup")[1].pieces >= 3, kind + ": the cockpit still breaks up");
+  }
+});
+
+test("outside: false: the chain's pelts still mark the glass, and the glass outside the cockpit stays the game's", async () => {
+  const c = await make({ seed: 5 }), pelts = []; c.on("pelt", (e) => pelts.push(e));
+  c.annihilate({ kind: "chain", outside: false });
+  for (let k = 0; k < 360 && c.annihilation.stage !== "gone"; k++) c.step();
+  assert.ok(pelts.length >= 1, "pelted");
+  // the same death with her outside drawn paints far more of the view during the meltdown than without it
+  const ink = async (outside) => { const d = await make({ seed: 9 }); d.annihilate({ kind: "chain", outside }); let n = 0;
+    for (let k = 0; k < 100; k++) { d.step(); const px = d.canvas.getContext("2d").getImageData(0, 0, 400, 200).data; for (let i = 3; i < px.length; i += 4) if (px[i]) n++; } return n; };
+  const own = await ink(true), game = await ink(false);
+  assert.ok(game < own, "less of the view is painted: " + game + " < " + own);
+});
+
+test("outside: false is the same pixels for the same seed and calls", async () => {
+  const shot = async () => { const c = await make({ seed: 99 }); c.annihilate({ kind: "impact", outside: false }); for (let k = 0; k < 60; k++) c.step(); return c.canvas.toBuffer("raw"); };
+  assert.ok((await shot()).equals(await shot()));
+});

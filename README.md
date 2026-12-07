@@ -168,6 +168,20 @@ tumbles the cockpit holds still and the world outside turns: `cockpit.roll` tell
 ends in the same dithered fade to black as boarding. Reduced motion skips the roll, the flash and the flying pieces
 and dissolves instead.
 
+A game that draws its own world behind the glass can make her end happen there instead:
+
+```js
+cockpit.annihilate({ kind: "shear", outside: false });
+cockpit.on("eject", (e) => throwInMyWorld(e.part));   // her parts: yours to throw, with your own physics
+cockpit.on("explosion", (e) => { if (e.outside) blastInMyWorld(e.size); });
+```
+
+With `outside: false` the engine draws none of her parts, the things from behind you, the blasts on her hull or the
+debris flying at the glass, and she does not roll (`cockpit.roll` stays 0): your camera falls the way your world says.
+Everything inside the cockpit plays as before (her lines bursting, the panes, the flash, the break-up or the hulk, the
+fade, "gone"), and every event still comes: `explosion` with `outside: true`, `eject` with the part, `pelt` (its mark
+is still left on the glass).
+
 ### Boarding and pop-out monitors
 
 ```js

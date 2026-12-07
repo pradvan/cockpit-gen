@@ -2446,7 +2446,28 @@ var CockpitGen = (() => {
       const kind = PLANS[o.kind] ? o.kind : pick3();
       const P = PLANS[kind], x = o.x ?? (kind === "impact" ? rnd() < 0.5 ? 40 + rnd() * 60 : 300 + rnd() * 60 : 120 + rnd() * 160), y = o.y ?? (kind === "core" ? 270 : kind === "impact" ? 80 + rnd() * 120 : 120 + rnd() * 80);
       const pal2 = palOf(K.ship()), sr = mulberry(rnd() * 1e9 | 0);
-      A = { kind, P, x: Math.round(x), y: Math.round(y), f: 0, stage: "meltdown", pal: pal2, sr, parts: [], bits: [], blasts: [], pieces: null, plan: [], roll: 0, vroll: 0, flash: 0, fadeLv: 0, done: false, sides: Math.sign(x - 200) || 1 };
+      A = {
+        kind,
+        P,
+        x: Math.round(x),
+        y: Math.round(y),
+        f: 0,
+        stage: "meltdown",
+        pal: pal2,
+        sr,
+        parts: [],
+        bits: [],
+        blasts: [],
+        pieces: null,
+        plan: [],
+        roll: 0,
+        vroll: 0,
+        flash: 0,
+        fadeLv: 0,
+        done: false,
+        sides: Math.sign(x - 200) || 1,
+        own: o.outside !== false
+      };
       booms = C.booms || (C.booms = boomFrames(K));
       tiles = C.tiles || (C.tiles = fadeTiles(K));
       if (P.breakup != null) A.cut = cutPlan();
@@ -2565,8 +2586,8 @@ var CockpitGen = (() => {
         Y = 120 + rnd() * 70;
       }
       const size = 0.8 + rnd() * 1.2;
-      A.blasts.push({ X, Y, z, t: 0, size });
-      for (let j = 0; j < 14; j++) {
+      if (A.own) A.blasts.push({ X, Y, z, t: 0, size });
+      if (A.own) for (let j = 0; j < 14; j++) {
         const a = rnd() * 6.28, v = 1 + rnd() * 3;
         A.bits.push({ X, Y, z, vX: Math.cos(a) * v, vY: Math.sin(a) * v, vz: (rnd() - 0.3) * 0.02, life: 0, max: 30 + rnd() * 40, hot: true });
       }
@@ -2616,6 +2637,11 @@ var CockpitGen = (() => {
           }
         }
       }
+      if (!A.own) {
+        const [sx2, sy2] = toScreen({ X, Y, z });
+        K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx2))), y: Math.round(Math.max(0, Math.min(H, sy2))) });
+        return;
+      }
       const slow = how === "drift" ? 0.25 : how === "slab" ? 0.55 : 1;
       const out = Math.sign(X) || 1;
       const p = { type, spr: PARTS[type](K, A.pal, A.sr), X, Y, z, vX: (out * (0.5 + rnd() * 2.5) + (how === "side" ? -A.sides * 1.5 : 0)) * slow, vY: (-1.2 - rnd() * 2.4) * slow, vz: (0.025 + rnd() * 0.045) * slow, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.25 * (how === "slab" ? 0.4 : 1), burn: type === "pod" || rnd() < 0.5, life: 0 };
@@ -2637,10 +2663,19 @@ var CockpitGen = (() => {
         if (K.glassAt(tx, ty)) break;
       }
       const z = 2.6, big2 = rnd() < 0.5;
+      if (!A.own) {
+        K.hit(big2 ? "collision" : "chip", tx, ty);
+        K.emit("pelt", { x: tx | 0, y: ty | 0, big: big2 });
+        return;
+      }
       A.parts.push({ type: big2 ? "plate" : "bit", spr: PARTS[big2 ? "plate" : "bit"](K, A.pal, A.sr), X: (tx - VPX) * 0.7, Y: (ty - VPY) * 0.7, z, vX: 0, vY: 0, vz: -0.05 - rnd() * 0.03, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.3, burn: rnd() < 0.5, life: 0, at: [tx, ty], big: big2 });
     }
     function rear(drift, wave) {
       const type = REAR[rnd() * REAR.length | 0], a = rnd() * 6.28, sx = VPX + Math.cos(a) * (230 + rnd() * 80), sy = VPY + Math.sin(a) * (170 + rnd() * 60);
+      if (!A.own) {
+        K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) });
+        return;
+      }
       const z = drift ? 0.7 + rnd() * 0.5 : 0.3 + rnd() * 0.35, k = drift ? 0.25 : wave ? 1.3 : 1;
       const p = { type, rear: true, spr: PARTS[type](K, A.pal, A.sr), X: (sx - VPX) * z, Y: (sy - VPY) * z, z, vX: Math.cos(a) * rnd() * 2 * k, vY: Math.sin(a) * rnd() * 2 * k, vz: (0.03 + rnd() * 0.06) * k, a: rnd() * 6.28, va: (rnd() - 0.5) * (drift ? 0.06 : 0.35), burn: !drift && rnd() < 0.7, life: 0 };
       A.parts.push(p);
@@ -2960,7 +2995,7 @@ var CockpitGen = (() => {
           cutRows(24);
         }
         while (A.plan.length && A.plan[0][0] <= A.f) A.plan.shift()[1]();
-        if (A.P.roll) {
+        if (A.P.roll && A.own) {
           A.vroll += A.P.roll * (A.kind === "hulk" ? 0.02 : 0.06) * A.sides;
           A.vroll = Math.max(-A.P.roll * 3, Math.min(A.P.roll * 3, A.vroll));
           A.roll += A.vroll;
@@ -2993,7 +3028,7 @@ var CockpitGen = (() => {
         drawFade();
       },
       get state() {
-        return A && { kind: A.kind, stage: A.stage, seconds: +(A.f / 60).toFixed(2), parts: A.parts.length, pieces: A.pieces ? A.pieces.length : 0, fade: A.fadeLv / 16 };
+        return A && { kind: A.kind, outside: A.own, stage: A.stage, seconds: +(A.f / 60).toFixed(2), parts: A.parts.length, pieces: A.pieces ? A.pieces.length : 0, fade: A.fadeLv / 16 };
       },
       clear() {
         A = null;
@@ -5623,6 +5658,8 @@ var CockpitGen = (() => {
         reset();
       },
       /** The end of the ship. o.kind: "core", "chain", "shear", "impact" or "hulk" (otherwise one is picked from the seed); o.x, o.y: where it starts.
+       *  o.outside false: a game with its own world behind the glass. Nothing of hers is drawn outside the cockpit (parts, blasts,
+       *  pelts flying at us) and she does not roll (roll stays 0); the events still come so the game can make them happen.
        *  Plays out by itself over 2.6 to 4.8 s and ends at full black: events annihilate, explosion, eject, pelt, breach, powerdown, breakup, dark, gone.
        *  The view stays black until reset(). Returns the kind. */
       annihilate(o2) {

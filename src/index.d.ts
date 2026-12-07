@@ -137,6 +137,16 @@ export interface CockpitEvents {
  *  off ahead, the glass goes pane by pane. shear: she snaps and rolls, the cockpit splits into a few big pieces. impact: one
  *  huge hit from a side. hulk: she dies in one piece, dark and rolling. */
 export type Annihilation = "core" | "chain" | "shear" | "impact" | "hulk";
+export interface AnnihilateOptions {
+  kind?: Annihilation;
+  /** Where it starts on the view (pixels). */ x?: number; y?: number;
+  /** false: a game drawing its own world behind the glass makes her outside happen there. The engine then draws none of
+   *  her parts thrown out ahead, the parts from behind us, the blasts on her hull or the debris flying at the glass, and
+   *  she does not roll (roll stays 0). Everything inside the cockpit is unchanged (bursts, panes, flash, break-up or hulk,
+   *  fade, gone) and every event still comes: explosion (outside true), eject (with the part), pelt (its mark is still
+   *  left on the glass). Default true. */
+  outside?: boolean;
+}
 export const ANNIHILATIONS: Annihilation[];
 
 export interface Cockpit {
@@ -206,13 +216,14 @@ export interface Cockpit {
   reset(): void;
   /** The end of the ship: one of five deaths (picked from the seed unless kind is given), starting at (x, y). Plays by itself
    *  for 2.6 to 4.8 s, her own parts thrown out ahead, and ends at full black ("gone"). A second call while it runs does nothing.
-   *  Returns the kind. Not kept by save(). */
-  annihilate(o?: Annihilation | { kind?: Annihilation; x?: number; y?: number }): Annihilation;
+   *  Returns the kind. Not kept by save(). With outside: false the engine draws nothing of hers outside the cockpit and
+   *  does not roll; every event still comes, for a game to make it happen in its own world. */
+  annihilate(o?: Annihilation | AnnihilateOptions): Annihilation;
   /** null, or the end under way. */
   /** How far she has tumbled during annihilate() (radians, shear and hulk). The cockpit holds still and the world outside
    *  turns: a game drawing its own world behind the glass rotates it by -roll about the middle of the view. 0 otherwise. */
   readonly roll: number;
-  readonly annihilation: null | { kind: Annihilation; stage: "meltdown" | "breakup" | "dark" | "gone"; seconds: number; parts: number; pieces: number; fade: number };
+  readonly annihilation: null | { kind: Annihilation; outside: boolean; stage: "meltdown" | "breakup" | "dark" | "gone"; seconds: number; parts: number; pieces: number; fade: number };
   /** The lasting damage as plain JSON; in-flight sparks, rings and shake are not kept. */
   save(): CockpitSave;
   /** Restore a save (switches to its ship). Throws on an unknown version. */

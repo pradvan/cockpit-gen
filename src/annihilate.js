@@ -7,6 +7,9 @@
 // Inside, her lines burst behind the console as she fails: engine oil, reactor coolant and hydraulic fluid sprayed over the glass.
 // Outside the glass her own parts (plates, girders, her guns, her nose, an engine pod, a dish) are thrown out ahead of us
 // and shrink away. Every death ends in the same dithered fade to black as boarding; "gone" is raised at full black.
+// outside: false is for a game that draws its own world behind the glass and makes her outside happen there: the engine
+// draws none of her parts, the things from behind us, the blasts on her hull or the debris flying at the glass, and she
+// does not roll, but every event still comes (explosion outside true, eject with the part, pelt with its mark on the glass).
 // The engine hands in a kernel (its drawing context, its hits and breaks); sound stays with the game (events only).
 import { W, H, BAYER, mulberry } from "./util.js";
 import { palOf } from "./door.js";
@@ -147,7 +150,8 @@ export function createAnnihilation(K) {
     const kind = PLANS[o.kind] ? o.kind : pick();
     const P = PLANS[kind], x = o.x ?? (kind === "impact" ? (rnd() < 0.5 ? 40 + rnd() * 60 : 300 + rnd() * 60) : 120 + rnd() * 160), y = o.y ?? (kind === "core" ? 270 : kind === "impact" ? 80 + rnd() * 120 : 120 + rnd() * 80);
     const pal = palOf(K.ship()), sr = mulberry((rnd() * 1e9) | 0);
-    A = { kind, P, x: Math.round(x), y: Math.round(y), f: 0, stage: "meltdown", pal, sr, parts: [], bits: [], blasts: [], pieces: null, plan: [], roll: 0, vroll: 0, flash: 0, fadeLv: 0, done: false, sides: Math.sign(x - 200) || 1 };
+    A = { kind, P, x: Math.round(x), y: Math.round(y), f: 0, stage: "meltdown", pal, sr, parts: [], bits: [], blasts: [], pieces: null, plan: [], roll: 0, vroll: 0, flash: 0, fadeLv: 0, done: false, sides: Math.sign(x - 200) || 1,
+      own: o.outside !== false }; // outside false: the game makes her outside happen in its own world (events only, no roll)
     booms = C.booms ||= boomFrames(K); tiles = C.tiles ||= fadeTiles(K);
     if (P.breakup != null) A.cut = cutPlan();
     schedule(A);
@@ -202,8 +206,8 @@ export function createAnnihilation(K) {
     else if (how === "side") { z = 1.1 + rnd() * 0.6; X = A.sides * (150 + rnd() * 120); Y = 20 + rnd() * 150; }
     else if (how === "far") { z = 2.4 + rnd() * 1.4; X = (rnd() - 0.5) * 260; Y = 100 + rnd() * 80; }
     else { z = 1.2 + rnd() * 1.2; X = (rnd() - 0.5) * 300; Y = 120 + rnd() * 70; }
-    const size = 0.8 + rnd() * 1.2; A.blasts.push({ X, Y, z, t: 0, size });
-    for (let j = 0; j < 14; j++) { const a = rnd() * 6.28, v = 1 + rnd() * 3; A.bits.push({ X, Y, z, vX: Math.cos(a) * v, vY: Math.sin(a) * v, vz: (rnd() - 0.3) * 0.02, life: 0, max: 30 + rnd() * 40, hot: true }); }
+    const size = 0.8 + rnd() * 1.2; if (A.own) A.blasts.push({ X, Y, z, t: 0, size });
+    if (A.own) for (let j = 0; j < 14; j++) { const a = rnd() * 6.28, v = 1 + rnd() * 3; A.bits.push({ X, Y, z, vX: Math.cos(a) * v, vY: Math.sin(a) * v, vz: (rnd() - 0.3) * 0.02, life: 0, max: 30 + rnd() * 40, hot: true }); }
     if (how !== "far") { K.shake(Math.round(6 / z + 2)); K.hurt(8); }
     const [sx, sy] = toScreen({ X, Y, z }); K.emit("explosion", { x: Math.round(sx), y: Math.round(sy), size: +(size / z).toFixed(2), outside: true });
     if (how !== "far" && rnd() < 0.7) eject(how === "walk" ? null : how);
@@ -219,6 +223,7 @@ export function createAnnihilation(K) {
       else if (how === "side") { X = A.sides * (220 + rnd() * 60); Y = 40 + rnd() * 160; }
       else { X = (rnd() - 0.5) * 420; Y = 175 + rnd() * 50; if (rnd() < 0.3) { X = (rnd() < 0.5 ? -1 : 1) * 240; Y = 60 + rnd() * 120; } }
     }
+    if (!A.own) { const [sx, sy] = toScreen({ X, Y, z }); K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) }); return; } // the game throws it in its own world
     const slow = how === "drift" ? 0.25 : how === "slab" ? 0.55 : 1;
     const out = Math.sign(X) || 1;
     const p = { type, spr: PARTS[type](K, A.pal, A.sr), X, Y, z, vX: (out * (0.5 + rnd() * 2.5) + (how === "side" ? -A.sides * 1.5 : 0)) * slow, vY: (-1.2 - rnd() * 2.4) * slow, vz: (0.025 + rnd() * 0.045) * slow, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.25 * (how === "slab" ? 0.4 : 1), burn: type === "pod" || rnd() < 0.5, life: 0 };
@@ -230,10 +235,12 @@ export function createAnnihilation(K) {
     const g = K.panes().filter((p) => !K.blown(p.i) && !K.failing(p.i)); if (!g.length) return;
     let tx = 0, ty = 0; for (let k = 0; k < 40; k++) { tx = 30 + rnd() * 340; ty = 20 + rnd() * 220; if (K.glassAt(tx, ty)) break; }
     const z = 2.6, big = rnd() < 0.5;
+    if (!A.own) { K.hit(big ? "collision" : "chip", tx, ty); K.emit("pelt", { x: tx | 0, y: ty | 0, big }); return; } // no piece flies at us: only its mark on the glass
     A.parts.push({ type: big ? "plate" : "bit", spr: PARTS[big ? "plate" : "bit"](K, A.pal, A.sr), X: (tx - VPX) * 0.7, Y: (ty - VPY) * 0.7, z, vX: 0, vY: 0, vz: -0.05 - rnd() * 0.03, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.3, burn: rnd() < 0.5, life: 0, at: [tx, ty], big });
   }
   function rear(drift, wave) { // a piece of her from behind the camera: close and huge at the edge, then away past us and shrinking ahead
     const type = REAR[(rnd() * REAR.length) | 0], a = rnd() * 6.28, sx = VPX + Math.cos(a) * (230 + rnd() * 80), sy = VPY + Math.sin(a) * (170 + rnd() * 60);
+    if (!A.own) { K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) }); return; }
     const z = drift ? 0.7 + rnd() * 0.5 : 0.3 + rnd() * 0.35, k = drift ? 0.25 : wave ? 1.3 : 1;
     const p = { type, rear: true, spr: PARTS[type](K, A.pal, A.sr), X: (sx - VPX) * z, Y: (sy - VPY) * z, z, vX: Math.cos(a) * rnd() * 2 * k, vY: Math.sin(a) * rnd() * 2 * k, vz: (0.03 + rnd() * 0.06) * k, a: rnd() * 6.28, va: (rnd() - 0.5) * (drift ? 0.06 : 0.35), burn: !drift && rnd() < 0.7, life: 0 };
     A.parts.push(p); K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) });
@@ -397,7 +404,7 @@ export function createAnnihilation(K) {
       A.f++;
       if (A.P.breakup != null && !A.pieces) { bigOne(); cutRows(24); }
       while (A.plan.length && A.plan[0][0] <= A.f) A.plan.shift()[1]();
-      if (A.P.roll) { A.vroll += A.P.roll * (A.kind === "hulk" ? 0.02 : 0.06) * A.sides; A.vroll = Math.max(-A.P.roll * 3, Math.min(A.P.roll * 3, A.vroll)); A.roll += A.vroll; }
+      if (A.P.roll && A.own) { A.vroll += A.P.roll * (A.kind === "hulk" ? 0.02 : 0.06) * A.sides; A.vroll = Math.max(-A.P.roll * 3, Math.min(A.P.roll * 3, A.vroll)); A.roll += A.vroll; }
       if (A.stage === "meltdown" && A.f % 9 === 0) K.shake(A.kind === "hulk" ? 2 : Math.min(14, 3 + A.f / 12));
       stepOutside(!!A.pieces);
     },
@@ -406,7 +413,7 @@ export function createAnnihilation(K) {
     drawBroken() { if (!A) return; drawBroken(); },
     /** Over the whole cockpit: the fire she ignites in (a beat before the break-up), the flash, the fade. */
     drawTop() { if (!A) return; if (A.pre && !A.pieces) { if (!A.snap) A.snap = K.canvasOf(W, H); const c = A.snap.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.drawImage(K.view, 0, 0); vx.setTransform(1, 0, 0, 1, 0, 0); while (big.length < BIG_N) bigOne(); drawBloom(); } drawFlash(); drawFade(); },
-    get state() { return A && { kind: A.kind, stage: A.stage, seconds: +(A.f / 60).toFixed(2), parts: A.parts.length, pieces: A.pieces ? A.pieces.length : 0, fade: A.fadeLv / 16 }; },
+    get state() { return A && { kind: A.kind, outside: A.own, stage: A.stage, seconds: +(A.f / 60).toFixed(2), parts: A.parts.length, pieces: A.pieces ? A.pieces.length : 0, fade: A.fadeLv / 16 }; },
     clear() { A = null; },
     /** Test access. */
     get _parts() { return A ? A.parts : []; }, get _pieces() { return A ? A.pieces : null; },
