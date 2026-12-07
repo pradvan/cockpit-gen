@@ -20,7 +20,6 @@
   #view { width: min(100%, calc((100vh - 16px) * 4 / 3)); aspect-ratio: 4 / 3; image-rendering: pixelated; display: block; cursor: crosshair; }
   #panel { overflow-y: auto; border-left: 1px solid #1e2433; padding: 6px 10px 16px; }
   .sec { padding: 8px 0 10px; border-bottom: 1px solid #1a1f2c; }
-  .pin { position: sticky; top: -6px; z-index: 1; background: #0b0c10; padding-top: 10px; }
   .sec h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #7f8bab; }
   .row, .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .row + .row { margin-top: 6px; }
@@ -45,14 +44,14 @@
 <body>
 <div id="stage"><canvas id="view" width="400" height="300"></canvas></div>
 <aside id="panel">
-  <div class="sec pin"><div class="row"><button id="blowout" class="go">Blow out a window</button><button id="repair">Repair</button><button id="reset">Reset</button></div></div>
   <div class="sec"><h3>Ship</h3><div class="grp" id="ships"></div></div>
   <div class="sec"><h3>Hit (click the view to fire there)</h3>
     <div class="row"><button data-w="bullet" class="on">Bullet</button><button data-w="laser">Laser</button><button data-w="missile">Missile</button><button data-w="collision">Collision</button><button data-w="chip">Chip</button><button data-w="scrape">Scrape</button></div>
     <div class="row"><select id="look" title="Which look the next hit takes"></select><button id="pepper">Pepper the glass</button><button id="hurt">Hurt</button></div></div>
   <div class="sec"><h3>Modules and fire</h3>
     <div class="row"><button id="engine">Engine (oil)</button><button id="reactor">Reactor (coolant)</button><button id="hydraulics">Hydraulics</button><button id="leak">Leak</button><select id="flook" title="Which look the next burst takes"></select></div>
-    <div class="row"><button id="fire">Fire</button><select id="fuel" title="What the next fire burns"></select></div></div>
+    <div class="row"><button id="fire">Fire</button><select id="fuel" title="What the next fire burns"></select></div>
+    <div class="row"><button id="blowout" class="go">Blow out a window</button><button id="repair">Repair</button><button id="reset">Reset</button></div></div>
   <div class="sec"><h3>Cockpit</h3>
     <div class="row"><div class="slider"><span>Hull</span><input id="hull" type="range" min="0" max="100" value="100"><b id="hullV">100%</b></div></div>
     <div class="row"><div class="slider"><span>Energy</span><input id="energy" type="range" min="0" max="100" value="100"><span></span></div></div>
