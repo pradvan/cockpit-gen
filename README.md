@@ -1,0 +1,194 @@
+# cockpit-gen
+
+**Pixel-art spaceship cockpits that take damage the moment you are hit.** Four hand-tuned cockpits, drawn entirely by
+code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, sparking instruments,
+ceiling wires that drop, smoke that fills the cabin, a console of real switches and screens that boots from cold,
+and a repair rig that welds it all back together. One file, no dependencies, drop it over any 2D game.
+
+![The Takoma in a fight](docs/fight.gif)
+
+## Why this exists
+
+I have been building these cockpits for years. They started life as the view out of a space game I have been
+working on for a long time, and every time I came back to them I made them a little better: proper window
+shapes, then damage you can see the instant it lands, then fire and smoke and oil, instruments that break one by
+one, a full kit of switches, screens and lamps, power that boots up from cold and dark, a crew that mends what
+breaks. Slowly it grew into an engine of its own.
+
+Now I want other people to have it. Use it in your game, take it apart, tell me what is missing, and help me keep
+improving it. Issues, ideas and pull requests are all welcome (see [Contributing](#contributing)).
+
+## See it
+
+**Four ships, four cockpits.** Each one is drawn from its ship's own palette and frame style: the copper Civix, the
+blue Takoma with its hex panes, the Silvrado, and the brass Aurum.
+
+![The four cockpits](docs/ships.png)
+
+**Damage builds up where it lands.** Clean, a few laser hits, a hard fight with a wrecked radar and a burning engine,
+then a blown pane with the cabin venting and the hull nearly gone.
+
+![Damage building up on one cockpit](docs/damage.png)
+
+**Cold and dark to lit.** Power on runs a boot sequence: a lamp test across the panel, screens rolling in behind a
+bright line, needles sweeping full scale and back.
+
+![Power from cold](docs/power.png)
+
+**The crew at work.** Guns flash from mounts measured on each ship's own frame, debris scuffs the glass, broken
+instruments get brackets and mend bars, and the repair rig rides a rail along the top of the frame to weld them.
+Under a quarter hull the edge of your sight pulses red.
+
+![Guns, the repair rig and mend bars](docs/crew.png)
+
+**Boarding.** Pick your ship at the dock: each one stands side on in her own colours and hull shape. Board her and
+the view closes on her side door, which opens its own way: Civix's plug door pushes in and slides aside, Takoma's
+toothed blast doors pull their bars and part, Silvrado's iris turns open, Aurum's arched doors swing inward onto a
+carpet. You step into her corridor, lit by her own lamps, it goes dark, and you wake in her cockpit.
+
+![The four ships at the dock](docs/dock.png)
+
+![Four doors opening](docs/doors.png)
+
+Every picture here is rendered by the engine itself: `node scripts/showcase.mjs` makes them again.
+
+## Try it
+
+```
+git clone <this repo>
+cd cockpit-gen
+npm install
+npm run bundle
+```
+
+Then open `playground.html` straight from disk, or try it online at https://pradvan.github.io/cockpit-gen/. Pick a ship, pick a weapon, click the view to fire there. The rows
+of buttons spill fluids, start fires, repair, save and load, fire the guns, send the rig and board a ship from the dock; in the
+kit layout a click throws the switch under it.
+
+## Use it in a game
+
+Copy `bundle/cockpit.mjs` (an ES module) or `bundle/cockpit.js` (a classic script that sets `window.CockpitGen`)
+into your game, with `bundle/cockpit.d.ts` for types. That one file holds the engine, every ship's glass map and all
+its art. Your game does not need to depend on this repo.
+
+```js
+import { createCockpit } from "./cockpit.mjs";
+
+const cockpit = createCockpit({ ship: "cockpit6", seed: 1234, layout: "kit" });
+await cockpit.ready;
+
+// every frame: advance by real time, then draw the 400x300 canvas over your game (scale with nearest neighbour)
+cockpit.update(dtMs);
+ctx.imageSmoothingEnabled = false;
+ctx.drawImage(cockpit.canvas, 0, 0, 800, 600);
+
+// your game owns the numbers
+cockpit.set({ hull: 0.42, energy: 0.8, power: true });
+cockpit.setReadings({ engine: 0.6, weapon: 0.3, heading: 270 });
+cockpit.setModules({ weapon: "destroyed", cargo: null }); // null = not fitted
+
+// and the damage
+cockpit.hitFrom("missile", Math.atan2(dy, dx)); // or cockpit.hit("bullet", x, y)
+cockpit.hit("chip", x, y); cockpit.hit("scrape", x, y, angle); // light knocks: a pit, a scratch along angle
+cockpit.hit("bullet", x, y, angle, { variant: "glance" }); // every mark has several looks (MARK_VARIANTS); omit it and the seed picks
+cockpit.moduleHit("engine", { variant: "gob" }); // oil, coolant and hydraulic bursts too (FLUID_VARIANTS)
+cockpit.fire({ module: "engine" }); // burns its module's fuel: oil (black smoke), electric (blue arcs), chemical (green)
+cockpit.hitInstrument("weapon");
+cockpit.on("instrument", (e) => console.log(e.module, e.condition));
+
+// save it with your game: plain JSON
+const saved = cockpit.save(); await cockpit.load(saved);
+```
+
+How it behaves:
+
+- **You own time.** `update(dt)` runs whole 60 Hz frames. There is no `requestAnimationFrame`, `Math.random` or
+  clock inside, so the same seed and the same calls give the same pixels. Good for replays, tests and netcode.
+- **The glass is see-through.** Intact glass is transparent, so whatever your game draws behind the canvas shows
+  through it. `background: "space"` draws a placeholder starfield for demos.
+- **Your game decides.** By default the game sets the hull and the engine only shows it; `ownHull: true` lets hits
+  lower it by themselves. `ownFires: false` hands fires to your game: `fire({ module })` and `extinguish(id)`.
+- **Room for your keys.** `foot: false` leaves off the console's foot strip (the chrome, brass or hazard trim along the
+  bottom edge), for a game that puts its own keys there.
+- **Accessible.** `motion: "reduced"` turns off the hit kick, the edge flash and pulse, recoil and every shake.
+- **Saves are small.** A badly hurt cockpit saves to about 30 KB of JSON: marks and instrument damage are stored as
+  seeds and redrawn, fluid layers are run-length encoded.
+- **Fast.** In Node with node-canvas (software rendering), a frame costs about 1 to 2.5 ms clean and 5 ms heavily
+  damaged. `test/perf.test.mjs` fails if it creeps past the budget.
+- **Runs in Node too.** Pass `env: { createCanvas, createImageData, loadImage }` from the `canvas` package.
+
+The whole API, with a comment on every call, is in [`src/index.d.ts`](src/index.d.ts).
+
+### The kit layout
+
+`layout: "kit"` replaces the bottom console with instruments set into slots round each ship's frame, drawn in the
+frame's own style: a guarded POWER MASTER, a CAUTION panel, NAV, a round RADAR with its range knob, a yaw stick, a
+throttle lever with four notches, two multi-function displays with bezel buttons, and a WEAPONS panel with a guarded
+MASTER ARM. `controls()` gives you their hit areas, `setControls()` animates them, and `setScreens()` lets you paint
+your own pictures onto every screen. `layout: "classic"` keeps the original console.
+
+```js
+cockpit.setScreens({ radar(ctx, w, h, info) { /* your radar, at the screen's own size */ } });
+cockpit.setControls({ masterGuard: 1, master: 1, throttle: 2, selector: 1 });
+cockpit.set({ power: true }); // runs the boot sequence; cockpit.booting is true meanwhile
+```
+
+### Guns, crew and the rig
+
+```js
+cockpit.recoil(3);                 // your own guns shake the seat (cockpit.jolt is this frame's offset)
+cockpit.muzzle(0);                 // the left gun fires
+const { guns, nose } = cockpit.mounts(); // start your tracers and beams here
+cockpit.emitter(true);             // the emitter under the nose
+cockpit.scuff(x, y);               // debris ticks off the canopy
+cockpit.hurt(16);                  // a red flash round the edge
+cockpit.setWork([{ module: "engine", t: 2, need: 5, live: true }], { brackets: true }); // mend bars and the welder
+cockpit.rig({ x, y, spark: 6 });   // the repair rig works at (x, y); rig(null) puts it away
+```
+
+### Boarding and pop-out monitors
+
+```js
+const entry = createEntry({ ship: "cockpit6" });   // the dock, her door, her corridor, dark, the cockpit
+entry.on("vent", () => playSound("hiss"));        // select, board, unlock, vent, move, open, dark, aboard: your sounds
+canvas.onclick = (e) => entry.press(x, y);        // arrows, BOARD or her door; while boarding a tap skips to the fade
+if (entry.step(dt) === "aboard") startGame(entry.ship); // the view is black: start behind it
+if (entry.covers) entry.draw(ctx, { best: 1200 });
+else { drawGame(ctx); entry.draw(ctx); }           // the cockpit fades up out of the dark
+
+const pop = createPopout({ ship: "cockpit6" }); // a monitor that swings in on arms, in the ship's colours
+pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content });
+```
+
+## How the art is made
+
+Nothing here is a hand-painted sprite sheet. `cockpits.cjs` draws every cockpit at 400x300 from a distance field of
+its window shapes: a fixed palette per ship, ordered (Bayer) dither, light from the top left, bevels, outlines, cast
+shadows, hex bolts or rivets, then scales 4x with nearest neighbour. The engine paints damage, fire, fluids,
+instruments and the kit the same way at run time.
+
+```
+npm install
+pip install -r requirements.txt
+npm run build      # masks -> distance field -> cockpit art -> embedded bundle
+npm test           # a fresh build must reproduce art/ pixel for pixel, then the engine tests and the perf budget
+```
+
+The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the kit layout), `extras.js` (guns, crew, rig),
+`entry.js` and `door.js` (boarding), `popout.js`, `data.js` (every table: ships, palettes, slots, weapons). `src/assets.js` is generated.
+
+## Roadmap
+
+- **New window shapes** drawn entirely in code.
+- More ships, and a way to define your own.
+
+Ideas beyond these are welcome: open an issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). In short: run `npm test` before a pull request, keep the pixel style (fixed
+palettes, dither, no smoothing), and keep the engine free of clocks and randomness it does not own.
+
+## Licence
+
+[MIT](LICENSE). Use it in anything, free or commercial; keep the copyright notice.

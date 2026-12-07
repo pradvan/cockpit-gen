@@ -1,0 +1,56 @@
+# Window masks for the cockpit art (see README.md).
+#   python prep.py --extract <dir with old cockpitN_on.png>   one-time: original art -> masks/<ck>_glass.png
+#   python prep.py <outdir>                                    masks/*.png -> <outdir>/masks.json (field for cockpits.cjs)
+# The masks keep the exact window shapes of the original cockpit PNGs, cropped
+# (cover, centred) at the 400x300 art resolution. White = glass.
+import sys, os, json, numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+HERE = os.path.dirname(os.path.abspath(__file__)); W, H = 400, 300
+SHIPS = ["cockpit1", "cockpit6", "cockpit4", "cockpit5"]
+
+def extract(src):
+    for ck in SHIPS:
+        im = Image.open(os.path.join(src, f"{ck}_on.png")).convert("RGBA")
+        s = max(W / im.width, H / im.height)
+        a = im.getchannel("A").resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+        l, t = (a.width - W) // 2, (a.height - H) // 2
+        a = nd.gaussian_filter(np.asarray(a.crop((l, t, l + W, t + H)), float) / 255, 0.8)
+        glass = a < 0.5
+        for mask in (glass, ~glass):  # drop specks: tiny islands of either kind
+            lab, n = nd.label(mask)
+            for i, sz in enumerate(nd.sum(mask, lab, range(1, n + 1)), 1):
+                if sz < 60: glass[lab == i] = not glass[lab == i][0]
+        if ck == "cockpit5":  # square the bottom at the monitor tops (monitors return in the overlay), keep one window
+            glass[222:, :] = False
+            lab, n = nd.label(glass)
+            glass = lab == (np.argmax(nd.sum(glass, lab, range(1, n + 1))) + 1)
+            disk = np.hypot(*np.mgrid[-4:5, -4:5]) <= 4  # smooth the pillar nubs out of the edges
+            glass = nd.binary_opening(nd.binary_closing(glass, disk), disk)
+        os.makedirs(os.path.join(HERE, "masks"), exist_ok=True)
+        Image.fromarray((glass * 255).astype("uint8")).save(os.path.join(HERE, "masks", f"{ck}_glass.png"))
+        print(ck, "glass %", round(glass.mean() * 100, 1))
+
+def field(out):
+    res = {}
+    for ck in SHIPS:
+        glass = np.asarray(Image.open(os.path.join(HERE, "masks", f"{ck}_glass.png"))) > 127
+        lab, n = nd.label(glass)
+        sizes = nd.sum(glass, lab, range(1, n + 1))
+        remap = np.zeros(n + 1, int) - 1
+        for k, lbl in enumerate(np.argsort(-sizes) + 1): remap[lbl] = k  # pane 0 = the main window
+        pid = remap[lab]
+        d, (iy, ix) = nd.distance_transform_edt(~glass, return_indices=True)
+        yy, xx = np.mgrid[0:H, 0:W]
+        nx, ny = nd.gaussian_filter((xx - ix).astype(float), 1.2), nd.gaussian_filter((yy - iy).astype(float), 1.2)
+        ln = np.hypot(nx, ny) + 1e-6
+        res[ck] = {"d": np.round(np.where(glass, -1.0, d - 0.5), 2).ravel().tolist(),
+                   "nx": np.round(nx / ln, 3).ravel().tolist(), "ny": np.round(ny / ln, 3).ravel().tolist(),
+                   "pane": np.where(glass, pid, pid[iy, ix]).ravel().tolist(), "panes": int(n)}
+    os.makedirs(out, exist_ok=True)
+    json.dump(res, open(os.path.join(out, "masks.json"), "w"))
+    print("wrote", os.path.join(out, "masks.json"))
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--extract": extract(sys.argv[2])
+    else: field(sys.argv[1])

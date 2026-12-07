@@ -1,0 +1,55 @@
+{
+  "name": "cockpit-gen",
+  "version": "0.1.0",
+  "description": "Pixel-art spaceship cockpits that take damage as you are hit: cracking glass, fire, smoke, broken instruments, a switch-and-screen console and a repair rig. One file, no dependencies.",
+  "keywords": [
+    "pixel-art",
+    "cockpit",
+    "spaceship",
+    "gamedev",
+    "canvas",
+    "damage",
+    "retro",
+    "game-ui"
+  ],
+  "author": "Philip Radvan",
+  "license": "MIT",
+  "homepage": "https://pradvan.github.io/cockpit-gen/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradvan/cockpit-gen.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "private": true,
+  "type": "module",
+  "main": "bundle/cockpit.mjs",
+  "module": "bundle/cockpit.mjs",
+  "types": "bundle/cockpit.d.ts",
+  "exports": {
+    ".": {
+      "types": "./bundle/cockpit.d.ts",
+      "import": "./bundle/cockpit.mjs",
+      "default": "./bundle/cockpit.mjs"
+    }
+  },
+  "files": [
+    "bundle/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "python prep.py out && node cockpits.cjs out && python pack.py out && npm run embed && npm run bundle",
+    "embed": "node scripts/embed.mjs",
+    "bundle": "node scripts/bundle.mjs",
+    "test": "npm run test:unit && npm run test:perf",
+    "showcase": "node scripts/showcase.mjs",
+    "test:unit": "npm run bundle && node --test test/art.test.mjs test/engine.test.mjs test/game-api.test.mjs test/kit.test.mjs test/extras.test.mjs test/port.test.mjs test/entry.test.mjs test/variety.test.mjs",
+    "test:perf": "node --test test/perf.test.mjs"
+  },
+  "devDependencies": {
+    "canvas": "^3.2.0",
+    "esbuild": "^0.28.2"
+  }
+}

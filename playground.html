@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cockpit damage lab</title>
+<!-- Open this file straight from disk. An art round for the cockpit damage rethink (memory: cockpit-damage-rethink):
+     hits leave instant marks where they land (on the glass: bullet holes, laser burns, missile and collision cracks;
+     on the frame: punched holes with loose live wires, scorches, torn plates, dents), module hits splash their fluid
+     (on the glass, and engine oil also on the screen / HUD), panes craze and blow out, fires burn (pixel flames with
+     gravity, a fireball in zero-G, snuffed out when a pane blows) and the cabin fills with smoke that streams out of
+     a blown pane. Everything is drawn on the 400x300 grid of the cockpit art.
+     The cockpit itself is the engine in bundle/cockpit.js (source in src/); this page is only its controls.
+     Click the view to fire the selected weapon there. -->
+<style>
+  body { margin: 0; background: #0b0c10; color: #cfd6e4; font: 13px system-ui, sans-serif; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 12px; }
+  .grp { display: flex; gap: 4px; align-items: center; }
+  .grp > span { opacity: .6; margin-right: 2px; }
+  label { display: flex; gap: 6px; align-items: center; }
+  input[type=range] { width: 110px; }
+  button { background: #1e2433; color: #cfd6e4; border: 1px solid #39425a; padding: 4px 9px; cursor: pointer; }
+  button.on { background: #3a4a6e; border-color: #7f93c4; }
+  #wrap { width: min(100vw, calc((100vh - 84px) * 4 / 3)); margin: 0 auto; }
+  #view { width: 100%; aspect-ratio: 4 / 3; image-rendering: pixelated; display: block; cursor: crosshair; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="grp" id="ships"></div>
+  <div class="grp"><span>Hit</span><button data-w="bullet" class="on">Bullet</button><button data-w="laser">Laser</button><button data-w="missile">Missile</button><button data-w="collision">Collision</button><button data-w="chip">Chip</button><button data-w="scrape">Scrape</button><select id="look" title="Which look the next hit takes"></select></div>
+  <div class="grp"><span>Module</span><button id="engine">Engine (oil)</button><button id="reactor">Reactor (coolant)</button><button id="hydraulics">Hydraulics</button><button id="leak">Leak</button><select id="flook" title="Which look the next burst takes"></select><button id="fire">Fire</button><select id="fuel" title="What the next fire burns"></select></div>
+  <button id="repair">Repair</button><button id="reset">Reset</button><button id="save">Save</button><button id="load">Load</button>
+  <label>Hull <input id="hull" type="range" min="0" max="100" value="100"><b id="hullV">100%</b></label>
+  <label>Energy <input id="energy" type="range" min="0" max="100" value="100"></label>
+  <label><input id="power" type="checkbox" checked> Power</label><label><input id="quick" type="checkbox"> Quick boot</label>
+  <label><input id="hud" type="checkbox"> Mock HUD</label>
+</div>
+<div class="bar"><div class="grp" id="layout"></div><div class="grp" id="fitted"></div><div class="grp" id="monstyle"></div></div>
+<div class="bar" id="kitbar"><div class="grp" id="ctl"></div><div class="grp" id="caution"></div></div>
+<div class="bar"><div class="grp" id="cond"></div></div>
+<div class="bar"><div class="grp"><span>Crew</span><button id="guns">Fire guns</button><button id="cutter">Cutter</button><button id="pepper">Pepper the glass</button><button id="hurt">Hurt</button><button id="rigmode">Rig: click an instrument</button><label><input id="brackets" type="checkbox"> Brackets on what is broken</label><button id="airlock">Board</button><button id="popout">Monitor</button></div></div>
+<div id="wrap"><canvas id="view" width="400" height="300"></canvas></div>
+<script src="bundle/cockpit.js"></script>
+<script>
+"use strict";
+const { createCockpit, createEntry, createPopout, MODULES, MODULE_LABELS, SHIPS, STYLES, MON_STYLES, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS } = window.CockpitGen;
+const $ = (id) => document.getElementById(id), view = $("view"), vx = view.getContext("2d");
+const cp = createCockpit({ background: "space", ownHull: true });
+let weapon = "bullet", fitted = new Set(MODULES), mon = null;
+// kit layout: what the controls show (a game would set these from its own state), the caution lamps, module conditions
+const ctl = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0 };
+const SPAN = { selector: 4, throttle: 4, range: 2 }, caution = Object.fromEntries(CAUTIONS.map((k) => [k, 0])), cond = {};
+
+// mock HUD: stands in for the game's HUD, which draws in front of the cockpit
+const hudC = document.createElement("canvas"); hudC.width = 400; hudC.height = 300;
+(() => { const c = hudC.getContext("2d"), box = (x, y, w, h) => { c.fillStyle = "#0b0f14"; c.fillRect(x, y, w, h); c.fillStyle = "#2a3646"; c.fillRect(x, y, w, 1); c.fillRect(x, y + h - 1, w, 1); c.fillRect(x, y, 1, h); c.fillRect(x + w - 1, y, 1, h); };
+  box(0, 0, 400, 11); box(6, 252, 118, 44); box(276, 252, 118, 44);
+  c.fillStyle = "#3fbf6a"; for (const [x, y] of [[12, 258], [12, 266], [12, 274], [282, 258], [282, 266], [282, 274], [6, 4], [300, 4]]) for (let k = 0; k < 14; k++) if (k % 5 !== 4) c.fillRect(x + k * 3, y, 2, 2);
+  c.fillStyle = "#e8b030"; c.fillRect(12, 284, 70, 3); c.fillStyle = "#c83a2a"; c.fillRect(282, 284, 40, 3); })();
+
+function row(id, label, items, isOn, click) { const r = $(id); r.innerHTML = "<span>" + label + "</span>";
+  for (const [k, text] of items) { const b = document.createElement("button"); b.textContent = text; b.dataset.k = k; b.classList.toggle("on", isOn(k)); b.onclick = () => { click(k); row(id, label, items, isOn, click); }; r.append(b); } }
+function rows() {
+  row("ships", "", Object.entries(SHIPS).map(([k, s]) => [k, s.name]), (k) => k === cp.ship, (k) => { cp.setShip(k); mon = null; cp.setModules(Object.fromEntries(MODULES.map((m) => [m, fitted.has(m) ? "new" : null])), true); rows(); });
+  row("fitted", "Fitted", MODULES.map((m) => [m, MODULE_LABELS[m]]), (m) => fitted.has(m), (m) => { fitted.has(m) ? fitted.delete(m) : fitted.add(m); cp.setModules({ [m]: fitted.has(m) ? "new" : null }); });
+  row("layout", "Layout", [["classic", "Classic"], ["kit", "Kit"]], (k) => k === cp.layout, (k) => { cp.setLayout(k); rows(); });
+  $("kitbar").style.display = cp.layout === "kit" ? "" : "none";
+  row("ctl", "Controls", Object.keys(ctl).map((k) => [k, k + " " + ctl[k]]), (k) => !!ctl[k], (k) => { cycle(k); rows(); });
+  row("caution", "Caution", CAUTIONS.map((k) => [k, k + (caution[k] ? " " + ["", "amber", "red"][caution[k]] : "")]), (k) => !!caution[k], (k) => { caution[k] = (caution[k] + 1) % 3; cp.setReadings({ caution: { [k]: caution[k] } }); rows(); });
+  const cr = $("cond"); cr.innerHTML = "<span>Condition</span>";
+  for (const m of MODULES) { const sel = document.createElement("select"); sel.title = MODULE_LABELS[m];
+    for (const v of ["new", "malfunctioning", "destroyed"]) sel.add(new Option(MODULE_LABELS[m] + ": " + v, v)); sel.value = cond[m] || "new";
+    sel.onchange = () => { cond[m] = sel.value; if (fitted.has(m)) cp.setModules({ [m]: sel.value }); }; cr.append(sel); }
+  row("monstyle", "Monitors", Object.entries(MON_STYLES).map(([k, s]) => [k, s.label]), (k) => k === (mon || STYLES[cp.ship].mon), (k) => { mon = k; cp.setMonitorStyle(k); });
+}
+// looks: random (the mark picks from its seed) or one by name, to compare them; glass looks first, then frame ("frame:" ones land on the frame when you click it)
+const opt = (sel, items) => { sel.innerHTML = ""; for (const [v, t] of items) sel.add(new Option(t, v)); };
+function looks() { const g = (MARK_VARIANTS.glass[weapon] || []).map(([v]) => [v, "glass: " + v]), f = (MARK_VARIANTS.frame[weapon] || []).map(([v]) => [v, "frame: " + v]);
+  opt($("look"), [["", "Look: random"], ...g, ...f]); }
+opt($("flook"), [["", "Burst look: random"], ...Object.entries(FLUID_VARIANTS).flatMap(([k, l]) => l.map(([v]) => [k + ":" + v, k + ": " + v]))]);
+opt($("fuel"), [["", "Fuel: classic"], ...Object.keys(FUELS).filter((k) => k !== "classic").map((k) => [k, "Fuel: " + k])]);
+const lookOpt = () => ($("look").value ? { variant: $("look").value } : undefined);
+document.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => { weapon = b.dataset.w; document.querySelectorAll("[data-w]").forEach((o) => o.classList.toggle("on", o === b)); looks(); cp.hit(weapon, null, null, undefined, lookOpt()); }));
+looks();
+for (const k of ["engine", "reactor", "hydraulics", "leak"]) $(k).onclick = () => { const [fk, v] = $("flook").value.split(":"); cp.moduleHit(k, fk === k ? { variant: v } : undefined); };
+$("fire").onclick = () => cp.fire(undefined, undefined, 0.5, $("fuel").value || undefined);
+$("repair").onclick = () => cp.repair(); $("reset").onclick = () => cp.reset();
+$("save").onclick = () => { try { localStorage.setItem("cockpit-save", JSON.stringify(cp.save())); } catch (e) { console.warn(e); } };
+$("load").onclick = () => { let s = null; try { s = JSON.parse(localStorage.getItem("cockpit-save")); } catch (e) { console.warn(e); }
+  if (s) cp.load(s).then(() => { mon = s.monitorStyle; fitted = new Set(s.fitted); $("energy").value = s.energy * 100; $("power").checked = s.power; rows(); }); };
+$("hull").oninput = () => cp.set({ hull: $("hull").value / 100 });
+$("energy").oninput = () => cp.set({ energy: $("energy").value / 100 });
+$("power").onchange = () => cp.set({ power: $("power").checked, quick: $("quick").checked });
+function cycle(k) { // a click on a control: guards lift and drop, toggles throw, knobs and the lever click round, the stick leans
+  if (k === "stick") ctl.stick = ctl.stick >= 1 ? -1 : ctl.stick + 1;
+  else ctl[k] = (ctl[k] + 1) % (SPAN[k] || 2);
+  cp.setControls({ [k]: ctl[k] });
+  if (k === "master") { $("power").checked = !!ctl.master; cp.set({ power: !!ctl.master, quick: $("quick").checked }); }
+}
+// crew: our guns (muzzles, recoil), the cutter, debris on the glass, a hurt flash, the repair rig mending what you click
+let burst = 0, burstT = 0, cutOn = false, pepper = 0, rigMode = false, job = null;
+$("guns").onclick = () => { burst = 6; burstT = 0; };
+$("cutter").onclick = () => { cutOn = !cutOn; cp.emitter(cutOn); $("cutter").classList.toggle("on", cutOn); };
+$("pepper").onclick = () => { pepper = 14; };
+$("hurt").onclick = () => cp.hurt(16);
+$("rigmode").onclick = () => { rigMode = !rigMode; $("rigmode").classList.toggle("on", rigMode); };
+$("brackets").onchange = () => cp.setWork(job ? [job] : [], { brackets: $("brackets").checked });
+function crew(dt) {
+  if (burst > 0 && (burstT -= dt) <= 0) { burstT = 100; cp.muzzle(burst & 1); cp.recoil(3); burst--; }
+  if (pepper > 0 && Math.random() < 0.3) { cp.scuff(100 + Math.random() * 200, 40 + Math.random() * 160); pepper--; }
+  if (job) { job.t += dt / 1000; cp.rig({ x: job.x, y: job.y, spark: (performance.now() % 400) < 240 ? 6 : 0 }); cp.setWork([job]);
+    if (job.t >= job.need) { cond[job.module] = "new"; cp.setModules({ [job.module]: "new" }); cp.rig({ x: job.x, y: job.y, stowed: true }); job = null; cp.setWork([]); rows(); } }
+}
+// boarding: the dock (arrows pick, BOARD or her door boards), her door, her corridor, dark, then this cockpit; a monitor that swings in and out
+let lock = null, pop = null, popOpen = 0, popWant = 0, lastO = 0; const popC = document.createElement("canvas"); popC.width = 400; popC.height = 300;
+$("airlock").onclick = () => { lock = lock ? null : createEntry({ ship: cp.ship }); $("airlock").classList.toggle("on", !!lock);
+  if (lock) lock.on("aboard", () => { if (lock.ship !== cp.ship) document.querySelector(`[data-k="${lock.ship}"]`)?.click(); cp.set({ power: false }); setTimeout(() => cp.set({ power: true }), 900); }); };
+$("popout").onclick = () => { pop = pop || createPopout({}); popWant = popWant ? 0 : 1; $("popout").classList.toggle("on", !!popWant); };
+function overlays(now) {
+  const dt = Math.min(100, now - (lastO || now)); lastO = now;
+  if (lock) { lock.step(dt / 1000); lock.draw(vx); if (lock.stage === "done") { lock = null; $("airlock").classList.remove("on"); } }
+  if (pop) { pop.setShip(cp.ship); popOpen = Math.max(0, Math.min(1, popOpen + (popWant ? 0.055 : -0.1))); const m = { x: 10, y: 6, w: 190, h: 130, from: "left" }, s = pop.screen(m), c = popC.getContext("2d");
+    c.clearRect(0, 0, 400, 300); c.fillStyle = "#07140e"; c.fillRect(s.x, s.y, s.w, s.h); c.fillStyle = "#7dffa0"; for (let k = 0; k < 6; k++) c.fillRect(s.x + 6, s.y + 8 + k * 18, k ? s.w - 40 : 60, k ? 8 : 6);
+    pop.draw(vx, { ...m, open: popOpen, content: popC }); }
+}
+view.onmousemove = (e) => { if (!lock) return; const b = view.getBoundingClientRect(); lock.move(((e.clientX - b.left) / b.width * 400) | 0, ((e.clientY - b.top) / b.height * 300) | 0); };
+view.onclick = (e) => { const b = view.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width * 400) | 0, y = ((e.clientY - b.top) / b.height * 300) | 0;
+  if (lock && lock.covers) { lock.press(x, y); return; }
+  if (rigMode) { const i = cp.instruments().filter((q) => q.level > 0).sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
+    if (i && Math.hypot(i.x - x, i.y - y) < 40) { job = { module: i.module, x: i.x, y: i.y, t: 0, need: 2.5 + 2.5 * i.level, live: true }; return; } }
+  const c = cp.controls().find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+  if (c && c.id in ctl) { if ((c.id === "master" && !ctl.masterGuard) || (c.id === "arm" && !ctl.armGuard)) return; cycle(c.id); rows(); return; } // a shut guard keeps its switch
+  if (c) return; // bezel buttons: the game decides
+  cp.hit(weapon, x, y, undefined, lookOpt()); };
+let last = performance.now();
+function frame(now) {
+  crew(now - last); cp.update(now - last); last = now;
+  vx.clearRect(0, 0, 400, 300); vx.drawImage(cp.canvas, 0, 0); if ($("hud").checked) vx.drawImage(hudC, 0, 0); overlays(now);
+  const h = Math.round(cp.hull * 100); if (document.activeElement !== $("hull")) $("hull").value = h; $("hullV").textContent = h + "%";
+  requestAnimationFrame(frame);
+}
+window.cockpit = cp; // for the console and headless checks
+cp.ready.then(() => { rows(); requestAnimationFrame(frame); });
+</script>
+</body>
+</html>
