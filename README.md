@@ -161,8 +161,12 @@ into small bits. **chain**: blasts walk down her hull toward you, her parts tear
 the panes go one by one before she breaks up. **shear**: she snaps and rolls, big slabs peel away, and the cockpit splits
 into a few big pieces. **impact**: one huge hit from a side. **hulk**: she dies but holds together, the power fails, the
 lights stutter out and a dead cockpit rolls slowly into the dark. In every one her own plates, girders, guns, nose,
-engine pod and dish are thrown out ahead of you in her colours, and it ends in the same dithered fade to black as
-boarding. Reduced motion skips the roll, the flash and the flying pieces and dissolves instead.
+engine pod and dish are thrown out ahead of you in her colours, and when she blows, everything that was behind you
+(tanks, crates, the engine block, radiator fins, pipes, hull ribs, the reactor core) tears past and away ahead. A
+blinding flash builds and holds while the cockpit comes apart, then the pieces are hurled out of the fireball. When she
+tumbles the cockpit holds still and the world outside turns: `cockpit.roll` tells a game how far to turn its own. It
+ends in the same dithered fade to black as boarding. Reduced motion skips the roll, the flash and the flying pieces
+and dissolves instead.
 
 ### Boarding and pop-out monitors
 

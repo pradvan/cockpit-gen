@@ -774,6 +774,13 @@ export function createCockpit(o = {}) {
   const space = canvasOf();
   (() => { const c = space.getContext("2d"), g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#142a78"); g.addColorStop(1, "#2a2a9c"); c.fillStyle = g; c.fillRect(0, 0, W, H);
     const r = mulberry(7); for (let i = 0; i < 260; i++) { c.fillStyle = r() < 0.8 ? "#8f9bd0" : "#fff"; c.fillRect(r() * W | 0, r() * H | 0, 1, 1); } })();
+  let bigSpace = null; // a wider starfield for when the world outside rolls (the end of the ship): no corners show
+  function drawSpace(roll) {
+    if (!roll) return vx.drawImage(space, 0, 0);
+    if (!bigSpace) { bigSpace = canvasOf(520, 520); const c = bigSpace.getContext("2d"), g = c.createLinearGradient(0, 0, 520, 520); g.addColorStop(0, "#142a78"); g.addColorStop(1, "#2a2a9c"); c.fillStyle = g; c.fillRect(0, 0, 520, 520);
+      const r = mulberry(7); for (let i = 0; i < 590; i++) { c.fillStyle = r() < 0.8 ? "#8f9bd0" : "#fff"; c.fillRect(r() * 520 | 0, r() * 520 | 0, 1, 1); } }
+    vx.save(); vx.translate(200, 150); vx.rotate(-roll); vx.drawImage(bigSpace, -260, -260); vx.restore();
+  }
   const hazeC = canvasOf(), hazeX = hazeC.getContext("2d"); let hazeAt = -1;
   function haze() { // ceiling smoke, dithered on the pixel grid; past half full it fills the cabin
     if (Math.abs(S.smoke - hazeAt) < 0.004) return; hazeAt = S.smoke;
@@ -790,7 +797,7 @@ export function createCockpit(o = {}) {
     if (AN.active) { // the end of the ship: once she has broken up, the cockpit is gone and only the wreckage is drawn
       AN.step();
       if (AN.gone) { vx.setTransform(1, 0, 0, 1, 0, 0); vx.fillStyle = "#000"; vx.fillRect(0, 0, W, H); return; }
-      if (AN.broken) { vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H); if (background === "space") vx.drawImage(space, 0, 0); AN.drawBroken(); AN.drawTop(); vx.setTransform(1, 0, 0, 1, 0, 0); return; }
+      if (AN.broken) { vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H); if (background === "space") drawSpace(AN.roll); AN.drawBroken(); AN.drawTop(); vx.setTransform(1, 0, 0, 1, 0, 0); return; }
     }
     stepControls();
     const hull = S.hull, venting = S.blown.size > 0, zeroG = !venting && hull <= 0.1;
@@ -831,8 +838,8 @@ export function createCockpit(o = {}) {
     // draw: space (or nothing), glass marks and fluids, frame and its damage, then the cabin, the screen
     vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H);
     const sh = S.shake > 0 && !calm ? S.shake * 0.5 : 0, [kx, ky] = kickOffset(), [jx, jy] = XT.jolt; const ox = Math.round((rnd() - 0.5) * sh + kx) + jx, oy = Math.round((rnd() - 0.5) * sh + ky) + jy, roll = AN.roll; if (S.shake > 0) S.shake--;
-    vx.setTransform(1, 0, 0, 1, ox, oy); // a roll (the end of the ship) turns the finished frame once, at the end
-    if (background === "space") vx.drawImage(space, 0, 0);
+    vx.setTransform(1, 0, 0, 1, ox, oy);
+    if (background === "space") drawSpace(roll); // as she tumbles the cockpit holds still and the world outside turns
     if (AN.active) AN.drawOutside(); // her own parts thrown out ahead of us, seen through the glass
     if (L.glass.ink) vx.drawImage(L.glass.c, 0, 0); if (L.fluid.ink) vx.drawImage(L.fluid.c, 0, 0);
     XT.drawGlass(S); // scuffs, our muzzles and the cutter: seen through the glass, behind the frame
@@ -900,11 +907,6 @@ export function createCockpit(o = {}) {
     }
     drawFlash();
     XT.drawTop(S);
-    if (roll) { // the whole cockpit rolls as she goes: one turned copy of the frame, space (if drawn) filling the corners
-      rollX.setTransform(1, 0, 0, 1, 0, 0); rollX.clearRect(0, 0, W, H); rollX.drawImage(view, 0, 0);
-      vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H); if (background === "space") vx.drawImage(space, 0, 0);
-      const c = Math.cos(roll), s2 = Math.sin(roll); vx.setTransform(c, s2, -s2, c, 200 - (c * 200 - s2 * 150), 150 - (s2 * 200 + c * 150)); vx.drawImage(rollC, 0, 0); vx.setTransform(1, 0, 0, 1, 0, 0);
-    }
     AN.drawTop();
     vx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -969,7 +971,6 @@ export function createCockpit(o = {}) {
   // ---------- the instruments for the modules the ship has fitted (no module, no instrument: a blank cover plate) ----------
   // A module's condition drives its instrument: new/refurbished work, malfunctioning flickers (dmg 1), destroyed is dead (dmg 2).
   let AN = null; // the end of the ship, built at start
-  const rollC = canvasOf(), rollX = rollC.getContext("2d");
   let FITTED = new Set(MODULES), INST = []; const SOLID = new Uint8Array(W * H); // SOLID: 1 = housing, 2 = glowing face (not shaded)
   function lipAt(c) { let y = 0; while (y < 140 && frameAt(c, y)) y++; return y; } // how far the frame hangs down at column c
   // ---- what lives on the instruments ----
@@ -1300,6 +1301,9 @@ export function createCockpit(o = {}) {
     annihilate(o) { return AN.start(typeof o === "string" ? { kind: o } : o || {}); },
     /** null, or the end under way: { kind, stage ("meltdown", "breakup", "dark", "gone"), seconds, parts, pieces, fade }. */
     get annihilation() { return AN.state; },
+    /** How far she has tumbled (radians) as she goes: the cockpit holds still and the world outside turns the other way.
+     *  A game drawing its own world behind the glass turns it by -roll about the middle of the view. 0 otherwise. */
+    get roll() { return AN.roll; },
     /** Hull, energy (0..1) and power (bool). Hull drops past 50% and 25% bring the ceiling down. */
     set(st) { if (st.energy != null) ext.energy = st.energy; if (st.power != null) { QUICK = !!st.quick; ext.power = !!st.power; } if (st.hull != null) setHull(st.hull); },
     /** Instrument readings from the game (0..1 unless noted): engine, weapon, cooling, beam, cargo (array per bay), heading (degrees), roll (radians), pitch (pixels). Missing ones run the demo motion. */

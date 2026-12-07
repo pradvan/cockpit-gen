@@ -66,3 +66,21 @@ test("reset brings the cockpit back; a second annihilate while one runs does not
   c.reset(); assert.equal(c.annihilation, null); assert.equal(c.online, true);
   for (let k = 0; k < 5; k++) c.step(); assert.ok(!black(c), "the cockpit is drawn again");
 });
+
+test("the blast pushes every piece off screen before the fade", async () => {
+  for (const kind of ["core", "chain", "shear", "impact"]) {
+    const c = await make({ seed: 21 }); let left = -1; c.on("dark", () => { left = c._internals.AN_pieces().length; });
+    c.annihilate({ kind }); for (let k = 0; k < 300 && left < 0; k++) c.step();
+    assert.equal(left, 0, kind + ": pieces still on screen at the fade");
+  }
+});
+
+test("as she tumbles the cockpit holds still: only the world outside turns", async () => {
+  const c = await make({ background: "space" }); for (let k = 0; k < 5; k++) c.step();
+  const frameRow = () => { const d = c.canvas.getContext("2d").getImageData(0, 285, 400, 10).data; return Buffer.from(d); }; // the console foot
+  c.set({ power: false }); for (let k = 0; k < 60; k++) c.step(); const before = frameRow();
+  c.annihilate({ kind: "hulk" }); for (let k = 0; k < 120; k++) c.step();
+  assert.ok(Math.abs(c.roll) > 0.05, "she has tumbled: " + c.roll);
+  const after = frameRow(); let same = 0; for (let i = 0; i < after.length; i += 4) if (Math.abs(after[i] - before[i]) < 40) same++;
+  assert.ok(same > (after.length / 4) * 0.6, "the console is where it was: " + same);
+});

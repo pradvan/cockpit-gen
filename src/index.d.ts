@@ -116,7 +116,7 @@ export interface CockpitEvents {
   /** A blast: outside on her hull (seen ahead, size shrinks with distance) or the cockpit itself going up (outside false). */
   explosion: { x: number; y: number; size: number; outside: boolean };
   /** One of her parts torn off and thrown out ahead of us (where it starts on the screen, clamped to it). */
-  eject: { part: "plate" | "slab" | "girder" | "gun" | "nose" | "pod" | "dish" | "bit"; x: number; y: number };
+  eject: { part: "plate" | "slab" | "girder" | "gun" | "nose" | "pod" | "dish" | "bit" | "tank" | "crate" | "engine" | "fins" | "pipe" | "rib" | "core"; x: number; y: number };
   /** A piece of her thrown back hit the glass. */
   pelt: { x: number; y: number; big: boolean };
   /** The glass has gone (all of it, one side, or pane by pane). */
@@ -207,6 +207,9 @@ export interface Cockpit {
    *  Returns the kind. Not kept by save(). */
   annihilate(o?: Annihilation | { kind?: Annihilation; x?: number; y?: number }): Annihilation;
   /** null, or the end under way. */
+  /** How far she has tumbled during annihilate() (radians, shear and hulk). The cockpit holds still and the world outside
+   *  turns: a game drawing its own world behind the glass rotates it by -roll about the middle of the view. 0 otherwise. */
+  readonly roll: number;
   readonly annihilation: null | { kind: Annihilation; stage: "meltdown" | "breakup" | "dark" | "gone"; seconds: number; parts: number; pieces: number; fade: number };
   /** The lasting damage as plain JSON; in-flight sparks, rings and shake are not kept. */
   save(): CockpitSave;

@@ -1,10 +1,10 @@
-// A contact sheet of the five deaths (rows) at a few times (columns): node scripts/annihilate-sheet.mjs [ship] [out.png]
+// A contact sheet of deaths (rows) at a few times (columns): node scripts/annihilate-sheet.mjs [ship] [out.png] [kinds,comma] [seconds,comma]
 import { createCanvas, ImageData, loadImage } from "canvas";
 import { createCockpit } from "../src/index.js";
 import fs from "node:fs";
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
-const kinds = ["core","chain","shear","impact","hulk"], ship = process.argv[2] || "cockpit6";
-const times = [0.3, 0.9, 1.3, 1.6, 2.0, 2.6, 3.3];
+const kinds = process.argv[4] ? process.argv[4].split(",") : ["core","chain","shear","impact","hulk"], ship = process.argv[2] || "cockpit6";
+const times = process.argv[5] ? process.argv[5].split(",").map(Number) : [0.3, 0.9, 1.3, 1.6, 2.0, 2.6, 3.3];
 const sheet = createCanvas(400 * times.length, 300 * kinds.length), sx = sheet.getContext("2d");
 for (const [r, kind] of kinds.entries()) {
   const c = createCockpit({ env, seed: 7, ship, background: "space" }); await c.ready;

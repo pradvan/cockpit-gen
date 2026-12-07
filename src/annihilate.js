@@ -1,9 +1,9 @@
 // The end of the ship. annihilate() plays one of five deaths, picked from the seed or asked for by name:
 //   core     the power core goes critical: everything inside fails at once, a white-out, the cockpit bursts into small bits
 //   chain    blasts walk down her hull toward us, her parts tear off ahead, debris pelts the glass, panes go one by one, then she breaks up
-//   shear    she snaps: a lurch, the view rolls, big slabs of her peel away, the cockpit splits into a few big pieces that drift apart
+//   shear    she snaps: a lurch, the world outside starts to roll, big slabs of her peel away, the cockpit splits into a few big pieces that drift apart
 //   impact   one huge hit from a side: that side caves in and blows, and the cockpit is flung apart away from it
-//   hulk     she dies but holds together: the power fails, the lights stutter out, a few parts drift off, a dead cockpit rolls slowly into the dark
+//   hulk     she dies but holds together: the power fails, the lights stutter out, a few parts drift off, the stars turn slowly past a dead cockpit as it goes dark
 // Outside the glass her own parts (plates, girders, her guns, her nose, an engine pod, a dish) are thrown out ahead of us
 // and shrink away. Every death ends in the same dithered fade to black as boarding; "gone" is raised at full black.
 // The engine hands in a kernel (its drawing context, its hits and breaks); sound stays with the game (events only).
@@ -12,16 +12,17 @@ import { palOf } from "./door.js";
 
 export const ANNIHILATIONS = ["core", "chain", "shear", "impact", "hulk"];
 const WEIGHT = { impact: 0.22, chain: 0.24, core: 0.2, shear: 0.18, hulk: 0.16 };
-const VPX = 200, VPY = 128; // where her nose points: the far end of everything thrown out ahead
+const VPX = 200, VPY = 128;
+const REAR = ["tank", "tank", "crate", "crate", "crate", "engine", "fins", "fins", "pipe", "pipe", "rib", "rib", "slab", "girder", "plate", "bit", "bit", "core"]; // where her nose points: the far end of everything thrown out ahead
 const S60 = (s) => Math.round(s * 60);
 
 /** Each death as a timeline in seconds. breakup null = she stays in one piece. */
 const PLANS = {
-  core: { cascade: [0, 0.95], fires: 4, flicker: true, booms: [[0.35, 0.9, 2]], ejects: [], ring: 1.2, pelt: null, panes: { all: 1.1 }, breakup: 1.2, grid: [8, 7], speed: 3.2, grow: 0.022, flash: 1, roll: 0, dark: 2.3, darkLen: 0.9 },
-  chain: { cascade: [0.6, 1.8], fires: 2, booms: [[0, 1.9, 9, "walk"]], ejects: [[0.1, 1.9, 9]], ring: null, pelt: [0.5, 1.9, 9], panes: { stagger: [1.0, 1.85] }, breakup: 2.2, grid: [6, 6], speed: 2.2, grow: 0.016, flash: 0.75, roll: 0, dark: 3.4, darkLen: 0.9 },
-  shear: { cascade: [0.3, 1.2], fires: 1, booms: [[0, 0.2, 1]], ejects: [[0.05, 1.2, 6, "slab"]], ring: null, pelt: null, panes: { side: [0.5, 0.85] }, breakup: 1.5, grid: [4, 3], speed: 0.9, grow: 0.006, flash: 0.3, roll: 0.012, lurch: 30, dark: 3.0, darkLen: 1.0 },
-  impact: { cascade: [0, 0.4], near: true, fires: 1, booms: [[0, 0.3, 3, "side"]], ejects: [[0, 0.4, 7, "side"]], ring: null, pelt: null, panes: { near: 0.05 }, breakup: 0.45, grid: [6, 5], speed: 2.8, grow: 0.02, flash: 0.6, roll: 0, lurch: 34, dark: 1.8, darkLen: 0.8 },
-  hulk: { cascade: [0.1, 1.9], fires: 1, power: 0.35, booms: [[0, 0.8, 2, "far"]], ejects: [[0.2, 2.2, 3, "drift"]], ring: null, pelt: null, panes: { one: 0.9 }, breakup: null, flash: 0, roll: 0.0018, dark: 3.2, darkLen: 1.6 },
+  core: { cascade: [0, 0.95], fires: 4, flicker: true, booms: [[0.35, 0.9, 2]], ejects: [], ring: 1.2, pelt: null, panes: { all: 1.1 }, rear: [[0.3, 1.1, 6]], wave: 26, breakup: 1.2, grid: [7, 6], speed: 6, grow: 0.045, flash: 0.95, roll: 0, dark: 2.3, darkLen: 0.9 },
+  chain: { cascade: [0.6, 1.8], fires: 2, booms: [[0, 1.9, 9, "walk"]], ejects: [[0.1, 1.9, 9]], ring: null, pelt: [0.5, 1.9, 9], panes: { stagger: [1.0, 1.85] }, rear: [[0.4, 2.0, 8]], wave: 20, breakup: 2.2, grid: [6, 6], speed: 4.4, grow: 0.035, flash: 0.85, roll: 0, dark: 3.4, darkLen: 0.9 },
+  shear: { cascade: [0.3, 1.2], fires: 1, booms: [[0, 0.2, 1]], ejects: [[0.05, 1.2, 6, "slab"]], ring: null, pelt: null, panes: { side: [0.5, 0.85] }, rear: [[0.1, 1.3, 6]], wave: 18, breakup: 1.5, grid: [4, 3], speed: 3.4, grow: 0.022, flash: 0.7, roll: 0.012, lurch: 30, dark: 3.0, darkLen: 1.0 },
+  impact: { cascade: [0, 0.4], near: true, fires: 1, booms: [[0, 0.3, 3, "side"]], ejects: [[0, 0.4, 7, "side"]], ring: null, pelt: null, panes: { near: 0.05 }, rear: [], wave: 22, breakup: 0.45, grid: [6, 5], speed: 5.6, grow: 0.04, flash: 0.8, roll: 0, lurch: 34, dark: 1.8, darkLen: 0.8 },
+  hulk: { cascade: [0.1, 1.9], fires: 1, power: 0.35, booms: [[0, 0.8, 2, "far"]], ejects: [[0.2, 2.2, 3, "drift"]], ring: null, pelt: null, panes: { one: 0.9 }, rear: [[0.3, 2.8, 6, "drift"]], wave: 0, breakup: null, flash: 0, roll: 0.0018, dark: 3.2, darkLen: 1.6 },
 };
 
 // ---------- pixel helpers ----------
@@ -81,6 +82,28 @@ const PARTS = {
       if (x % 7 === 0) return P.FR[1]; return ramp(P.FR.slice(1, 6), 0.85 - e * 0.5 - (y > 6 ? 0.3 : 0), x, y); }); },
   dish(K, P, r) { const w = 15, h = 15;
     return sprite(K, w, h, (x, y) => { const d = Math.hypot(x - 7, y - 7); if (d > 7.2) return null; if (d > 6) return P.S[5]; if (d < 1.2) return P.S[6]; if (Math.abs(x - y) < 0.6 || Math.abs(x + y - 14) < 0.6) return P.S[2]; return ramp(P.S.slice(1, 5), 0.7 - (x + y) / 30, x, y); }); },
+  // the rest of her, which the cockpit never shows: what was behind us, thrown past when she goes
+  tank(K, P, r) { const w = 22 + ((r() * 10) | 0), h = 12 + ((r() * 5) | 0), band = 6 + ((r() * 3) | 0), haz = (r() * w) | 0;
+    return sprite(K, w, h, (x, y) => { const e = Math.abs(y - (h - 1) / 2) / (h / 2), end = Math.min(x, w - 1 - x); if (e > 1 || (end < 2 && e > 0.75)) return null;
+      if (Math.abs(x - haz) < 2) return ramp(P.HAZ, ((y >> 1) & 1) ? 0.9 : 0.1, x, y); if (x % band === 0) return P.S[1];
+      return ramp(P.S.slice(1, 7), 0.92 - e * 0.55 - (y > h / 2 ? 0.25 : 0) - (end < 2 ? 0.2 : 0), x, y); }); },
+  crate(K, P, r) { const w = 13 + ((r() * 8) | 0), h = 11 + ((r() * 6) | 0), st = r() < 0.5;
+    return sprite(K, w, h, (x, y) => { if (x === 0 || y === 0) return P.FR[5]; if (x === w - 1 || y === h - 1) return P.H[1]; if (x === 1 || y === 1 || x === w - 2 || y === h - 2) return P.FR[2];
+      if (Math.abs(x * h - y * w) < w || Math.abs((w - x) * h - y * w) < w) return P.FR[2]; if (st && y > h * 0.4 && y < h * 0.6) return ramp(P.HAZ, ((x + y) % 6 < 3) ? 0.9 : 0.1, x, y);
+      return ramp(P.FR.slice(2, 6), 0.7 - y / (h * 2), x, y); }); },
+  engine(K, P, r) { const w = 32 + ((r() * 8) | 0), h = 18, bw = w - 10;
+    return sprite(K, w, h, (x, y) => { if (x < bw) { if (y < 2 || y > h - 3) return x % 6 < 3 ? P.S[3] : null; if (x % 5 === 0) return P.H[2]; if (y === 2) return P.S[5]; return ramp(P.S.slice(1, 5), 0.75 - y / h * 0.6, x, y); } // the block, cooling ribs
+      const u = (x - bw) / 10, half = 4 + u * 5; if (Math.abs(y - h / 2) > half) return null; if (Math.abs(y - h / 2) > half - 1.5) return P.S[4]; return u > 0.3 && Math.abs(y - h / 2) < half - 2 ? (u > 0.7 ? HOT : [255, 236, 170]) : P.H[1]; }); }, // the bell, still lit
+  fins(K, P, r) { const w = 24 + ((r() * 10) | 0), h = 13 + ((r() * 5) | 0);
+    return sprite(K, w, h, (x, y) => { if (y < 3) return y === 0 ? P.S[6] : ramp(P.S.slice(2, 6), 0.6, x, y); if (x % 3 === 2) return null; if ((x * 7 + y) % 11 === 0 && y > h - 4) return null; return x % 3 === 0 ? P.S[5] : P.S[2]; }); },
+  pipe(K, P, r) { const w = 20 + ((r() * 10) | 0), h = 14 + ((r() * 8) | 0), t = 4;
+    return sprite(K, w, h, (x, y) => { const onH = y < t && x < w - t, onV = x >= w - t && y < h, corner = x >= w - t && y < t; if (!onH && !onV) return null; const k = onH && !corner ? y : x - (w - t);
+      if ((onH && x % 9 === 0) || (onV && y % 9 === 0)) return P.S[6]; return [P.S[5], P.S[4], P.S[2], P.S[1]][Math.min(3, k)]; }); },
+  rib(K, P, r) { const R = 16 + ((r() * 8) | 0), w = R * 2, h = R + 2;
+    return sprite(K, w, h, (x, y) => { const d = Math.hypot(x - R, y - R); if (d > R || d < R - 4 || y > R) return null; const a = Math.atan2(y - R, x - R); if (d > R - 3 && d < R - 1 && Math.round(a * 6) % 2 === 0 && (x + y) % 4 === 0) return P.H[1]; return d > R - 1.2 ? P.FR[5] : ramp(P.FR.slice(1, 5), 0.6 - (R - d) / 8, x, y); }); },
+  core(K, P, r) { const w = 19, h = 19;
+    return sprite(K, w, h, (x, y) => { const d = Math.hypot(x - 9, y - 9); if (d > 9.3) return null; if (x === 3 || x === 15 || y === 3 || y === 15) return d > 6 ? P.S[4] : null; if (d > 8) return P.S[3];
+      return d < 3 ? [240, 255, 255] : d < 5 ? [150, 230, 255] : d < 7 ? [70, 150, 255] : [30, 60, 160]; }); }, // the reactor's heart, still glowing
   bit(K, P, r) { const w = 3 + ((r() * 5) | 0), h = 2 + ((r() * 4) | 0), vs = torn(r, w, h, 6, 0.5), hot = r() < 0.4;
     return sprite(K, w, h, (x, y) => inPoly(vs, x + 0.5, y + 0.5) || (x === w >> 1 && y === h >> 1) ? (hot && r() < 0.5 ? HOT : ramp(P.FR.slice(1, 6), 0.6 - y / h * 0.5, x, y)) : null); },
 };
@@ -158,6 +181,12 @@ export function createAnnihilation(K) {
     for (const e of P.ejects) spread(e, (k, n, how) => { eject(how); if (how !== "drift" && rnd() < 0.6) eject(how === "slab" ? "slab" : how); });
     if (P.ring != null) at(P.ring, () => { for (let k = 0; k < 10; k++) eject("ring", k / 10); });
     if (P.pelt) spread(P.pelt, () => pelt());
+    for (const e of P.rear) spread(e, (k, n, how) => rear(how === "drift"));
+    if (P.breakup != null) {
+      at(Math.max(0, P.breakup - 0.1), () => { A.bloom = 0; A.pre = true; }); // she ignites a beat before she comes apart: the pieces burst out of the fire
+      at(P.breakup + 0.02, () => { for (let k = 0; k < P.wave; k++) rear(false, true); }); // and all of her behind us comes past
+      for (let k = 0; k < 5; k++) at(P.breakup + 0.12 + k * (0.12 + rnd() * 0.1), () => boomOut(k % 2 ? "far" : null)); // her tanks going up
+    }
     // the end
     if (P.breakup != null) at(P.breakup, () => breakup());
     at(P.dark, () => { A.stage = "dark"; A.darkAt = A.f; K.emit("dark", {}); });
@@ -201,6 +230,12 @@ export function createAnnihilation(K) {
     const z = 2.6, big = rnd() < 0.5;
     A.parts.push({ type: big ? "plate" : "bit", spr: PARTS[big ? "plate" : "bit"](K, A.pal, A.sr), X: (tx - VPX) * 0.7, Y: (ty - VPY) * 0.7, z, vX: 0, vY: 0, vz: -0.05 - rnd() * 0.03, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.3, burn: rnd() < 0.5, life: 0, at: [tx, ty], big });
   }
+  function rear(drift, wave) { // a piece of her from behind the camera: close and huge at the edge, then away past us and shrinking ahead
+    const type = REAR[(rnd() * REAR.length) | 0], a = rnd() * 6.28, sx = VPX + Math.cos(a) * (230 + rnd() * 80), sy = VPY + Math.sin(a) * (170 + rnd() * 60);
+    const z = drift ? 0.7 + rnd() * 0.5 : 0.3 + rnd() * 0.35, k = drift ? 0.25 : wave ? 1.3 : 1;
+    const p = { type, rear: true, spr: PARTS[type](K, A.pal, A.sr), X: (sx - VPX) * z, Y: (sy - VPY) * z, z, vX: Math.cos(a) * rnd() * 2 * k, vY: Math.sin(a) * rnd() * 2 * k, vz: (0.03 + rnd() * 0.06) * k, a: rnd() * 6.28, va: (rnd() - 0.5) * (drift ? 0.06 : 0.35), burn: !drift && rnd() < 0.7, life: 0 };
+    A.parts.push(p); K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) });
+  }
   function stepOutside(broken) {
     for (const p of A.parts) {
       p.life++; p.X += p.vX; p.Y += p.vY; p.z += p.vz; p.a += p.va;
@@ -209,7 +244,7 @@ export function createAnnihilation(K) {
         p.gone = true;
         if (!broken && K.glassAt(p.at[0], p.at[1])) { K.hit(p.big ? "collision" : "chip", p.at[0], p.at[1]); K.emit("pelt", { x: p.at[0] | 0, y: p.at[1] | 0, big: !!p.big }); }
       }
-      if (p.z > 14 || p.z < 0.3) p.gone = true;
+      if (p.z > 14 || p.z < 0.25) p.gone = true;
     }
     A.parts = A.parts.filter((p) => !p.gone);
     for (const b of A.bits) { b.life++; b.X += b.vX; b.Y += b.vY; b.z = Math.max(0.4, b.z + b.vz); b.vX *= 0.97; b.vY *= 0.97; }
@@ -217,15 +252,23 @@ export function createAnnihilation(K) {
     for (const b of A.blasts) b.t++;
     A.blasts = A.blasts.filter((b) => b.t < booms.length * 3);
   }
-  function drawOutside() {
+  const NEAR = 0.8; // nearer than this, a part flies in front of the breaking cockpit
+  function drawOutside(pass = "all") {
     vx.imageSmoothingEnabled = false;
-    const far = A.parts.slice().sort((a, b) => b.z - a.z);
-    for (const b of A.blasts) { const fr = booms[Math.min(booms.length - 1, (b.t / 3) | 0)], s = (b.size / b.z) * 1.6, [sx, sy] = toScreen(b); const w = Math.max(2, Math.round(fr.width * s)); vx.drawImage(fr, Math.round(sx - w / 2), Math.round(sy - w / 2), w, w); }
+    const turn = A.P.roll && !K.calm() ? A.roll : 0; if (turn) { vx.save(); vx.translate(200, 150); vx.rotate(-turn); vx.translate(-200, -150); } // she tumbles: the world outside turns
+    drawOutside_(pass);
+    if (turn) vx.restore();
+  }
+  function drawOutside_(pass) {
+    const far = A.parts.filter((p) => pass === "all" || (pass === "front") === (p.z < NEAR)).sort((a, b) => b.z - a.z);
+    if (pass !== "front") for (const b of A.blasts) { const fr = booms[Math.min(booms.length - 1, (b.t / 3) | 0)], s = (b.size / b.z) * 1.6, [sx, sy] = toScreen(b); const w = Math.max(2, Math.round(fr.width * s)); vx.drawImage(fr, Math.round(sx - w / 2), Math.round(sy - w / 2), w, w); }
     for (const p of far) {
       const [sx, sy] = toScreen(p), s = Math.min(3, 1 / p.z) * (p.type === "bit" ? 2.5 : 2);
       vx.save(); vx.translate(Math.round(sx), Math.round(sy)); vx.rotate(Math.round(p.a * 8) / 8); vx.scale(s, s); vx.drawImage(p.spr, -(p.spr.width >> 1), -(p.spr.height >> 1)); vx.restore();
     }
-    for (const b of A.bits) { const [sx, sy] = toScreen(b), t = b.life / b.max; vx.fillStyle = b.smoke ? (t < 0.5 ? "#6a6466" : "#3e3a3c") : t < 0.3 ? "#fff3c0" : t < 0.6 ? "#ffa030" : "#a83a18"; const n = b.smoke ? 2 : b.z < 1 ? 2 : 1; vx.fillRect(Math.round(sx), Math.round(sy), n, n); }
+    if (pass === "back") return;
+    for (const b of A.bits) { const [sx, sy] = toScreen(b), t = b.life / b.max; vx.fillStyle = b.smoke ? (t < 0.5 ? "#6a6466" : "#3e3a3c") : t < 0.3 ? "#fff3c0" : t < 0.6 ? "#ffa030" : "#a83a18"; const n = b.smoke ? 2 : b.z < 1 ? 2 : 1; vx.fillRect(Math.round(sx), Math.round(sy), n, n);
+      if (b.streak && t < 0.6) { const sp = Math.hypot(b.vX, b.vY) || 1; for (let q = 1; q < 4; q++) vx.fillRect(Math.round(sx - (b.vX / sp) * q * 2), Math.round(sy - (b.vY / sp) * q * 2), 1, 1); } } // hot streaks
   }
 
   // ---------- the break-up: the cockpit as it is this instant, cut into pieces that fly apart ----------
@@ -256,7 +299,7 @@ export function createAnnihilation(K) {
   function breakup() {
     if (K.calm()) { A.stage = "dark"; A.darkAt = A.f; A.skipBreak = true; K.emit("breakup", { pieces: 0 }); return; }
     cutRows(H); // a quick death may not have finished the cuts
-    const snap = K.canvasOf(W, H), sxc = snap.getContext("2d"); sxc.drawImage(K.view, 0, 0);
+    const snap = A.snap || K.canvasOf(W, H), sxc = snap.getContext("2d"); if (!A.snap) sxc.drawImage(K.view, 0, 0); // the cockpit before the fire was drawn over it
     const src = sxc.getImageData(0, 0, W, H).data, { own, N } = A.cut, r = A.sr;
     const box = new Int16Array(N * 4); for (let k = 0; k < N; k++) { box[k * 4] = W; box[k * 4 + 1] = H; box[k * 4 + 2] = -1; box[k * 4 + 3] = -1; }
     for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { const k = own[j]; if (k < 0 || src[j * 4 + 3] < 8) continue; const b = k * 4; if (x < box[b]) box[b] = x; if (y < box[b + 1]) box[b + 1] = y; if (x > box[b + 2]) box[b + 2] = x; if (y > box[b + 3]) box[b + 3] = y; }
@@ -272,26 +315,45 @@ export function createAnnihilation(K) {
         d[o] = src[j * 4] + (hc[0] - src[j * 4]) * t; d[o + 1] = src[j * 4 + 1] + (hc[1] - src[j * 4 + 1]) * t; d[o + 2] = src[j * 4 + 2] + (hc[2] - src[j * 4 + 2]) * t; d[o + 3] = 255;
       }
       if (n < 12) continue; cx.putImageData(im, 0, 0);
-      const pcx = x0 + w / 2, pcy = y0 + h / 2, dx = pcx - A.x, dy = pcy - A.y, l = Math.hypot(dx, dy) || 1, v = sp * (0.55 + r() * 0.7) * (1.4 - Math.min(1, l / 400) * 0.6);
-      A.pieces.push({ c, x: pcx, y: pcy, w, h, vx: (dx / l) * v + (r() - 0.5) * sp * 0.3, vy: (dy / l) * v + (r() - 0.5) * sp * 0.3, a: 0, va: (r() - 0.5) * 0.05 * sp, s: 1, vs: A.P.grow * (0.6 + r() * 0.8) });
+      // the blast throws every piece out from where it went up and keeps pushing: they speed up and are all off screen before the fade
+      const pcx = x0 + w / 2, pcy = y0 + h / 2; let dx = pcx - A.x, dy = pcy - A.y, l = Math.hypot(dx, dy);
+      if (l < 12) { const a = r() * 6.28; dx = Math.cos(a); dy = Math.sin(a); l = 1; } // right on the blast: any way out
+      const ux = dx / l + (r() - 0.5) * 0.35, uy = dy / l + (r() - 0.5) * 0.35, ul = Math.hypot(ux, uy), v = sp * (0.9 + r() * 0.6) * (1.5 - Math.min(1, l / 300) * 0.5), push = 0.15 + sp * 0.06 + r() * 0.12;
+      A.pieces.push({ c, x: pcx, y: pcy, w, h, ux: ux / ul, uy: uy / ul, vx: (ux / ul) * v, vy: (uy / ul) * v, push, a: 0, va: (r() - 0.5) * (0.1 + sp * 0.04), s: 1, vs: A.P.grow * (0.6 + r() * 0.8) });
     }
     for (let k = 0; k < 220; k++) { const gx = 20 + r() * 360, gy = 10 + r() * 250; if (!K.glassAt(gx, gy)) continue; const dx = gx - A.x, dy = gy - A.y, l = Math.hypot(dx, dy) || 1; A.glass ||= []; A.glass.push({ x: gx, y: gy, vx: (dx / l) * (1 + r() * 3), vy: (dy / l) * (1 + r() * 3), life: 0, max: 30 + r() * 50 }); }
     while (big.length < BIG_N) bigOne(); // not all painted yet (a quick death): finish now
-    A.stage = "breakup"; A.flash = A.P.flash; A.bloom = 0;
+    for (let k = 0; k < 170; k++) { const a = r() * 6.28, v = 3 + r() * 8; A.bits.push({ X: (A.x - VPX) * 0.9, Y: (A.y - VPY) * 0.9, z: 0.9, vX: Math.cos(a) * v, vY: Math.sin(a) * v, vz: 0, life: 0, max: 18 + r() * 30, hot: true, streak: true }); } // a spray of white-hot metal
+    A.stage = "breakup"; A.white = A.kind === "core" ? 8 : 6; A.flash = 0; A.bloom ??= 0; A.ring = 0; A.quake = 16;
     K.emit("breakup", { pieces: A.pieces.length });
     K.emit("explosion", { x: A.x, y: A.y, size: 3, outside: false });
   }
+  function drawBloom() { // the fireball she goes up in: big at once, the pieces burst out of it
+    if (A.bloom == null || A.bloom >= BIG_N * 4) return;
+    const fr = big[Math.min(BIG_N - 1, (A.bloom / 4) | 0)], s = Math.min(2.8, 1.2 + A.bloom * 0.06), w = Math.round(fr.width * s); vx.drawImage(fr, Math.round(A.x - w / 2), Math.round(A.y - w / 2), w, w); A.bloom++;
+  }
+  function drawRing() { // the shock front
+    if (A.ring == null || A.ring > 18 || K.calm()) return; const R = 8 + A.ring * 16, c = A.ring < 5 ? "#fffbe8" : A.ring < 11 ? "#ffc060" : "#c05020";
+    vx.fillStyle = c; for (let t = 0; t < 6.283; t += 1.2 / R) { const x = Math.round(A.x + Math.cos(t) * R), y = Math.round(A.y + Math.sin(t) * R * 0.8); if (dz(x, y) < 1 - A.ring / 20) vx.fillRect(x, y, 2, 2); }
+    A.ring++;
+  }
   function drawBroken() {
     vx.imageSmoothingEnabled = false;
-    if (A.bloom != null && A.bloom < BIG_N * 4) { const fr = big[Math.min(BIG_N - 1, (A.bloom / 4) | 0)], s = Math.min(2.4, 1 + A.bloom * 0.04 * A.P.speed), w = Math.round(fr.width * s); vx.drawImage(fr, Math.round(A.x - w / 2), Math.round(A.y - w / 2), w, w); A.bloom++; }
+    if (A.quake > 0.5 && !K.calm()) { vx.setTransform(1, 0, 0, 1, Math.round((rnd() - 0.5) * A.quake), Math.round((rnd() - 0.5) * A.quake)); A.quake *= 0.9; }
+    drawOutside("back");
+    const engulf = A.bloom != null && A.bloom < 22; if (!engulf) drawBloom();
     for (const p of A.pieces) {
-      p.x += p.vx; p.y += p.vy; p.a += p.va; p.s = Math.min(1.6, p.s + p.vs); p.vx *= 0.995; p.vy *= 0.995;
+      p.vx += p.ux * p.push; p.vy += p.uy * p.push; p.x += p.vx; p.y += p.vy; p.a += p.va; p.s = Math.min(2.6, p.s + p.vs);
       vx.save(); vx.translate(Math.round(p.x), Math.round(p.y)); vx.rotate(p.a); vx.scale(p.s, p.s); vx.drawImage(p.c, -p.w / 2, -p.h / 2); vx.restore();
       if (rnd() < 0.12) A.bits.push({ X: (p.x - VPX) * 0.9, Y: (p.y - VPY) * 0.9, z: 0.9, vX: p.vx * 0.3, vY: p.vy * 0.3, vz: 0, life: 0, max: 20 + rnd() * 20, hot: true, smoke: rnd() < 0.5 });
     }
     A.pieces = A.pieces.filter((p) => p.x > -p.w * p.s && p.x < W + p.w * p.s && p.y > -p.h * p.s && p.y < H + p.h * p.s);
     for (const g of A.glass || []) { g.life++; g.x += g.vx; g.y += g.vy; vx.fillStyle = g.life % 4 < 2 ? "#eef4ff" : "#9fb2d8"; vx.fillRect(Math.round(g.x), Math.round(g.y), 1, 1); }
     if (A.glass) A.glass = A.glass.filter((g) => g.life < g.max);
+    if (engulf) drawBloom();
+    drawRing();
+    drawOutside("front"); // her parts from behind us, close and huge, in front of everything
+    vx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   // ---------- the fade ----------
@@ -306,11 +368,16 @@ export function createAnnihilation(K) {
     A.fadeLv = lv;
     if (u >= 1 && A.stage === "dark") { A.stage = "gone"; K.emit("gone", { kind: A.kind }); }
   }
+  // The blinding flash: it builds over the beat before she comes apart, holds solid white while she does (the cockpit turns
+  // to wreckage behind it), then falls away through an orange afterglow.
   function drawFlash() {
-    if (A.flash <= 0 || K.calm()) return;
-    vx.setTransform(1, 0, 0, 1, 0, 0);
-    const a = Math.min(1, A.flash); vx.fillStyle = A.flash > 0.5 ? `rgba(255,252,240,${a})` : `rgba(255,190,110,${a * 0.8})`; vx.fillRect(0, 0, W, H);
-    A.flash -= 0.06;
+    if (K.calm()) return;
+    let a = 0, c = "255,254,246";
+    if (A.pre && !A.pieces) a = Math.min(0.85, 0.2 + (A.bloom || 0) * 0.13); // building
+    else if (A.white > 0) { a = 1; if (--A.white === 0) A.flash = A.P.flash; }
+    else if (A.flash > 0) { a = Math.min(1, A.flash); if (A.flash < 0.55) c = "255,190,110"; A.flash -= 0.06; }
+    if (a <= 0) return;
+    vx.setTransform(1, 0, 0, 1, 0, 0); vx.fillStyle = `rgba(${c},${a})`; vx.fillRect(0, 0, W, H);
   }
 
   return {
@@ -319,7 +386,7 @@ export function createAnnihilation(K) {
     /** True once she has broken up: the cockpit is no longer drawn, only the wreckage. */
     get broken() { return !!A && !!A.pieces; },
     get gone() { return !!A && A.stage === "gone"; },
-    /** The whole view's roll in radians (shear and hulk roll the cockpit as she goes). */
+    /** How far she has tumbled, radians (shear and hulk): the world outside turns by -roll, the cockpit holds still. */
     get roll() { return A && !K.calm() ? A.roll : 0; },
     /** One 60 Hz frame of the timeline; true while the normal cockpit is still drawn. */
     step() {
@@ -334,8 +401,9 @@ export function createAnnihilation(K) {
     },
     drawOutside() { if (A) drawOutside(); },
     /** After the break-up the cockpit is gone: space (or nothing), her parts, the fireball and the flying pieces. */
-    drawBroken() { if (!A) return; drawOutside(); drawBroken(); },
-    drawTop() { if (!A) return; drawFlash(); drawFade(); },
+    drawBroken() { if (!A) return; drawBroken(); },
+    /** Over the whole cockpit: the fire she ignites in (a beat before the break-up), the flash, the fade. */
+    drawTop() { if (!A) return; if (A.pre && !A.pieces) { if (!A.snap) A.snap = K.canvasOf(W, H); const c = A.snap.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.drawImage(K.view, 0, 0); vx.setTransform(1, 0, 0, 1, 0, 0); while (big.length < BIG_N) bigOne(); drawBloom(); } drawFlash(); drawFade(); },
     get state() { return A && { kind: A.kind, stage: A.stage, seconds: +(A.f / 60).toFixed(2), parts: A.parts.length, pieces: A.pieces ? A.pieces.length : 0, fade: A.fadeLv / 16 }; },
     clear() { A = null; },
     /** Test access. */
