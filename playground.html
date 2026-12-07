@@ -34,7 +34,6 @@
   button { background: #1e2433; color: #cfd6e4; border: 1px solid #39425a; padding: 4px 9px; cursor: pointer; }
   button:hover { border-color: #5a6890; }
   button.on { background: #3a4a6e; border-color: #7f93c4; }
-  button.go { background: #4a1e1e; border-color: #a04a40; }
   @media (max-width: 900px) { /* the cockpit stays on top, the controls scroll under it */
     body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
     #view { width: min(100%, calc(55vh * 4 / 3)); }
@@ -53,7 +52,7 @@
   <div class="sec"><h3>Modules and fire</h3>
     <div class="row"><button id="engine">Engine (oil)</button><button id="reactor">Reactor (coolant)</button><button id="hydraulics">Hydraulics</button><button id="leak">Leak</button><select id="flook" title="Which look the next burst takes"></select></div>
     <div class="row"><button id="fire">Fire</button><select id="fuel" title="What the next fire burns"></select></div>
-    <div class="row"><button id="blowout" class="go">Blow out a window</button></div></div>
+    <div class="row"><button id="blowout">Blow out a window</button></div></div>
   <div class="sec"><h3>Cockpit</h3>
     <div class="row"><div class="slider"><span>Hull</span><input id="hull" type="range" min="0" max="100" value="100"><b id="hullV">100%</b></div></div>
     <div class="row"><div class="slider"><span>Energy</span><input id="energy" type="range" min="0" max="100" value="100"><span></span></div></div>
