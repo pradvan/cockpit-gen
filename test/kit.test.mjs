@@ -1,11 +1,11 @@
-// The kit layout: slots on the frame, controls and screens the host can find and move, damage, boot, save and load.
+// The kit: slots on the frame, controls and screens the host can find and move, damage, boot, save and load.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas, ImageData, loadImage } from "canvas";
 import { createCockpit, SHIPS, KIT, MODULES } from "../src/index.js";
 
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
-const make = async (o = {}) => { const c = createCockpit({ env, seed: 42, layout: "kit", ...o }); await c.ready; return c; };
+const make = async (o = {}) => { const c = createCockpit({ env, seed: 42, ...o }); await c.ready; return c; };
 const steps = (c, n) => { for (let k = 0; k < n; k++) c.step(); };
 const pixels = (c) => c.canvas.getContext("2d").getImageData(0, 0, 400, 300).data;
 const hashRect = (c, r) => { const d = c.canvas.getContext("2d").getImageData(r.x, r.y, r.w, r.h).data; let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; };
@@ -13,15 +13,13 @@ const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h 
 const SHIP_KEYS = Object.keys(SHIPS);
 const CONTROL_IDS = ["master", "masterGuard", "arm", "armGuard", "selector", "range", "throttle", "stick", "pause", "refit", "repair", ...[0, 1, 2, 3, 4].map((k) => "targetBtn" + k), ...[0, 1, 2, 3, 4].map((k) => "ownBtn" + k)];
 
-test("kit layout builds and renders for every ship; classic stays the default", async () => {
+test("the kit builds and renders for every ship", async () => {
   for (const ship of SHIP_KEYS) {
     const c = await make({ ship, background: "space" }); steps(c, 10);
-    assert.equal(c.layout, "kit");
     const mods = new Set(c.instruments().map((i) => i.module));
     for (const m of ["power_core", "navigation", "scanner", "engine", "cooling", "mining_laser", "cpu", "ownship", "weapon"]) assert.ok(mods.has(m), `${ship} has ${m}`);
     assert.ok(!mods.has("cargo") && !mods.has("beam_weapon"), "no old pods in kit");
   }
-  const d = await make({ layout: undefined }); assert.equal(d.layout, "classic"); assert.deepEqual(d.controls(), []); assert.deepEqual(d.screenRects(), []);
   assert.ok(MODULES.includes("ownship"));
 });
 
@@ -133,23 +131,14 @@ test("the game's own screen painters draw 1:1 at the screen's size", async () =>
   const rr = c.screenRects().find((r) => r.id === "radar"), o = (rr.y * 400 + rr.x) * 4; assert.ok(!(d[o] > 200 && d[o + 2] > 200 && d[o + 1] < 50), "the radar's corners are masked off");
 });
 
-test("save and load in the kit layout: damage by slot, the layout comes back", async () => {
+test("save and load: damage by slot", async () => {
   const a = await make({ ship: "cockpit6", ownHull: true });
   const t = a._internals.INST.find((i) => i.slot === "target"); a.hit("missile", t.cx | 0, t.cy | 0); a.hit("missile", t.cx | 0, t.cy | 0); a.hit("bullet", (t.cx | 0) - 10, t.cy | 0);
   a.hitInstrument("weapon"); a.hit("missile", 200, 120); steps(a, 30);
   const saved = JSON.parse(JSON.stringify(a.save()));
-  assert.equal(saved.layout, "kit"); assert.ok(Object.keys(saved.inst).every((k) => k.startsWith("kit:")), Object.keys(saved.inst).join());
+  assert.ok(Object.keys(saved.inst).every((k) => k.startsWith("kit:")), Object.keys(saved.inst).join());
   const b = createCockpit({ env, seed: 1 }); await b.ready; await b.load(saved);
-  assert.equal(b.layout, "kit");
   for (const i of a._internals.INST) { const j = b._internals.INST.find((q) => q.slot === i.slot); assert.equal(j.dmg, i.dmg, i.slot); assert.deepEqual(j.fx, i.fx, i.slot); }
-});
-
-test("switching layouts keeps each layout's damage", async () => {
-  const c = await make({ ship: "cockpit1", layout: "classic" });
-  c.hitInstrument("engine"); const lv = () => c.instruments().find((i) => i.module === "engine").level;
-  assert.equal(lv(), 1);
-  c.setLayout("kit"); assert.equal(c.layout, "kit"); assert.equal(lv(), 0); c.hitInstrument("engine"); c.hitInstrument("engine"); assert.equal(lv(), 2);
-  c.setLayout("classic"); assert.equal(lv(), 1); c.setLayout("kit"); assert.equal(lv(), 2);
 });
 
 test("labels rename the printed keys and change nothing else", async () => {

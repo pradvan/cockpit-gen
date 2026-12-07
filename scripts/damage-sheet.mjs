@@ -17,7 +17,7 @@ const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), load
 const W = 400, H = 300, SHIP = "cockpit6", N = 6;
 fs.mkdirSync(OUT, { recursive: true });
 
-const make = async (seed, o = {}) => { const c = createCockpit({ env, seed, ship: SHIP, layout: "classic", ...o }); await c.ready; for (let i = 0; i < 5; i++) c.step(); return c; };
+const make = async (seed, o = {}) => { const c = createCockpit({ env, seed, ship: SHIP, ...o }); await c.ready; for (let i = 0; i < 5; i++) c.step(); return c; };
 const run = (c, n) => { for (let i = 0; i < n; i++) c.step(); };
 /** The cockpit over the README's sky (the game's world shows through the glass). */
 const SKY = paintSky(createCanvas, W, H), snap = (c) => { const s = createCanvas(W, H), x = s.getContext("2d"); x.drawImage(SKY, 0, 0); x.drawImage(c.canvas, 0, 0); return s; };
@@ -65,7 +65,7 @@ const burst = async (kind, seed, variant) => { const c = await make(seed, { ownF
 { const rows = []; for (const kind of ["engine", "reactor", "hydraulics", "leak"]) { const cs = []; for (let s = 0; s < 4; s++) cs.push(await burst(kind, 300 + s)); rows.push([kind, cs]); } sheet("fluids.png", rows); }
 if (DATA.FLUID_VARIANTS) { const rows = []; for (const [kind, list] of Object.entries(DATA.FLUID_VARIANTS)) { const cs = []; for (const [v] of list) cs.push(await burst(kind, 320, v)); rows.push([kind, cs]); } sheet("variants-fluids.png", rows); }
 // 5. fire (2x): each fuel a second or so in, fireballs in zero-G, a spark burst per weapon, smoke after a long burn
-{ const rows = [], spot = [200, 286], fuels = DATA.FUELS ? Object.keys(DATA.FUELS) : ["classic"];
+{ const rows = [], spot = [200, 286], fuels = DATA.FUELS ? Object.keys(DATA.FUELS) : ["plain"];
   for (const fuel of fuels) { const cs = []; for (let s = 0; s < 5; s++) { const c = await make(500 + s); c.fire(spot[0], spot[1], 0.45 + s * 0.12, fuel); run(c, 70 + s * 9); cs.push(crop(snap(c), spot[0], spot[1] - 26, 64, 2)); } rows.push(["fire\n" + fuel, cs]); }
   const cs = []; for (const fuel of fuels) { const c = await make(600); c.set({ hull: 0.08 }); c.fire(spot[0], spot[1] - 30, 0.8, fuel); run(c, 60); cs.push(crop(snap(c), spot[0], spot[1] - 40, 64, 2)); } rows.push(["fireball\n(zero-G)", cs]);
   for (const where of ["glass", "frame"]) { const cs = []; for (const w of ["bullet", "laser", "missile", "collision"]) { const sp = where === "glass" ? GLASS : FRAME, c = await make(700, { motion: "reduced" }); c.hit(w, sp[0], sp[1]); run(c, 5); cs.push(label(crop(snap(c), sp[0], sp[1], 64, 2), w)); } rows.push(["sparks\n(" + where + ")", cs]); }

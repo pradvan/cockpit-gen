@@ -1,16 +1,16 @@
 // Contact sheet of the crew parts: every ship with its gun mounts firing, the
 // cutter lit, scuffs on the glass, a broken and a wrecked instrument under repair, the rig welding, the low-hull edge.
-// node scripts/port-sheet.mjs out.png [layout]
+// node scripts/port-sheet.mjs out.png
 import fs from "node:fs";
 import { createCanvas, ImageData, loadImage } from "canvas";
 import { createCockpit, SHIPS } from "../src/index.js";
 
-const out = process.argv[2] || "port-sheet.png", layout = process.argv[3] || "kit";
+const out = process.argv[2] || "port-sheet.png";
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
 const ships = Object.keys(SHIPS), sheet = createCanvas(800, 300 * ships.length), sx = sheet.getContext("2d");
 sx.imageSmoothingEnabled = false;
 for (const [k, ship] of ships.entries()) {
-  const c = createCockpit({ env, seed: 9, ship, layout, background: "space" }); await c.ready;
+  const c = createCockpit({ env, seed: 9, ship, background: "space" }); await c.ready;
   for (let n = 0; n < 30; n++) c.step();
   sx.drawImage(c.canvas, 0, 300 * k); // clean, for comparison
   c.setModules({ engine: "malfunctioning", scanner: "destroyed" });

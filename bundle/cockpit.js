@@ -34,11 +34,7 @@ var CockpitGen = (() => {
     MODULES: () => MODULES,
     MODULE_FUEL: () => MODULE_FUEL,
     MODULE_LABELS: () => MODULE_LABELS,
-    MON_STYLES: () => MON_STYLES,
-    SCREEN_H: () => SCREEN_H,
-    SCREEN_W: () => SCREEN_W,
     SHIPS: () => SHIPS,
-    STYLES: () => STYLES,
     WEAPONS: () => WEAPONS,
     createCockpit: () => createCockpit,
     createEntry: () => createEntry,
@@ -56,142 +52,20 @@ var CockpitGen = (() => {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
   var BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-  var lerp = (a, b, t) => a + (b - a) * t;
   var clamp01 = (v) => Math.max(0, Math.min(1, v));
-  function inQuad(q, x, y) {
-    let s = 0;
-    for (let k = 0; k < 4; k++) {
-      const [ax, ay] = q[k], [bx, by] = q[k + 1 & 3], c = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
-      if (c !== 0) {
-        if (s && Math.sign(c) !== s) return false;
-        s = Math.sign(c);
-      }
-    }
-    return true;
-  }
-  function quadMap(q) {
-    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
-    let g = 0, h = 0;
-    if (Math.abs(dx3) > 1e-9 || Math.abs(dy3) > 1e-9) {
-      const den = dx1 * dy2 - dx2 * dy1;
-      g = (dx3 * dy2 - dx2 * dy3) / den;
-      h = (dx1 * dy3 - dx3 * dy1) / den;
-    }
-    const A = x1 - x0 + g * x1, B = x3 - x0 + h * x3, C = x0, D = y1 - y0 + g * y1, E = y3 - y0 + h * y3, F = y0;
-    const i11 = E - F * h, i12 = C * h - B, i13 = B * F - C * E, i21 = F * g - D, i22 = A - C * g, i23 = C * D - A * F, i31 = D * h - E * g, i32 = B * g - A * h, i33 = A * E - B * D;
-    return (x, y) => {
-      const w = i31 * x + i32 * y + i33;
-      return [(i11 * x + i12 * y + i13) / w, (i21 * x + i22 * y + i23) / w];
-    };
-  }
-  var bbox = (q) => [Math.floor(Math.min(...q.map((p) => p[0]))), Math.floor(Math.min(...q.map((p) => p[1]))), Math.ceil(Math.max(...q.map((p) => p[0]))), Math.ceil(Math.max(...q.map((p) => p[1])))];
-  var tex = (x, y, a, b) => (BAYER[y & 3][x & 3] + (x * 7 + y * 13) % 5) % 9 === 0 ? b : a;
 
   // src/data.js
   var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
   var MODULE_LABELS = { scanner: "Scanner", cpu: "CPU", power_core: "Power", engine: "Engine", weapon: "Weapon", cooling: "Cooling", mining_laser: "Mining", navigation: "Nav", cargo: "Cargo", beam_weapon: "Beam", ownship: "Own ship" };
   var CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed: 2 };
   var SHIPS = { cockpit1: { name: "Civix" }, cockpit6: { name: "Takoma" }, cockpit4: { name: "Silvrado" }, cockpit5: { name: "Aurum" } };
-  var TRIM = { cockpit1: "#9f5f4d", cockpit6: "#5c6d91", cockpit4: "#816962", cockpit5: "#d4ac48" };
-  var RAMP = {
-    gunmetal: ["#07080a", "#101218", "#191c23", "#242831", "#323743", "#474d5b", "#68707f"],
-    olive: ["#0a0b09", "#13150f", "#1c1f18", "#272b21", "#353a2d", "#4a5040", "#6c735e"],
-    charcoal: ["#070707", "#0e0e10", "#161618", "#1f1f22", "#2a2a2e", "#3c3c42", "#58585f"],
-    walnut: ["#0a0706", "#140e0b", "#1f1610", "#2b1f17", "#3a2a1f", "#52402f", "#76604a"]
-  };
   var PHOS = {
     green: ["#061006", "#0e2612", "#1b4d24", "#35a85a", "#9cf5ae"],
     amber: ["#100a02", "#2a1a04", "#5a3808", "#e09a28", "#ffe0a0"],
     red: ["#100404", "#2a0808", "#5a1010", "#e04030", "#ffb0a0"],
     warm: ["#0c0a08", "#24201a", "#4a4234", "#d8c8a0", "#fff4dc"]
   };
-  var STYLES = {
-    cockpit1: {
-      con: { x0: 128, x1: 271, top: 248, back: 243, rake: 8, bx0: 120, bx1: 279 },
-      lay: { power: [200, 273, 19], engine: [152, 263, 10], engineSw: [143, 285], weapon: [248, 263, 10], weaponSw: [240, 285], cooling: [171, 254, 38], mining: [228, 256] },
-      name: "civilian",
-      mon: "rake",
-      gm: "gunmetal",
-      ph: "amber",
-      gauge: "round",
-      ring: 2,
-      bezel: ["#eef2f6", "#9aa2ae", "#3e444e"],
-      face: "#0a0a08",
-      tick: ["#ffe0a8", "#a07a40", "#ff4a3a"],
-      needle: ["#ffffff", "#8a8478"],
-      sw: "flick",
-      tipLit: "#ffd070",
-      foot: "chrome",
-      hi: "#ffb030"
-    },
-    cockpit6: {
-      con: { x0: 122, x1: 277, top: 238, back: 233, rake: 0, bx0: 122, bx1: 277 },
-      lay: { power: [200, 258, 20], engine: [150, 264, 13], engineSw: [178, 289], weapon: [250, 264, 13], weaponSw: [200, 289], cooling: [171, 250, 40], mining: [228, 252] },
-      name: "utility",
-      mon: "box",
-      gm: "olive",
-      ph: "green",
-      gauge: "square",
-      ring: 1,
-      bezel: ["#8a9078", "#5a604c", "#1a1c16"],
-      face: "#0a0c0a",
-      tick: ["#d8f0dc", "#6aa878", "#ff4a3a"],
-      needle: ["#ffe8a0", "#6a6250"],
-      sw: "rocker",
-      tipLit: "#3cdc64",
-      foot: "hazard",
-      rivets: true,
-      hi: "#3cdc64"
-    },
-    cockpit4: {
-      con: { x0: 140, x1: 259, top: 246, back: 239, rake: 11, bx0: 124, bx1: 275, chamfer: 9 },
-      lay: { power: [200, 274, 16], engine: [161, 263, 9], engineSw: [147, 288], weapon: [239, 263, 9], weaponSw: [233, 288], cooling: [178, 258, 34], mining: [221, 258] },
-      name: "military",
-      mon: "hood",
-      gm: "charcoal",
-      ph: "red",
-      gauge: "round",
-      ring: 1,
-      bezel: ["#58585f", "#3c3c42", "#070707"],
-      face: "#080606",
-      tick: ["#ff7060", "#8a2a20", "#ffd0a0"],
-      needle: ["#ff9070", "#5a3a30"],
-      sw: "covered",
-      tipLit: "#ff6040",
-      foot: "red",
-      hood: true,
-      hi: "#ff5040"
-    },
-    cockpit5: {
-      con: { x0: 116, x1: 283, top: 250, back: 244, rake: 6, bx0: 112, bx1: 287, curve: 8 },
-      lay: { power: [200, 272, 18], engine: [150, 268, 11], engineSw: [141, 290], weapon: [250, 268, 11], weaponSw: [242, 290], cooling: [174, 256, 36], mining: [224, 258] },
-      name: "luxury",
-      mon: "tv",
-      gm: "walnut",
-      ph: "warm",
-      gauge: "round",
-      ring: 2,
-      bezel: ["#f6dc90", "#c09a48", "#5a3e14"],
-      face: "#d8ccaa",
-      tick: ["#1a1410", "#5a4a38", "#b02010"],
-      needle: ["#1a1410", "#1a1410"],
-      sw: "flick",
-      tipLit: "#ffe0a0",
-      foot: "brass",
-      printed: true,
-      hi: "#ffd890"
-    }
-  };
-  var MON_STYLES = {
-    turn: { label: "Turned in", face: [[2, 216], [100, 234], [100, 300], [2, 300]], scr: [[8, 224], [93, 238], [93, 286], [8, 290]], top: [[2, 216], [100, 234], [104, 230], [8, 210]], side: [[100, 234], [104, 230], [104, 300], [100, 300]] },
-    rake: { label: "Raked back", face: [[9, 222], [93, 222], [100, 300], [2, 300]], scr: [[15, 229], [87, 229], [92, 289], [10, 289]], top: [[9, 222], [93, 222], [90, 217], [12, 217]] },
-    box: { label: "Flat box", face: [[2, 224], [94, 224], [94, 300], [2, 300]], scr: [[9, 231], [87, 231], [87, 291], [9, 291]], top: [[2, 224], [94, 224], [100, 218], [8, 218]], side: [[94, 224], [100, 218], [100, 300], [94, 300]] },
-    tv: { label: "Rounded", face: [[9, 222], [93, 222], [100, 300], [2, 300]], scr: [[15, 229], [87, 229], [92, 289], [10, 289]], top: [[9, 222], [93, 222], [90, 217], [12, 217]], round: true },
-    hood: { label: "Hooded", face: [[4, 226], [96, 226], [100, 300], [2, 300]], scr: [[12, 236], [88, 236], [91, 290], [9, 290]], top: [[4, 226], [96, 226], [93, 216], [7, 216]], hood: true }
-  };
   var LAMP = { g: ["#0f2414", "#3cdc64", "#c8ffd4"], a: ["#2a1c06", "#ffb030", "#fff0c0"], r: ["#2a0a08", "#ff3a2a", "#ffd0c8"], b: ["#0a1430", "#4a8cff", "#d0e0ff"] };
-  var OVERHEAD = { cockpit1: [150, 1, 100, 9], cockpit6: [146, 2, 108, 10], cockpit4: [150, 0, 100, 11], cockpit5: [150, 0, 100, 10] };
-  var STRUTS = { cockpit1: [[57, 112, "v"], [343, 112, "v"]], cockpit5: [[76, 132, "v"], [324, 132, "v"]], cockpit6: [[22, 120, "h"], [354, 120, "h"]] };
   var MOUNTS = {};
   var WEAPONS = {
     bullet: { dmg: 0.03, w: 1, shake: 2 },
@@ -202,8 +76,6 @@ var CockpitGen = (() => {
     chip: { dmg: 6e-3, w: 0.3, shake: 1 },
     scrape: { dmg: 4e-3, w: 0.25, shake: 1 }
   };
-  var SCREEN_W = 88;
-  var SCREEN_H = 56;
   var MARK_VARIANTS = {
     glass: {
       bullet: [["star", 3], ["punch", 2], ["glance", 2], ["burst", 1], ["spall", 2]],
@@ -233,7 +105,7 @@ var CockpitGen = (() => {
   };
   var FIREPAL = ["", "#2a0c08", "#3e1008", "#56160a", "#6e1c0a", "#88240c", "#a02e0e", "#b83c10", "#cc4c12", "#dc5e16", "#e8721c", "#f08624", "#f69a2e", "#faae3a", "#fcc24c", "#fdd464", "#fee484", "#fff2aa", "#fffad8"];
   var FUELS = {
-    classic: { pal: FIREPAL, smoke: 1 },
+    plain: { pal: FIREPAL, smoke: 1 },
     oil: { pal: ramp(["#1c0604", "#4a0e06", "#7a1a08", "#a82c0a", "#cc4410", "#e45e14", "#f07a1c", "#f89428", "#fcae3a", "#fec458"], 19), smoke: 0 },
     electric: { pal: ramp(["#14125a", "#2a3ab8", "#4a74f8", "#7aa8ff", "#b0d0ff", "#e0eeff", "#ffffff", "#ffffff"], 19), smoke: 2, arcs: true },
     chemical: { pal: ramp(["#06140e", "#0c2a18", "#16461e", "#2a6a1c", "#58901c", "#8ab424", "#c0d43c", "#e8ec7c", "#f8fcc0", "#ffffff"], 19), smoke: 2 }
@@ -540,7 +412,7 @@ var CockpitGen = (() => {
     const ramp4 = { H: H_, FR, S, M };
     return { ...s, H: H_, FR, S, body: ramp4[s.body], bez: ramp4[s.bez], knobR: ramp4[s.knob], PH: PHOS[s.ph].map(rgb), PHc: PHOS[s.ph], paintC: rgb(s.paint) };
   }
-  function createKit(env, labels = {}) {
+  function createKit(env, labels = {}, opts = {}) {
     let st = styleOf("cockpit1");
     const L = (k, d) => labels[k] ? String(labels[k]).toUpperCase().slice(0, 6) : d;
     const sprite = (w, h, fn, only) => {
@@ -874,7 +746,7 @@ var CockpitGen = (() => {
       for (let x = s.x + 4; x < s.x + s.w - 4; x++) P.set(x, s.y + 6, st.FR[1]);
       if (st.rivets) for (let x = s.x + 10; x < s.x + s.w - 8; x += 10) rivet3(P, x, s.y + 10);
       const foot = st.name === "luxury" ? [16178320, 11569208, 5914648] : st.name === "civilian" ? [15659766, 10134190, 3817288] : null;
-      for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) {
+      if (opts.foot !== false) for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) {
         const y = 296 + k;
         P.set(x, y, foot ? foot[k] : (x + y >> 1) % 2 ? st.name === "military" ? 10493976 : 15249440 : st.H[0]);
       }
@@ -1860,8 +1732,8 @@ var CockpitGen = (() => {
     let calm = o.motion === "reduced";
     let screens = o.screens || {}, R = {};
     const ext = { energy: 1, power: true };
-    let LAYOUT = o.layout === "kit" ? "kit" : "classic", KB = null;
-    const kit = createKit(env, o.labels || {});
+    let KB = null;
+    const kit = createKit(env, o.labels || {}, { foot: o.foot !== false });
     const px = (x, y, c) => {
       vx.fillStyle = c;
       vx.fillRect(Math.round(x), Math.round(y), 1, 1);
@@ -1909,7 +1781,7 @@ var CockpitGen = (() => {
       for (let k = 0; k <= n; k++) px(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, c);
     }
     let ck, pane, din, paneInfo, paneList, frameList, imgOn = null, imgOff = null, ready = Promise.resolve();
-    let MON_STYLE = o.monitorStyle || null, frame = 0, onA = 1, flick = 0, acc = 0;
+    let frame = 0, onA = 1, flick = 0, acc = 0;
     function loadShip(k) {
       if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
       ck = k;
@@ -2242,9 +2114,9 @@ var CockpitGen = (() => {
         } else if (v === "gouge") {
           const n = 3 + (r() * 3 | 0), len = 25 + r() * 30, spread = (r() - 0.5) * 0.25;
           for (let k = 0; k < n; k++) {
-            const o2 = (k - (n - 1) / 2) * (2 + r()), sx2 = x - sb * o2, sy = y + cb * o2, aa = back + spread * k * 0.3, L2 = len * (0.6 + r() * 0.4);
+            const o2 = (k - (n - 1) / 2) * (2 + r()), sx = x - sb * o2, sy = y + cb * o2, aa = back + spread * k * 0.3, L2 = len * (0.6 + r() * 0.4);
             for (let s = 0; s < L2; s++) {
-              const X = sx2 + Math.cos(aa) * s, Y = sy + Math.sin(aa) * s;
+              const X = sx + Math.cos(aa) * s, Y = sy + Math.sin(aa) * s;
               if (!glassAt(X, Y) || r() < 0.12) continue;
               G(X, Y, r() < 0.25 ? CHIP : CR);
               if (r() < 0.06) G(X + 1, Y + 1, DARK);
@@ -2476,8 +2348,8 @@ var CockpitGen = (() => {
             M(x0 + i, y0 - 3, [6, 6, 8, 255]);
             M(x0 + i, y0 + h + 2, [6, 6, 8, 255]);
           }
-          const cx = r() < 0.5 ? x0 : x0 + w - 1, sx2 = cx === x0 ? 1 : -1, cy = y0 + h - 1;
-          for (let j = 0; j < 6; j++) for (let i = 0; i < 6 - j; i++) M(cx + sx2 * i, cy + 1 + j, i === 0 || i === 5 - j ? STEEL[0] : STEEL[3]);
+          const cx = r() < 0.5 ? x0 : x0 + w - 1, sx = cx === x0 ? 1 : -1, cy = y0 + h - 1;
+          for (let j = 0; j < 6; j++) for (let i = 0; i < 6 - j; i++) M(cx + sx * i, cy + 1 + j, i === 0 || i === 5 - j ? STEEL[0] : STEEL[3]);
         }
         if (r() < 0.75) wires(m, r, 3 + (r() * 4 | 0));
         m.smoke = true;
@@ -2873,13 +2745,13 @@ var CockpitGen = (() => {
         heat: new Uint8Array(FW * FH),
         ph: rnd() * 6.28,
         air: 1,
-        fuel: FUELS[fuel] ? fuel : mod && MODULE_FUEL[mod] || "classic",
+        fuel: FUELS[fuel] ? fuel : mod && MODULE_FUEL[mod] || "plain",
         w: 0.65 + rnd() * 0.35,
         flare: 0
       });
       return id;
     }
-    const fuelOf = (f) => FUELS[f.fuel] || FUELS.classic;
+    const fuelOf = (f) => FUELS[f.fuel] || FUELS.plain;
     function fireSpot(mod) {
       const i = INST.find((q) => q.mod === mod && q.t !== "switches");
       if (i) return [i.cx, Math.min(H - 4, i.cy + Math.min(10, (i.rad || 8) * 0.5))];
@@ -3235,9 +3107,9 @@ var CockpitGen = (() => {
         if (ownHull) setHull(S.hull - 0.05);
         kickFrom(200, 300, 6, 0);
         breakModule({ engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind], 1, true);
-        const [sx2, sy] = MODULE_SPOTS()[kind === "engine" ? 0 : kind === "reactor" ? 2 : 1];
-        sparks(sx2, sy, 18, true);
-        if (ownFires && rnd() < 0.35) addFire(sx2, sy, 0.4 + rnd() * 0.4, { engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind]);
+        const [sx, sy] = MODULE_SPOTS()[kind === "engine" ? 0 : kind === "reactor" ? 2 : 1];
+        sparks(sx, sy, 18, true);
+        if (ownFires && rnd() < 0.35) addFire(sx, sy, 0.4 + rnd() * 0.4, { engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind]);
       }
     }
     function repair() {
@@ -3338,19 +3210,19 @@ var CockpitGen = (() => {
       }
       const dmgd = Object.values(S.damaged).reduce((a, b) => a + b, 0);
       if (online() && dmgd && rnd() < 0.01 * dmgd) {
-        const [sx2, sy] = MODULE_SPOTS()[rnd() * 3 | 0];
-        S.arcs.push({ x: sx2, y: sy, t: 4 });
-        sparks(sx2, sy - 6, 6, true);
+        const [sx, sy] = MODULE_SPOTS()[rnd() * 3 | 0];
+        S.arcs.push({ x: sx, y: sy, t: 4 });
+        sparks(sx, sy - 6, 6, true);
       }
       if (hull < 0.1 && online() && rnd() < 0.01) {
         const l = liveInst(), ci = l[rnd() * l.length | 0];
         breakInstrument(ci, 2);
         for (let k = 0; k < 5; k++) smokePuff(ci ? ci.cx : 200, ci ? ci.cy : 280, (rnd() - 0.5) * 0.4, -0.3, 120);
-        const [sx2, sy] = ci ? [ci.cx, ci.cy] : MODULE_SPOTS()[rnd() * 3 | 0];
-        sparks(sx2, sy, 40, true);
-        S.rings.push({ x: sx2, y: sy, t: 0, big: true });
+        const [sx, sy] = ci ? [ci.cx, ci.cy] : MODULE_SPOTS()[rnd() * 3 | 0];
+        sparks(sx, sy, 40, true);
+        S.rings.push({ x: sx, y: sy, t: 0, big: true });
         S.shake = 12;
-        if (!venting && ownFires) addFire(sx2, sy, 0.7, ci ? ci.mod || null : null);
+        if (!venting && ownFires) addFire(sx, sy, 0.7, ci ? ci.mod || null : null);
       }
       const vent = S.vent, lean = vent ? Math.sign(vent.x - 200) : 0;
       for (const f of S.fires) {
@@ -3423,13 +3295,8 @@ var CockpitGen = (() => {
       }
       if (L.burn.ink) vx.drawImage(L.burn.c, 0, 0);
       if (L.frame.ink) vx.drawImage(L.frame.c, 0, 0);
-      if (KB) {
-        vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0);
-        drawKit();
-      } else {
-        vx.drawImage(housingC, 0, 0);
-        drawPanelsLit(onA);
-      }
+      vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0);
+      drawKit();
       for (const [x, y, c] of S.conFx) px(x, y, c);
       if (L.screen.ink) vx.drawImage(L.screen.c, 0, 0);
       lighting(1 - clamp01(onA));
@@ -3570,8 +3437,7 @@ var CockpitGen = (() => {
       for (const a of S.arcs) addLight(coolL, a.x, a.y - 8, 60, 1);
       for (const r of S.rings) addLight(warmL, r.x, r.y, r.big ? 110 : 30, (r.big ? 1.4 : 0.6) * (1 - r.t / 6));
       for (const m of S.marks) if (m.glow && frame - m.t0 < GLOW_FRAMES) addLight(warmL, m.x, m.y, 26, 0.6 * (1 - (frame - m.t0) / GLOW_FRAMES));
-      if (KB) kitLights(1 - dark2);
-      else panelLights(1 - dark2);
+      kitLights(1 - dark2);
       XT.lights(addLight, warmL, coolL);
       const d = lightImg.data, shadeA = Math.round(110 * dark2), lit = 0.2 + 0.45 * dark2;
       let bx0 = LW, by0 = LH, bx1 = -1, by1 = -1, any = false;
@@ -3658,355 +3524,12 @@ var CockpitGen = (() => {
       const t = (frame - m.t0) / GLOW_FRAMES;
       for (const [x, y, d] of m.glow) if (d < 0.7 - t * 0.6) px(x, y, d < 0.25 - t * 0.2 ? "#fff3c0" : t < 0.5 ? "#ff8a2a" : "#b8361a");
     }
-    let ST = STYLES.cockpit1, GM = RAMP.gunmetal, PH = PHOS.green, CON = ST.con;
-    function applyStyle(k) {
-      ST = STYLES[k] || STYLES.cockpit1;
-      GM = RAMP[ST.gm];
-      PH = PHOS[ST.ph];
-      CON = ST.con;
-    }
     let FITTED = new Set(MODULES), INST = [];
     const SOLID = new Uint8Array(W * H);
-    const housingC = canvasOf(), hx = housingC.getContext("2d");
-    const hp = (x, y, c) => {
-      hx.fillStyle = c;
-      hx.fillRect(Math.round(x), Math.round(y), 1, 1);
-    };
-    function fillQuad(q, colorAt, mark = 1) {
-      const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
-      for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) {
-        if (x < 0 || y < 0 || x >= W || y >= H || !inQuad(q, x + 0.5, y + 0.5)) continue;
-        const c = colorAt(x, y);
-        if (!c) continue;
-        hp(x, y, c);
-        SOLID[y * W + x] = Math.max(SOLID[y * W + x], mark);
-      }
-    }
-    function screw(x, y) {
-      hp(x, y, GM[5]);
-      hp(x + 1, y + 1, GM[1]);
-      hp(x + 1, y, GM[3]);
-      hp(x, y + 1, GM[3]);
-    }
-    function monitorGeom(side) {
-      const st = MON_STYLES[MON_STYLE] || MON_STYLES[ST.mon], m = (q) => q ? q.map(([x, y]) => [side < 0 ? x : W - 1 - x, y]) : null, dir = side < 0 ? 1 : -1;
-      const sc = m(st.scr), scr = side < 0 ? sc : [sc[1], sc[0], sc[3], sc[2]];
-      const face = m(st.face);
-      return { side, dir, face, scr, top: m(st.top), sideQ: m(st.side), hood: st.hood, round: st.round, uv: quadMap(scr), faceUv: quadMap(face), box: bbox(scr) };
-    }
-    const inMonitor = (g, x, y) => {
-      if (!inQuad(g.scr, x + 0.5, y + 0.5)) return false;
-      if (!g.round) return true;
-      const [u, v] = g.uv(x + 0.5, y + 0.5), cu = Math.min(u, 1 - u) / 0.08, cv = Math.min(v, 1 - v) / 0.11;
-      return cu >= 1 || cv >= 1 || Math.hypot(1 - cu, 1 - cv) <= 1;
-    };
-    function drawMonitorHousing(g) {
-      if (g.sideQ) fillQuad(g.sideQ, (x, y) => tex(x, y, GM[1], GM[2]));
-      fillQuad(g.top, (x, y) => tex(x, y, GM[4], GM[5]));
-      fillQuad(g.face, (x, y) => {
-        if (inMonitor(g, x, y)) return null;
-        const [u, v] = g.faceUv(x + 0.5, y + 0.5);
-        if (v < 0.02) return GM[6];
-        if (u < 0.012) return GM[1];
-        if (u > 0.988) return GM[5];
-        const [su, sv] = g.uv(x + 0.5, y + 0.5);
-        return su > -0.025 && su < 1.025 && sv > -0.035 && sv < 1.035 ? GM[0] : tex(x, y, GM[3], GM[2]);
-      });
-      if (g.hood) {
-        const [p0, p1] = [g.face[0], g.face[1]], q = [[p0[0] - g.dir * 2, p0[1] + 1], [p1[0] + g.dir * 2, p1[1] + 1], [p1[0] + g.dir * 1, p1[1] + 9], [p0[0] - g.dir * 1, p0[1] + 9]];
-        fillQuad(q, (x, y) => y - Math.min(p0[1], p1[1]) < 2 ? GM[5] : y - Math.min(p0[1], p1[1]) > 7 ? GM[0] : tex(x, y, GM[1], GM[0]));
-      }
-      const [x0, y0, x1, y1] = g.box;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inMonitor(g, x, y)) {
-        hp(x, y, "#040806");
-        SOLID[y * W + x] = 2;
-      }
-      const bx = g.side < 0 ? 16 : W - 22, by = 294;
-      hp(bx, by, LAMP.g[0]);
-      hp(bx + 1, by, LAMP.g[0]);
-      for (let k = 0; k < 4; k++) hp(bx + (g.side < 0 ? 6 : -10) + k * 3, by, GM[1]);
-      screw(g.face[0][0] + g.dir * 3, g.face[0][1] + 3);
-      screw(g.face[1][0] - g.dir * 5, g.face[1][1] + 3);
-    }
-    const SQ = 0.84;
-    const conTop = (x) => CON.top + (CON.curve ? CON.curve * ((x - 200) / ((CON.x1 - CON.x0) / 2)) ** 2 : 0);
-    function conEdges(y) {
-      const t = (y - CON.top) / (300 - CON.top);
-      return [lerp(CON.x0, CON.bx0, t), lerp(CON.x1, CON.bx1, t)];
-    }
-    function conInside(x, y) {
-      const [l, r] = conEdges(y);
-      if (x < l || x > r || y < conTop(x)) return false;
-      return !CON.chamfer || Math.min(x - l, r - x) + (y - CON.top) >= CON.chamfer;
-    }
-    function drawConsoleHousing(k) {
-      const C = CON, hgt = C.top - C.back, ch = C.chamfer || 0, putH = (x, y, c) => {
-        hp(x, y, c);
-        SOLID[y * W + x] = Math.max(SOLID[y * W + x], 1);
-      };
-      for (let x = C.x0; x <= C.x1; x++) for (let d = 1; d <= hgt; d++) {
-        const xl = C.x0 + ch + C.rake * d / hgt, xr = C.x1 - ch - C.rake * d / hgt;
-        if (x < xl || x > xr) continue;
-        putH(x, Math.round(conTop(x)) - d, d === hgt ? GM[6] : tex(x, Math.round(conTop(x)) - d, GM[4], GM[5]));
-      }
-      if (ch) for (const side of [-1, 1]) for (let j = 0; j < ch; j++) for (let d = 1; d <= Math.max(1, hgt - 2); d++) {
-        const x = side < 0 ? C.x0 + ch - j - 1 + Math.round(C.rake * d / hgt * 0.5) : C.x1 - ch + j + 1 - Math.round(C.rake * d / hgt * 0.5), y = C.top + j - d;
-        if (y < 0) continue;
-        putH(x, y, d === 1 ? GM[5] : tex(x, y, GM[3], GM[4]));
-      }
-      for (let y = Math.floor(C.top); y < 300; y++) for (let x = Math.floor(Math.min(C.x0, C.bx0)); x <= Math.ceil(Math.max(C.x1, C.bx1)); x++) {
-        if (!conInside(x, y)) continue;
-        const [l, r] = conEdges(y), dy = y - Math.round(conTop(x)), t = (y - C.top) / (300 - C.top);
-        if (dy === 0 || ch && !conInside(x, y - 1) && dy > 0) {
-          putH(x, y, TRIM[k]);
-          continue;
-        }
-        if (dy === 1 || ch && !conInside(x, y - 2)) {
-          putH(x, y, GM[0]);
-          continue;
-        }
-        if (x - l < 1) {
-          putH(x, y, GM[5]);
-          continue;
-        }
-        if (r - x < 1) {
-          putH(x, y, GM[0]);
-          continue;
-        }
-        putH(x, y, t < 0.33 ? tex(x, y, GM[3], GM[4]) : t < 0.7 ? tex(x, y, GM[3], GM[2]) : tex(x, y, GM[2], GM[1]));
-      }
-      for (const [x, y] of [[C.x0 + ch + 4, conTop(C.x0 + ch + 4) + 4], [C.x1 - ch - 5, conTop(C.x1 - ch - 5) + 4], [C.bx0 + 4, 294], [C.bx1 - 5, 294]]) if (conInside(x, y)) screw(x, Math.round(y));
-      if (ST.rivets) for (let x = C.x0 + 12; x < C.x1 - 10; x += 8) {
-        const y = Math.round(conTop(x)) + 4;
-        hp(x, y, GM[5]);
-        hp(x + 1, y + 1, GM[0]);
-      }
-    }
-    function blankPlate(x, y, w, h, round) {
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-        const dx = i - w / 2 + 0.5, dy = j - h / 2 + 0.5;
-        if (round && Math.hypot(dx / (w / 2), dy / (h / 2)) > 1) continue;
-        hp(x + i, y + j, j === 0 || i === 0 ? GM[4] : j === h - 1 || i === w - 1 ? GM[0] : GM[2]);
-      }
-      screw(x + 2, y + 2);
-      screw(x + w - 4, y + h - 4);
-    }
-    function gaugeGeo(i) {
-      if (ST.gauge === "square") {
-        const h = Math.round(i.r * 0.8);
-        return { sq: true, x0: i.x - i.r, x1: i.x + i.r, y0: i.y - h, y1: i.y + h, px: i.x, py: i.y + h - 2, R: i.r * 1.2, a0: -135, a1: -45, k: 1 };
-      }
-      return { sq: false, px: i.x, py: i.y, R: i.r - 1, a0: -215, a1: 35, k: SQ };
-    }
-    const gaugeGlass = (i) => {
-      const g = gaugeGeo(i);
-      return g.sq ? (x, y) => x > g.x0 && x < g.x1 && y > g.y0 && y < g.y1 : (x, y) => Math.hypot(x - i.x, (y - i.y) / SQ) <= i.r - 0.5;
-    };
-    function gaugeFace(cx, cy, r) {
-      const bz = ST.bezel, ringW = ST.ring;
-      if (ST.gauge === "square") {
-        const h = Math.round(r * 0.8);
-        for (let y = -h - 1; y <= h + 1; y++) for (let x = -r - 1; x <= r + 1; x++) {
-          const edge = Math.abs(x) >= r || Math.abs(y) >= h;
-          hp(cx + x, cy + y, edge ? y <= -h || x <= -r ? bz[0] : bz[2] : ST.face);
-          SOLID[(cy + y) * W + cx + x] = edge ? 1 : 2;
-        }
-        return;
-      }
-      for (let y = -r - ringW - 1; y <= r + ringW + 1; y++) for (let x = -r - ringW - 1; x <= r + ringW + 1; x++) {
-        const d = Math.hypot(x, y / SQ);
-        if (d > r + ringW + 0.2) continue;
-        hp(cx + x, cy + y, d > r ? ringW > 1 && d > r + 1 ? x + y < 0 ? bz[1] : bz[2] : x + y < 0 ? bz[0] : bz[2] : ST.face);
-        SOLID[(cy + y) * W + cx + x] = d > r ? 1 : 2;
-      }
-    }
-    function hoodPx(cx, cy, r) {
-      const out = [], lip = -Math.round(r * 0.35);
-      for (let y = -r - 4; y <= lip; y++) for (let x = -r - 3; x <= r + 3; x++) {
-        const d = Math.hypot(x, y / SQ);
-        if (d > r + 2.6) continue;
-        out.push([cx + x, cy + y, y === lip ? GM[5] : d > r + 1.5 ? GM[4] : x + y & 1 ? GM[0] : GM[1]]);
-        SOLID[(cy + y) * W + cx + x] = 1;
-      }
-      return out;
-    }
-    function switchBase(x, y) {
-      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) hp(x + i, y + j, j === 0 ? GM[5] : GM[1]);
-    }
-    function lampSocket(x, y, c) {
-      hx.fillStyle = GM[0];
-      hx.fillRect(x - 1, y - 1, 4, 4);
-      hx.fillStyle = LAMP[c][0];
-      hx.fillRect(x, y, 2, 2);
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) SOLID[(y + j) * W + x + i] = 2;
-    }
-    function bevelBox(x, y, w, h) {
-      hx.fillStyle = GM[2];
-      hx.fillRect(x, y, w, h);
-      hx.fillStyle = GM[5];
-      hx.fillRect(x, y, w, 1);
-      hx.fillRect(x, y, 1, h);
-      hx.fillStyle = GM[0];
-      hx.fillRect(x, y + h - 1, w, 1);
-      hx.fillRect(x + w - 1, y, 1, h);
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) SOLID[(y + j) * W + x + i] = Math.max(SOLID[(y + j) * W + x + i], 1);
-    }
     function lipAt(c) {
       let y = 0;
       while (y < 140 && frameAt(c, y)) y++;
       return y;
-    }
-    function podMount(k, side, w) {
-      if (side === 0) {
-        const [, oy, , oh] = OVERHEAD[k];
-        return { x: 200 - (w >> 1), y: oy + oh + 4, ax: [200 - 13, 200 + 12], ay: oy + oh - 1 };
-      }
-      const t = side < 0 ? 80 : W - 80;
-      let best = null;
-      for (let c = t - 45; c <= t + 45; c++) {
-        if (!frameAt(c, 0) || !frameAt(c - 4, 0) || !frameAt(c + 4, 0)) continue;
-        const l = lipAt(c), s = l + Math.abs(c - t) * 0.4;
-        if (!best || s < best.s) best = { c, l, s };
-      }
-      if (!best) best = { c: t, l: 6 };
-      return { x: Math.max(3, Math.min(W - 3 - w, best.c - (w >> 1))), y: best.l + 4, ax: [best.c - 4, best.c + 3], ay: best.l - 3 };
-    }
-    function drawPod(m, w, h) {
-      const { x, y } = m;
-      for (const ax of m.ax) for (let yy = m.ay; yy < y; yy++) {
-        hp(ax, yy, GM[4]);
-        hp(ax + 1, yy, GM[1]);
-        SOLID[yy * W + ax] = SOLID[yy * W + ax + 1] = 1;
-      }
-      fillQuad([[x + 2, y], [x + w - 2, y], [x + w, y + h], [x, y + h]], (qx, qy) => {
-        if (qy === y) return GM[0];
-        const l = qx - x - 2 * (1 - (qy - y) / h), r = x + w - 2 * (1 - (qy - y) / h) - qx;
-        if (l < 1) return GM[5];
-        if (r < 1.2) return GM[1];
-        return (qy - y) / h < 0.5 ? tex(qx, qy, GM[2], GM[3]) : tex(qx, qy, GM[3], GM[4]);
-      });
-      fillQuad([[x, y + h], [x + w, y + h], [x + w - 3, y + h + 3], [x + 3, y + h + 3]], (qx, qy) => qy === y + h ? GM[6] : tex(qx, qy, GM[4], GM[3]));
-      screw(x + 3, y + 2);
-      screw(x + w - 5, y + 2);
-    }
-    function darkGlass(x0, y0, w, h) {
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-        hp(x0 + i, y0 + j, j === 0 || i === 0 ? GM[0] : "#0a0c0a");
-        SOLID[(y0 + j) * W + x0 + i] = 2;
-      }
-    }
-    function buildPods(k, add) {
-      if (FITTED.has("cargo")) {
-        const w = 32, h = 24, m = podMount(k, -1, w);
-        drawPod(m, w, h);
-        darkGlass(m.x + 5, m.y + 4, 22, 15);
-        lampSocket(m.x + 8, m.y + 20, "a");
-        add({ t: "bars", mod: "cargo", x: m.x + 7, y: m.y + 5, n: 4, dx: 5, h: 13, lamp: [m.x + 8, m.y + 20], gr: [m.x + 5, m.y + 4, m.x + 26, m.y + 18], cx: m.x + w / 2, cy: m.y + h / 2, rad: 14, fill: [0.8, 0.55, 0.3, 0.92] });
-      }
-      if (FITTED.has("navigation")) {
-        const w = 46, h = 26, m = podMount(k, 0, w), bx = m.x + 15, by = m.y + 13;
-        drawPod(m, w, h);
-        for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
-          const d = Math.hypot(x, y);
-          if (d > 10.2) continue;
-          hp(bx + x, by + y, d > 9 ? x + y < 0 ? GM[6] : GM[0] : "#0a0c0a");
-          SOLID[(by + y) * W + bx + x] = d > 9 ? 1 : 2;
-        }
-        darkGlass(m.x + 28, m.y + 6, 14, 6);
-        lampSocket(m.x + 30, m.y + 16, "g");
-        lampSocket(m.x + 37, m.y + 16, "a");
-        add({ t: "ball", mod: "navigation", x: bx, y: by, r: 9, tape: [m.x + 29, m.y + 7, 12, 4], lamps: [[m.x + 30, m.y + 16], [m.x + 37, m.y + 16]], gr: [m.x + 28, m.y + 6, m.x + 41, m.y + 11], cx: m.x + w / 2, cy: by, rad: 20, a: 0, p: 0 });
-      }
-      if (FITTED.has("beam_weapon")) {
-        const w = 32, h = 24, m = podMount(k, 1, w);
-        drawPod(m, w, h);
-        darkGlass(m.x + 4, m.y + 4, 25, 8);
-        lampSocket(m.x + 8, m.y + 16, "r");
-        switchBase(m.x + 18, m.y + 16);
-        switchBase(m.x + 24, m.y + 16);
-        add({ t: "charge", mod: "beam_weapon", x: m.x + 5, y: m.y + 5, n: 8, h: 6, lamp: [m.x + 8, m.y + 16], sw: [m.x + 19, m.y + 16], gr: [m.x + 4, m.y + 4, m.x + 28, m.y + 11], cx: m.x + w / 2, cy: m.y + h / 2, rad: 14 });
-      }
-    }
-    function buildPanels(k) {
-      if (LAYOUT === "kit") return buildKit(k);
-      KB = null;
-      applyStyle(k);
-      hx.clearRect(0, 0, W, H);
-      SOLID.fill(0);
-      const L2 = [];
-      const has = (m) => FITTED.has(m), add = (oo) => L2.push({ dmg: 0, v: 0, stuck: null, ph: rnd() * 6.28, ...oo });
-      const ok = (x, y, w, h) => [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]].every(([a, b]) => frameAt(a, b));
-      const [ox, oy, ow, oh] = OVERHEAD[k] || [150, 0, 100, 10];
-      if (ok(ox, oy, ow, oh)) {
-        bevelBox(ox, oy, ow, oh);
-        const set = "gagbgrgagb";
-        for (let i = 0; i < 10; i++) lampSocket(ox + 6 + i * 9, oy + (oh - 2 >> 1), set[i]);
-        add({ t: "lamps", x: ox + 6, y: oy + (oh - 2 >> 1), n: 10, dx: 9, dy: 0, set, cx: ox + ow / 2, cy: oy + oh / 2, rad: ow / 2 });
-      }
-      for (const [sx2, sy, dir] of STRUTS[k] || []) {
-        const v = dir === "v", w = v ? 9 : 34, h = v ? 34 : 9;
-        if (!ok(sx2 - (w >> 1), sy, w, h)) continue;
-        bevelBox(sx2 - (w >> 1), sy, w, h);
-        const lx = v ? sx2 - 1 : sx2 - 14, ly = v ? sy + 5 : sy + 3;
-        for (let i = 0; i < 3; i++) lampSocket(lx + (v ? 0 : i * 11), ly + (v ? i * 10 : 0), "rag"[i]);
-        add({ t: "lamps", x: lx, y: ly, n: 3, dx: v ? 0 : 11, dy: v ? 10 : 0, set: "rag", warn: true, cx: sx2, cy: sy + h / 2, rad: 10 });
-      }
-      buildPods(k, add);
-      for (const [side, mod] of [[-1, "scanner"], [1, "cpu"]]) {
-        const g = monitorGeom(side);
-        drawMonitorHousing(g);
-        if (has(mod)) add({ t: "monitor", mod, g, cx: (g.box[0] + g.box[2]) / 2 + g.side * 6, cy: 258, rad: 46 });
-        else {
-          const [x0, y0, x1, y1] = g.box;
-          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inMonitor(g, x, y)) {
-            hp(x, y, (x + y) % 7 ? GM[1] : GM[2]);
-            SOLID[y * W + x] = 1;
-          }
-        }
-      }
-      drawConsoleHousing(k);
-      const Pl = ST.lay, roundG = ST.gauge !== "square";
-      {
-        const [x, y, r] = Pl.power;
-        if (has("power_core")) {
-          gaugeFace(x, y, r);
-          add({ t: "gauge", mod: "power_core", x, y, r, big: true, cx: x, cy: y, rad: r });
-        } else blankPlate(x - r - 1, y - r - 1, 2 * r + 3, 2 * r + 3, roundG);
-      }
-      for (const [mod, n] of [["engine", 2], ["weapon", 3]]) {
-        const [x, y, r] = Pl[mod], [sx2, sy] = Pl[mod + "Sw"];
-        if (has(mod)) {
-          gaugeFace(x, y, r);
-          for (let i = 0; i < n; i++) switchBase(sx2 + i * 7, sy);
-          add({ t: "gauge", mod, x, y, r, cx: x, cy: y + 4, rad: r + 4 });
-          add({ t: "switches", mod, x: sx2, y: sy, n, cx: sx2 + n * 3.5, cy: sy + 1, rad: n * 3 });
-        } else {
-          blankPlate(x - r - 1, y - r - 1, 2 * r + 3, 2 * r + 3, roundG);
-          blankPlate(sx2 - 2, sy - 5, n * 7 + 2, 9);
-        }
-      }
-      {
-        const [x, y, h] = Pl.cooling;
-        if (has("cooling")) {
-          bevelBox(x - 2, y - 2, 6, h + 4);
-          add({ t: "tube", mod: "cooling", x, y, h, cx: x + 1, cy: y + h / 2, rad: 6 });
-        } else blankPlate(x - 3, y - 2, 8, h + 4);
-      }
-      {
-        const [x, y] = Pl.mining;
-        if (has("mining_laser")) {
-          bevelBox(x - 3, y - 4, 8, 34);
-          lampSocket(x, y, "a");
-          switchBase(x - 1, y + 14);
-          switchBase(x - 1, y + 24);
-          add({ t: "mining", mod: "mining_laser", x, y, cx: x + 1, cy: y + 15, rad: 6 });
-        } else blankPlate(x - 3, y - 4, 8, 34);
-      }
-      if (o.foot !== false) for (let x = CON.bx0 + 9; x < CON.bx1 - 8; x++) for (let y = 296; y < 299; y++) hp(x, y, ST.foot === "brass" ? ["#f6dc90", "#b08838", "#5a4018"][y - 296] : ST.foot === "chrome" ? ["#eef2f6", "#9aa2ae", "#3a3f48"][y - 296] : (x + y >> 1) % 2 ? ST.foot === "red" ? "#a02018" : "#e8b020" : GM[0]);
-      if (ST.hood) {
-        for (const i of L2) if (i.t === "gauge") i.hoodPx = hoodPx(i.x, i.y, i.r);
-      }
-      return L2;
     }
     const modState = (i) => i.mod && !FITTED.has(i.mod) ? 2 : i.dmg;
     const modValue = {
@@ -4015,16 +3538,7 @@ var CockpitGen = (() => {
       weapon: () => R.weapon ?? 0.4 + 0.6 * (frame % 240 / 240),
       cooling: () => R.cooling ?? Math.min(1, 0.3 + 0.12 * (S.damaged.engine || 0) + 0.2 * S.fires.length)
     };
-    function glassOf(i) {
-      if (i.kg) return i.kg;
-      if (i.t === "monitor") return (x, y) => inMonitor(i.g, x, y);
-      if (i.t === "gauge") return gaugeGlass(i);
-      if (i.t === "tube") return (x, y) => x >= i.x && x <= i.x + 1 && y >= i.y && y < i.y + i.h;
-      if (i.t === "mining") return (x, y) => x >= i.x && x <= i.x + 1 && y >= i.y && y <= i.y + 1;
-      if (i.t === "ball") return (x, y) => Math.hypot(x - i.x, y - i.y) <= i.r - 0.5 || x >= i.gr[0] && x <= i.gr[2] && y >= i.gr[1] && y <= i.gr[3];
-      if (i.gr) return (x, y) => x >= i.gr[0] && x <= i.gr[2] && y >= i.gr[1] && y <= i.gr[3];
-      return () => false;
-    }
+    const glassOf = (i) => i.kg || (() => false);
     function crackFx(out, cx, cy, Rr, rays2, inside, r, from = 0) {
       const ray = (x, y, a, len, depth) => {
         for (let s = 0; s < len; s++) {
@@ -4049,7 +3563,7 @@ var CockpitGen = (() => {
       }
     }
     function sootFx(out, cx, cy, Rr, r) {
-      const kitL = LAYOUT === "kit";
+      const kitL = true;
       for (let y = -Rr; y <= Rr; y++) for (let x = -Rr; x <= Rr; x++) {
         const d = Math.hypot(x, y) / Rr, X = cx + x | 0, Y = cy + y | 0;
         if (d < 1 && consoleAt(X, Y) && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - d) * (kitL ? 0.6 : 0.9)) out.push([X, Y, kitL ? d < 0.5 ? "#070505" : "#120e0c" : d < 0.5 ? "rgba(6,4,4,0.75)" : "rgba(10,8,8,0.5)"]);
@@ -4074,7 +3588,7 @@ var CockpitGen = (() => {
         const d = Math.hypot(x, y);
         if (d < Rr) out.push([X, Y, "#050608"]);
         else if (d < Rr + 1.2) out.push([X, Y, x + y < 0 ? "#9aa2b0" : "#14161b"]);
-        else if (d < Rr + 4 && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - (d - Rr) / 4) * (LAYOUT === "kit" ? 0.5 : 0.8)) out.push([X, Y, LAYOUT === "kit" ? "#0a0808" : "rgba(8,6,6,0.6)"]);
+        else if (d < Rr + 4 && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - (d - Rr) / 4) * 0.5) out.push([X, Y, "#0a0808"]);
       }
     }
     function makeFx(i) {
@@ -4101,57 +3615,6 @@ var CockpitGen = (() => {
         }
         return out;
       }
-      if (i.t === "monitor") {
-        const [hx0, hy0] = at();
-        if (st === 1) crackFx(out, hx0, hy0, 34, 7, inside, r);
-        else {
-          sootFx(out, hx0, hy0, 26, r);
-          const Rr = 11 + r() * 4, ph = r() * 6;
-          for (let y = -Rr * 1.4; y <= Rr * 1.4; y++) for (let x = -Rr * 1.4; x <= Rr * 1.4; x++) {
-            const X = hx0 + x, Y = hy0 + y;
-            if (!inside(X, Y)) continue;
-            const a = Math.atan2(y, x), e = 1 + 0.3 * Math.sin(a * 5 + ph) + 0.15 * Math.sin(a * 11 + ph * 2), d = Math.hypot(x, y) / (Rr * e);
-            if (d < 1) {
-              const n = Math.sin(x * 0.9 + ph) + Math.cos(y * 1.3 - ph), core = d < 0.35;
-              out.push([X, Y, core ? n > 0.6 ? "#3a3f4a" : "#121418" : d > 0.82 ? n > 0 ? "#4a3a2c" : "#2a221c" : n > 1 ? "#5a6070" : n > 0 ? "#2e323c" : "#1c1f26"]);
-            } else if (d < 1.12) out.push([X, Y, "#f0f6ff"]);
-            else if (d < 1.3) out.push([X, Y, x + y & 1 ? "#a8b6cc" : "#56647c"]);
-          }
-          crackFx(out, hx0, hy0, 42, 7, inside, r, Rr * 1.3 | 0);
-        }
-      } else if (i.t === "gauge") {
-        if (st === 1) crackFx(out, i.x + (r() - 0.5) * i.r | 0, i.y + (r() - 0.5) * i.r | 0, i.r * 2.2, 6, inside, r);
-        else {
-          sootFx(out, i.x, i.y, i.r + 6, r);
-          const Gg = gaugeGeo(i), frag = () => r() < 0.5 ? "#d0dae8" : "#76849a";
-          if (Gg.sq) {
-            for (let x = Gg.x0 + 1; x < Gg.x1; x++) {
-              if (r() < 0.4) out.push([x, Gg.y0 + 1 + (r() < 0.4 ? 1 : 0), frag()]);
-              if (r() < 0.4) out.push([x, Gg.y1 - 1, frag()]);
-            }
-            for (let y2 = Gg.y0 + 1; y2 < Gg.y1; y2++) {
-              if (r() < 0.4) out.push([Gg.x0 + 1, y2, frag()]);
-              if (r() < 0.4) out.push([Gg.x1 - 1, y2, frag()]);
-            }
-          } else for (let t = 0; t < 6.28; t += 0.5 / i.r) if (r() < 0.45) {
-            const rr = i.r - 1 - r() * 2.5;
-            out.push([i.x + Math.cos(t) * rr, i.y + Math.sin(t) * rr * SQ, frag()]);
-          }
-          const y = Gg.sq ? Gg.y1 - 2 : i.y + Math.round((i.r - 3) * SQ);
-          for (let k = -3; k <= 3; k++) out.push([i.x + k, y + (k > 0 ? 1 : 0), ST.needle[0] === "#1a1410" ? "#1a1410" : "#c8b070"]);
-        }
-      } else if (i.t === "tube") {
-        crackFx(out, i.x, i.y + i.h * (0.3 + r() * 0.4) | 0, 14, 4, inside, r);
-        if (st === 2) sootFx(out, i.x + 1, i.y + i.h / 2, 9, r);
-      } else if (i.gr) {
-        const [x, y] = at();
-        if (st === 1) crackFx(out, x, y, i.rad * 1.6, 5, inside, r);
-        else {
-          sootFx(out, x, y, i.rad, r);
-          holeFx(out, x, y, i.t === "ball" ? 6 : 3.5, inside, r);
-          crackFx(out, x, y, i.rad * 1.4, 5, inside, r, 4);
-        }
-      } else if (st === 2) sootFx(out, i.cx, i.cy, i.t === "lamps" ? 6 : 8, r);
       return out;
     }
     function hitAgain(i, at, big) {
@@ -4161,308 +3624,13 @@ var CockpitGen = (() => {
       sparks(x, y, big ? 18 : 8, true);
       if (big) i.smokeT = Math.max(i.smokeT || 0, 240);
     }
-    function againFx(i, [x, y, big, seed]) {
-      const r = mulberry(seed), g = glassOf(i), out = [];
-      if ((i.t === "monitor" || i.gr) && g(x, y)) {
-        holeFx(out, x, y, big ? 9 : 4 + r() * 2, g, r);
-        crackFx(out, x, y, big ? 30 : 16, 5, g, r, big ? 10 : 5);
-        sootFx(out, x, y, big ? 16 : 7, r);
-      } else if (i.t === "gauge" && g(x, y)) {
-        metalHoleFx(out, x, y, big);
-        sootFx(out, x, y, 6, r);
-      } else metalHoleFx(out, x, y, big);
+    function againFx(i, [x, y, big]) {
+      const out = [];
+      metalHoleFx(out, x, y, big);
       return out;
     }
     const fullFx = (i) => i.dmg ? (i.again || []).reduce((fx, a) => fx.concat(againFx(i, a)), makeFx(i)) : null;
-    function lampOn(i, k) {
-      const c = i.set[k], t = frame;
-      if (i.dmg >= 2 || i.dmg === 1 && (k * 7 + Math.round(i.ph * 10)) % 3 === 0) return 0;
-      if (i.warn) return c === "r" ? S.hull < 0.25 ? t >> 3 & 1 : S.hull < 0.5 ? t >> 5 & 1 : 0 : c === "a" ? S.fires.length || S.vent ? t >> 4 & 1 : 0 : 1;
-      if (c === "r") return S.hull < 0.5 ? t >> 4 & 1 : 0;
-      if (c === "a") return energy() < 0.2 ? 1 : 0;
-      if (c === "b") return S.air < 0.9 ? t >> 3 & 1 : 1;
-      return (k * 13 + (t >> 7)) % 5 ? 1 : 0;
-    }
-    const srcC = canvasOf(SCREEN_W, SCREEN_H), sx = srcC.getContext("2d", { willReadFrequently: true });
-    const monImg = imageData(), monC = canvasOf(), monX = monC.getContext("2d");
-    function scannerScreen() {
-      sx.fillStyle = PH[0];
-      sx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-      const cx = 44, cy = 30, sweep = frame * 0.05;
-      sx.fillStyle = PH[1];
-      for (const r2 of [8, 16, 24]) for (let t = 0; t < 6.28; t += 0.9 / r2) sx.fillRect(Math.round(cx + Math.cos(t) * r2), Math.round(cy + Math.sin(t) * r2 * 0.9), 1, 1);
-      sx.fillRect(cx - 26, cy, 53, 1);
-      sx.fillRect(cx, cy - 23, 1, 47);
-      for (let k = 0; k < 5; k++) {
-        const a = sweep - k * 0.07;
-        sx.fillStyle = k ? PH[2] : PH[4];
-        for (let r2 = 0; r2 < 25; r2++) sx.fillRect(Math.round(cx + Math.cos(a) * r2), Math.round(cy + Math.sin(a) * r2 * 0.9), 1, 1);
-      }
-      const r = mulberry(11 + (frame / 120 | 0));
-      for (let k = 0; k < 4; k++) {
-        const a = r() * 6.28, d = 6 + r() * 18, x = Math.round(cx + Math.cos(a) * d), y = Math.round(cy + Math.sin(a) * d * 0.9);
-        sx.fillStyle = k === 0 ? "#ff5a48" : PH[4];
-        sx.fillRect(x, y, 2, 2);
-        if (k === 0) {
-          sx.fillStyle = PH[3];
-          sx.fillRect(x - 3, y - 3, 2, 1);
-          sx.fillRect(x + 3, y - 3, 2, 1);
-          sx.fillRect(x - 3, y + 4, 2, 1);
-          sx.fillRect(x + 3, y + 4, 2, 1);
-        }
-      }
-      sx.fillStyle = PH[3];
-      for (let k = 0; k < 4; k++) sx.fillRect(3 + k * 5, 3, 3, 2);
-      sx.fillRect(66, 3, 18, 2);
-    }
-    function cpuScreen() {
-      sx.fillStyle = PH[0];
-      sx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-      const rows = [["HULL", S.hull], ["PWR", energy()], ["AIR", S.air], ["TMP", modValue.cooling()]];
-      rows.forEach(([, v], k) => {
-        const y = 4 + k * 8;
-        sx.fillStyle = PH[3];
-        sx.fillRect(3, y, 10, 3);
-        for (let b = 0; b < 16; b++) {
-          sx.fillStyle = b / 16 < v ? k === 3 ? v > 0.7 ? "#ff5a48" : PH[3] : v < 0.25 ? "#ff5a48" : PH[3] : PH[1];
-          sx.fillRect(17 + b * 4, y, 3, 3);
-        }
-      });
-      MODULES.filter((m) => m !== "ownship").forEach((m, k) => {
-        const i = INST.find((q) => q.mod === m), x = 3 + k % 5 * 17, y = 39 + (k / 5 | 0) * 8, st = FITTED.has(m) ? i ? i.dmg : 0 : -1;
-        sx.fillStyle = st < 0 ? PH[1] : st === 0 ? PH[3] : st === 1 ? frame >> 4 & 1 ? "#ffb030" : PH[1] : "#ff3a2a";
-        sx.fillRect(x, y, 14, 5);
-      });
-    }
-    const screenInfo = () => ({ frame, phosphor: PH, hull: S.hull, energy: energy(), air: S.air, style: ST.name });
-    function drawMonitor(i, glow) {
-      const g = i.g, st = modState(i), on2 = st < 2 && glow > 0.05;
-      if (on2) {
-        const custom = screens[i.mod];
-        if (custom) {
-          sx.save();
-          custom(sx, SCREEN_W, SCREEN_H, screenInfo());
-          sx.restore();
-        } else (i.mod === "scanner" ? scannerScreen : cpuScreen)();
-      }
-      const src = on2 ? sx.getImageData(0, 0, SCREEN_W, SCREEN_H).data : null, d = monImg.data;
-      const noise = st === 1, roll = frame * 0.6 % SCREEN_H;
-      const [bx0, by0, bx1, by1] = g.box;
-      for (let x = bx0; x <= bx1; x++) for (let y = by0; y <= by1; y++) {
-        if (!inMonitor(g, x, y)) continue;
-        const oo = (y * W + x) * 4;
-        let [u, v] = g.uv(x + 0.5, y + 0.5);
-        u = Math.max(0, Math.min(0.999, u));
-        v = Math.max(0, Math.min(0.999, v));
-        if (!src) {
-          d[oo] = 4;
-          d[oo + 1] = 8;
-          d[oo + 2] = 6;
-          d[oo + 3] = 255;
-          if (v < 0.035 && (u * 90 | 0) % 23 < 3) {
-            d[oo] = 40;
-            d[oo + 1] = 48;
-            d[oo + 2] = 56;
-          }
-          continue;
-        }
-        let su = u * SCREEN_W | 0;
-        const sv = v * SCREEN_H | 0;
-        if (noise && Math.abs(sv - roll) < 2) su = (su + 7) % SCREEN_W;
-        const so = (sv * SCREEN_W + su) * 4, dim = y & 1 ? 0.7 : 1, n = noise && rnd() < 0.06 ? 120 : 0;
-        d[oo] = Math.min(255, src[so] * dim + n);
-        d[oo + 1] = Math.min(255, src[so + 1] * dim + n);
-        d[oo + 2] = Math.min(255, src[so + 2] * dim + n);
-        d[oo + 3] = Math.round(255 * Math.max(0.2, glow) * (noise && rnd() < 0.02 ? 0.3 : 1));
-      }
-      monX.putImageData(monImg, 0, 0, bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1);
-    }
-    let monGlow = -1, monDirty = true;
-    function drawPanelsLit(on2) {
-      const glow = clamp01(on2);
-      if (frame % 2 === 0 || Math.abs(glow - monGlow) > 0.1 || monDirty) {
-        monGlow = glow;
-        monDirty = false;
-        monX.clearRect(0, 0, W, H);
-        for (const i of INST) if (i.t === "monitor") drawMonitor(i, glow);
-      }
-      vx.drawImage(monC, 0, 0);
-      for (const i of INST) {
-        const st = modState(i), live = glow > 0.05 && st < 2;
-        if (i.t === "gauge") {
-          const target = live ? modValue[i.mod]() : 0;
-          i.v += ((i.stuck ?? target) - i.v) * 0.06;
-          const Gg = gaugeGeo(i), jit = st === 1 ? (rnd() - 0.5) * 0.12 : 0, a = (Gg.a0 + (Gg.a1 - Gg.a0) * clamp01(i.v + jit)) * Math.PI / 180;
-          if (live || ST.printed) {
-            vx.globalAlpha = ST.printed ? 1 : glow;
-            const n = i.big ? 20 : 10;
-            for (let k = 0; k <= n; k++) {
-              const ta = (Gg.a0 + (Gg.a1 - Gg.a0) / n * k) * Math.PI / 180, c = Math.cos(ta), sn = Math.sin(ta);
-              px(Gg.px + c * Gg.R, Gg.py + sn * Gg.R * Gg.k, k >= n - (i.big ? 3 : 1) ? ST.tick[2] : k % 5 === 0 ? ST.tick[0] : ST.tick[1]);
-              if (k % 5 === 0 && (i.big || Gg.sq)) px(Gg.px + c * (Gg.R - 2), Gg.py + sn * (Gg.R - 2) * Gg.k, ST.tick[0]);
-            }
-            vx.globalAlpha = 1;
-          }
-          if (st < 2) line(Gg.px, Gg.py, Gg.px + Math.cos(a) * (Gg.R - 2), Gg.py + Math.sin(a) * (Gg.R - 2) * Gg.k, live ? ST.needle[0] : ST.needle[1]);
-          else line(Gg.px, Gg.py, Gg.px - 2, Gg.py - 2, "#8a8270");
-          if (i.big) {
-            px(Gg.px - 1, Gg.py, GM[5]);
-            px(Gg.px, Gg.py, live ? S.hull < 0.25 ? "#ff3a2a" : "#3cdc64" : GM[3]);
-            px(Gg.px + 1, Gg.py, GM[5]);
-          } else px(Gg.px, Gg.py, GM[5]);
-        } else if (i.t === "lamps") {
-          for (let k = 0; k < i.n; k++) {
-            if (glow < 0.05 || !lampOn(i, k)) continue;
-            const x = i.x + k * i.dx, y = i.y + k * i.dy, c = LAMP[i.set[k]];
-            vx.globalAlpha = glow;
-            vx.fillStyle = c[1];
-            vx.fillRect(x, y, 2, 2);
-            px(x, y, c[2]);
-            vx.globalAlpha = 1;
-          }
-          if (i.dmg >= 2) for (let k = 0; k < i.n; k++) px(i.x + k * i.dx + 1, i.y + k * i.dy + 1, "#e8f0ff");
-        } else if (i.t === "switches") {
-          for (let k = 0; k < i.n; k++) {
-            const x = i.x + k * 7 + 1, up = st === 2 ? k % 2 : i.mod === "weapon" ? (frame >> 7) % (i.n + 1) > k : 1;
-            if (st === 2 && k === 0) {
-              px(x, i.y - 1, "#8a8f99");
-              continue;
-            }
-            drawSwitch(x, i.y, up, live);
-          }
-        } else if (i.t === "tube") {
-          const v = live ? modValue.cooling() : 0;
-          for (let k = 0; k < i.h; k++) {
-            const lit = k / i.h >= 1 - v;
-            px(i.x, i.y + k, lit ? k / i.h < 0.3 ? "#ff3a2a" : k / i.h < 0.5 ? "#ffb030" : "#4ab0ff" : "#0c1014");
-            px(i.x + 1, i.y + k, lit && live ? k / i.h < 0.3 ? "#ff8070" : "#8fd0ff" : "#0c1014");
-          }
-          if (st === 1 && rnd() < 0.3) px(i.x, i.y + (rnd() * i.h | 0), "#ffffff");
-        } else if (i.t === "mining") {
-          if (live && (st === 0 || frame >> 3 & 1)) {
-            vx.fillStyle = LAMP.a[1];
-            vx.fillRect(i.x, i.y, 2, 2);
-            px(i.x, i.y, LAMP.a[2]);
-          }
-        } else if (i.t === "ball") drawBall(i, st, live, glow);
-        else if (i.t === "bars") drawBars(i, st, live, glow);
-        else if (i.t === "charge") drawCharge(i, st, live, glow);
-        if (i.dmg && i.fx) for (const [x, y, c] of i.fx) px(x, y, c);
-        if (i.hoodPx) for (const [x, y, c] of i.hoodPx) px(x, y, c);
-        if (i.smokeT > 0) {
-          i.smokeT--;
-          if (rnd() < 0.07) smokePuff(i.cx + (rnd() - 0.5) * 6, i.cy - 3, (rnd() - 0.5) * 0.3, -0.3, 150);
-        }
-        if (st >= 2 && i.mod && FITTED.has(i.mod) && online() && rnd() < 0.01) sparks(i.cx, i.cy, 5, true);
-      }
-    }
-    function drawSwitch(x, y, up, live) {
-      if (ST.sw === "rocker") {
-        for (let j = 0; j < 4; j++) for (let k = -1; k <= 1; k++) {
-          const raised = up ? j < 2 : j >= 2;
-          px(x + k, y - 4 + j, k === 1 ? GM[0] : raised ? GM[5] : GM[2]);
-        }
-        if (live && up) px(x, y - 4, ST.tipLit);
-        return;
-      }
-      line(x, y, x, y - (up ? 4 : 1), "#b8bcc6");
-      px(x, y - (up ? 4 : 1), live && up ? ST.tipLit : "#e8e8f0");
-      if (ST.sw === "covered") {
-        if (up) {
-          px(x - 1, y - 6, "#c03020");
-          px(x, y - 6, "#c03020");
-          px(x + 1, y - 6, "#c03020");
-          px(x, y - 7, "#601008");
-        } else for (let j = 0; j < 4; j++) for (let k = -1; k <= 1; k++) px(x + k, y - 4 + j, j === 0 ? "#e04838" : k === 1 ? "#601008" : "#b02818");
-      }
-    }
-    function podLamp(x, y, c, on2, glow) {
-      if (!on2) return;
-      vx.globalAlpha = glow;
-      vx.fillStyle = LAMP[c][1];
-      vx.fillRect(x, y, 2, 2);
-      px(x, y, LAMP[c][2]);
-      vx.globalAlpha = 1;
-    }
-    function drawBall(i, st, live, glow) {
-      if (live) {
-        i.a += ((R.roll ?? 0.28 * Math.sin(frame * 4e-3)) - i.a) * 0.05;
-        i.p += ((R.pitch ?? 3 * Math.sin(frame * 31e-4)) - i.p) * 0.05;
-      }
-      const a = i.a + (st === 1 && live ? (rnd() - 0.5) * 0.25 : 0), ca = Math.cos(a), sa = Math.sin(a), lit = live ? 1 : 0.35;
-      const sky = lit > 0.5 ? ["#2a5ca8", "#3c74c4"] : ["#121c2c", "#16223a"], gnd = lit > 0.5 ? ["#6a4422", "#80542a"] : ["#21160c", "#281a10"];
-      for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
-        if (Math.hypot(x, y) > 8.6) continue;
-        const s = (y - i.p) * ca - x * sa;
-        px(i.x + x, i.y + y, Math.abs(s) < 0.55 ? live ? "#e8f0ff" : "#5a606a" : s > 0 ? gnd[x + y & 1 && Math.abs(s) % 4 < 0.6 ? 1 : 0] : sky[Math.abs(s) % 4 < 0.6 ? 1 : 0]);
-      }
-      if (live) {
-        vx.globalAlpha = glow;
-        for (const d of [-4, -3, -2, 2, 3, 4]) px(i.x + d, i.y, "#ffb030");
-        px(i.x, i.y + 1, "#ffb030");
-        const [tx, ty, tw3] = i.tape, hd = R.heading != null ? R.heading / 360 * 48 : frame * 0.15;
-        for (let x = 0; x < tw3; x++) {
-          if ((x + hd | 0) % 4 === 0) {
-            px(tx + x, ty + 2, "#d8f0dc");
-            if ((x + hd | 0) % 12 === 0) px(tx + x, ty + 1, "#d8f0dc");
-          }
-        }
-        px(tx + (tw3 >> 1), ty, "#ffb030");
-        vx.globalAlpha = 1;
-      }
-      podLamp(i.lamps[0][0], i.lamps[0][1], "g", live && (st === 0 || frame >> 4 & 1), glow);
-      podLamp(i.lamps[1][0], i.lamps[1][1], "a", live && st === 1 && frame >> 3 & 1, glow);
-    }
-    function drawBars(i, st, live, glow) {
-      const fill = R.cargo || i.fill;
-      for (let b = 0; b < i.n; b++) {
-        const v = st === 1 && live && rnd() < 0.08 ? rnd() : fill[b] ?? 0;
-        for (let k = 0; k < i.h; k += 2) {
-          const on2 = live && k / i.h >= 1 - v, x = i.x + b * i.dx;
-          vx.globalAlpha = on2 ? glow : 1;
-          const c = on2 ? k / i.h < 0.15 ? "#ff5a3a" : ST.hi : "#0e1410";
-          px(x, i.y + k, c);
-          px(x + 1, i.y + k, c);
-          px(x + 2, i.y + k, on2 ? k / i.h < 0.15 ? "#ffd070" : "#8af0a4" : "#0e1410");
-          vx.globalAlpha = 1;
-        }
-      }
-      podLamp(i.lamp[0], i.lamp[1], "a", live && fill.some((f) => f > 0.9), glow);
-    }
-    function drawCharge(i, st, live, glow) {
-      const v = live ? R.beam ?? frame % 300 / 300 : 0, full = v > 0.95;
-      for (let s = 0; s < i.n; s++) {
-        const on2 = live && s / i.n < v && !(st === 1 && rnd() < 0.15);
-        vx.globalAlpha = on2 ? glow : 1;
-        for (let y = 0; y < i.h; y++) {
-          px(i.x + s * 3, i.y + y, on2 ? full ? "#d0e0ff" : y === 0 ? "#9cc0ff" : "#4a8cff" : "#0a0e18");
-          px(i.x + s * 3 + 1, i.y + y, on2 ? full ? "#ffffff" : "#6aa4ff" : "#0a0e18");
-        }
-        vx.globalAlpha = 1;
-      }
-      podLamp(i.lamp[0], i.lamp[1], full ? "g" : "r", live && (full || frame >> 4 & 1), glow);
-      for (let k = 0; k < 2; k++) {
-        const x = i.sw[0] + k * 6, up = st === 2 ? k : 1;
-        if (st === 2 && k === 1) {
-          px(x, i.sw[1] - 1, "#8a8f99");
-          continue;
-        }
-        drawSwitch(x, i.sw[1], up, live);
-      }
-    }
-    function panelLights(on2) {
-      if (on2 < 0.05) return;
-      for (const i of INST) {
-        const st = modState(i);
-        if (st >= 2) continue;
-        if (i.t === "monitor") addLight(coolL, i.cx, 262, 70, 0.55 * on2);
-        else if (i.t === "gauge") addLight(warmL, i.x, i.y, i.r * 3, 0.15 * on2);
-        else if (i.t === "ball" || i.t === "bars" || i.t === "charge") addLight(coolL, i.cx, i.cy, 30, 0.2 * on2);
-        else if (i.t === "lamps") {
-          for (let k = 0; k < i.n; k++) if (lampOn(i, k)) addLight(i.set[k] === "b" || i.set[k] === "g" ? coolL : warmL, i.x + k * i.dx + 1, i.y + k * i.dy + 1, 14, 0.25 * on2);
-        }
-      }
-    }
+    const screenInfo = () => ({ frame, hull: S.hull, energy: energy(), air: S.air });
     let quiet = false;
     function breakInstrument(i, by, at, big) {
       if (!i) return;
@@ -4474,7 +3642,6 @@ var CockpitGen = (() => {
       i.at = at;
       i.dmg = Math.min(2, i.dmg + by);
       if (i.dmg === was) return;
-      if (i.t === "gauge" && i.dmg === 1 && rnd() < 0.5) i.stuck = i.v;
       i.fx = makeFx(i);
       if (i.dmg === 2) {
         sparks(i.cx, i.cy, 22, true);
@@ -4524,7 +3691,7 @@ var CockpitGen = (() => {
     const KEEP = /* @__PURE__ */ new Map(), instKey = (i) => i.slot ? "kit:" + i.slot : i.t + ":" + (i.mod || "") + ":" + (i.t === "monitor" ? "" : i.x + "," + i.y);
     function rebuildKeep(reshaped) {
       for (const oi of INST) KEEP.set(instKey(oi), instSave(oi));
-      INST = buildPanels(ck);
+      INST = buildKit(ck);
       applyKeep(reshaped);
       XT.reship();
     }
@@ -4568,8 +3735,6 @@ var CockpitGen = (() => {
       for (const [m, lvl] of Object.entries(levels)) for (const i of INST) if (i.mod === m) setLevel(i, lvl);
     }
     function buildKit(k) {
-      applyStyle(k);
-      hx.clearRect(0, 0, W, H);
       SOLID.fill(0);
       KB = kit.build(k, FITTED, glassAt);
       for (let j = 0; j < W * H; j++) {
@@ -4714,7 +3879,7 @@ var CockpitGen = (() => {
       }
       hazeAt = -1;
       redrawMarks();
-      INST = buildPanels(ck);
+      INST = buildKit(ck);
       BOOT = SHUT = null;
       XT.reship();
       XT.clear();
@@ -4783,8 +3948,6 @@ var CockpitGen = (() => {
       return {
         v: SAVE_VERSION,
         ship: ck,
-        layout: LAYOUT,
-        monitorStyle: MON_STYLE,
         fitted: [...FITTED],
         frame,
         rng: rs,
@@ -4813,8 +3976,6 @@ var CockpitGen = (() => {
     }
     function load(d) {
       if (!d || d.v !== SAVE_VERSION) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
-      MON_STYLE = d.monitorStyle ?? null;
-      if (d.layout) LAYOUT = d.layout === "kit" ? "kit" : "classic";
       FITTED = new Set(d.fitted.filter((m) => MODULES.includes(m)));
       const p = loadShip(d.ship);
       Object.assign(S, {
@@ -4831,7 +3992,7 @@ var CockpitGen = (() => {
         drops: d.drops.map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })),
         conFx: d.conFx.slice(),
         fireSeq: d.fireSeq ?? d.fires.length,
-        fires: d.fires.map((f, k) => ({ id: k + 1, mod: null, fuel: f.mod && MODULE_FUEL[f.mod] || "classic", w: 1, ...f, flare: 0, heat: new Uint8Array(FW * FH) })),
+        fires: d.fires.map((f, k) => ({ id: k + 1, mod: null, fuel: f.mod && MODULE_FUEL[f.mod] || "plain", w: 1, ...f, ...f.fuel === "classic" && { fuel: "plain" }, flare: 0, heat: new Uint8Array(FW * FH) })),
         failing: (d.failing || []).map((f) => {
           const g = web({ ...f });
           g.drawn = failTarget(g);
@@ -4842,9 +4003,8 @@ var CockpitGen = (() => {
       redrawMarks();
       KEEP.clear();
       for (const [k, v] of Object.entries(d.inst)) KEEP.set(k, { ...v, fx: null });
-      INST = buildPanels(ck);
+      INST = buildKit(ck);
       applyKeep(false);
-      monDirty = true;
       ext.energy = d.energy;
       ext.power = d.power;
       frame = d.frame;
@@ -4896,7 +4056,6 @@ var CockpitGen = (() => {
       },
       /** Switch ship (cockpit art and instrument style); damage is cleared. */
       setShip(k) {
-        MON_STYLE = o.monitorStyle || null;
         return loadShip(k);
       },
       /** Advance by dtMs of real time: runs whole 60 Hz frames (at most 4 per call) and draws the last one. Returns frames run. */
@@ -4927,7 +4086,7 @@ var CockpitGen = (() => {
       moduleHit(kind, opts) {
         moduleHit(kind, opts);
       },
-      /** Start a fire at (x, y) (default: a random spot by the console), intensity 0..1; fuel a FUELS key ("classic", "oil", "electric", "chemical").
+      /** Start a fire at (x, y) (default: a random spot by the console), intensity 0..1; fuel a FUELS key ("plain", "oil", "electric", "chemical").
        *  The object form { module, x, y, intensity, fuel }: at that module's instrument, burning its own fuel unless one is given. */
       fire(x, y, intensity = 0.5, fuel) {
         if (x && typeof x === "object") {
@@ -5034,7 +4193,6 @@ var CockpitGen = (() => {
       /** Clear all damage. */
       reset() {
         reset();
-        monDirty = true;
       },
       /** Hull, energy (0..1) and power (bool). Hull drops past 50% and 25% bring the ceiling down. */
       set(st) {
@@ -5056,41 +4214,25 @@ var CockpitGen = (() => {
       setModules(map, replace = false) {
         setModules(map, replace);
       },
-      /** Replace the monitor pictures: { scanner(ctx, w, h, info), cpu(ctx, w, h, info) }. */
+      /** Replace the screen pictures: { radar, target, ownship, weapons }(ctx, w, h, info), each at its screenRects() size. */
       setScreens(s) {
         screens = s || {};
       },
-      /** "classic" (the bottom console, the default) or "kit" (modules in slots round the cockpit). Damage is kept per layout. */
-      setLayout(l) {
-        const n = l === "kit" ? "kit" : "classic";
-        if (n === LAYOUT) return;
-        LAYOUT = n;
-        rebuildKeep(true);
-        monDirty = true;
-      },
-      get layout() {
-        return LAYOUT;
-      },
-      /** Kit layout: the hit areas of its controls, [{ id, kind, x, y, w, h, n?, notchY?, cx?, cy? }]. Empty in classic. */
+      /** The hit areas of the controls, [{ id, kind, x, y, w, h, n?, notchY?, cx?, cy? }]. */
       controls() {
         return KB ? KB.ctl.map((c) => ({ ...c, ...c.notchY ? { notchY: c.notchY.slice() } : {} })) : [];
       },
-      /** Kit layout: how the controls look (the engine animates them there): master, masterGuard, arm, armGuard, pause, refit, repair 0/1; selector 0..3; range 0/1; throttle 0..3; stick -1..1; refitLamp, repairLamp 0 off, 1 lit, 2 blink (null = follow the switch). */
+      /** How the controls look (the engine animates them there): master, masterGuard, arm, armGuard, pause, refit, repair 0/1; selector 0..3; range 0/1; throttle 0..3; stick -1..1; refitLamp, repairLamp 0 off, 1 lit, 2 blink (null = follow the switch). */
       setControls(p) {
         setControls(p);
       },
-      /** Kit layout: where each screen sits, [{ id, x, y, w, h, round? }]; painters given to setScreens draw at that size, 1:1. */
+      /** Where each screen sits, [{ id, x, y, w, h, round? }]; painters given to setScreens draw at that size, 1:1. */
       screenRects() {
         return KB ? KB.scr.map((r) => ({ ...r })) : [];
       },
       /** True while the boot sequence runs (power coming on). */
       get booting() {
         return !!BOOT;
-      },
-      /** Change the side monitors' shape (a MON_STYLES key); null = the ship's own. */
-      setMonitorStyle(k) {
-        MON_STYLE = k;
-        rebuildKeep(true);
       },
       /** The hull, 0..1. */
       get hull() {
@@ -5943,7 +5085,7 @@ var CockpitGen = (() => {
     }
   }
   function paintShip(L, k) {
-    const P = pal(k), S = shape(k), { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM2 = P.S;
+    const P = pal(k), S = shape(k), { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM = P.S;
     for (let y = FLOOR + 6; y < FLOOR + 22; y++) for (let x = X0 - 10; x < X0 + LEN + 6; x++) {
       const q = Math.abs((x - (X0 + LEN / 2)) / (LEN * 0.55)) ** 2 + ((y - FLOOR - 12) / 9) ** 2;
       if (q < 1 && dz5(x, y) < 0.7 - q * 0.5) L.set(x, y, DECK[0]);
@@ -5985,7 +5127,7 @@ var CockpitGen = (() => {
         if (y < t0 - 0.5 || y > b0 + 0.5) continue;
         const v = (y - t0) / Math.max(1, b0 - t0);
         let c = ramp3(HULL.slice(1, 7), 0.98 - Math.abs(v - 0.2) * 1.15 - (x - X0) / (LEN * 6), x, y);
-        if (v > 0.84) c = ramp3(TRIM2.slice(0, 4), 0.7 - (v - 0.84) * 4, x, y);
+        if (v > 0.84) c = ramp3(TRIM.slice(0, 4), 0.7 - (v - 0.84) * 4, x, y);
         if (v > 0.55 && v < 0.62) c = ramp3(P.HAZ, 0.85 - (v - 0.55) * 8, x, y);
         if (v > 0.54 && v <= 0.55) c = P.HAZ[2];
         L.set(x, y, c);
@@ -6003,7 +5145,7 @@ var CockpitGen = (() => {
       if (P.HAZ.includes(L.get(x, y))) continue;
       L.set(x, y, HULL[1]);
       L.set(x + 1, y, HULL[5]);
-      if ((y & 7) === 3) (P.K.bolt === "rivet" ? rivet2 : (L2, a, b) => hexBolt2(L2, a, b, TRIM2, D))(L, x + 4, y, HULL);
+      if ((y & 7) === 3) (P.K.bolt === "rivet" ? rivet2 : (L2, a, b) => hexBolt2(L2, a, b, TRIM, D))(L, x + 4, y, HULL);
     }
     for (const v of [0.3, 0.7]) {
       const y = Math.round(top(X0) + (bot(X0) - top(X0)) * v);
@@ -6011,7 +5153,7 @@ var CockpitGen = (() => {
         const f = (X0 - x) / 14, r = Math.round(4 + f * 3);
         for (let i = -r; i <= r; i++) {
           const e = Math.abs(i) === r;
-          let c = e ? D : ramp3(TRIM2.slice(1, 6), 0.85 - (i + r) / (r * 2.4), x, y + i);
+          let c = e ? D : ramp3(TRIM.slice(1, 6), 0.85 - (i + r) / (r * 2.4), x, y + i);
           if (!e && (x - X0) % 4 === 0) c = D;
           if (!e && x > X0 - 4 && dz5(x, y + i) < 0.5) c = mix2(c, [150, 80, 40], 0.45);
           L.set(x, y + i, c);
@@ -6025,7 +5167,7 @@ var CockpitGen = (() => {
     }
     for (const v of [0.3, 0.7]) {
       const y = Math.round(top(X0) + (bot(X0) - top(X0)) * v);
-      for (let x = X0 - 12; x < X0; x++) for (let i = -5; i <= 5; i++) L.set(x, y + i, Math.abs(i) === 5 ? D : x < X0 - 10 ? [120, 200, 255] : ramp3(TRIM2.slice(1, 6), 0.8 - Math.abs(i) / 7, x, y + i));
+      for (let x = X0 - 12; x < X0; x++) for (let i = -5; i <= 5; i++) L.set(x, y + i, Math.abs(i) === 5 ? D : x < X0 - 10 ? [120, 200, 255] : ramp3(TRIM.slice(1, 6), 0.8 - Math.abs(i) / 7, x, y + i));
     }
     for (const pn of S.panes) {
       const xs = pn.map((p) => p[0]), ys = pn.map((p) => p[1]);
@@ -6050,7 +5192,7 @@ var CockpitGen = (() => {
     return ((h ^ h >>> 16) >>> 0) / 4294967296;
   };
   function detail(L, k, S, P) {
-    const { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM2 = P.S, light = hex3(ENTRY[k].light), bare = (x, y) => {
+    const { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM = P.S, light = hex3(ENTRY[k].light), bare = (x, y) => {
       const c = L.get(x, y);
       return c && HULL.includes(c);
     };
@@ -6075,14 +5217,14 @@ var CockpitGen = (() => {
     for (let x = X0 + 18; x < X0 + LEN - 26; x++) {
       const t0 = top(x), b0 = bot(x), y0 = Math.round(t0 + (b0 - t0) * 0.64), y1 = Math.round(t0 + (b0 - t0) * 0.82), seg = Math.floor((x - X0 - 18) / 20), sx = (x - X0 - 18) % 20, lift = seg & 1;
       for (let y = y0 - lift; y <= y1; y++) {
-        if (nearDoor(x, y, 5) || !bare(x, y) && !(L.get(x, y) && TRIM2.includes(L.get(x, y)))) continue;
+        if (nearDoor(x, y, 5) || !bare(x, y) && !(L.get(x, y) && TRIM.includes(L.get(x, y)))) continue;
         let c = ramp3(HULL.slice(1, 6), 0.62 - (y - y0) / 40 - lift * 0.08, x, y);
         if (y === y0 - lift) c = HULL[6];
         else if (y === y1) c = D;
         else if (sx === 19) c = HULL[1];
         else if (sx === 0) c = HULL[5];
         else if (sx < 3 && !lift) c = HULL[2];
-        if ((sx === 3 || sx === 16) && y === y0 + 2) c = TRIM2[5];
+        if ((sx === 3 || sx === 16) && y === y0 + 2) c = TRIM[5];
         L.set(x, y, c);
       }
     }
@@ -6096,9 +5238,9 @@ var CockpitGen = (() => {
         if (d > 2.4) continue;
         L.set(x + i, y + j, d > 1.6 ? D : j < 0 && i < 0 ? [255, 250, 230] : light);
       }
-      L.set(x - 1, y + 3, TRIM2[5]);
-      L.set(x, y + 3, TRIM2[5]);
-      L.set(x + 1, y + 3, TRIM2[5]);
+      L.set(x - 1, y + 3, TRIM[5]);
+      L.set(x, y + 3, TRIM[5]);
+      L.set(x + 1, y + 3, TRIM[5]);
     }
     const vx = X0 + 22, vy = Math.round(top(vx) + (bot(vx) - top(vx)) * 0.7);
     for (let j = 0; j < 9; j += 2) for (let i = 0; i < 14; i++) if (bare(vx + i, vy + j)) {
@@ -6109,21 +5251,21 @@ var CockpitGen = (() => {
     if (bare(hx, hy) && bare(hx + 16, hy + 12)) {
       for (let j = 0; j < 13; j++) for (let i = 0; i < 17; i++) if (i === 0 || j === 0) L.set(hx + i, hy + j, HULL[1]);
       else if (i === 16 || j === 12) L.set(hx + i, hy + j, HULL[5]);
-      L.set(hx + 3, hy + 3, TRIM2[5]);
-      L.set(hx + 13, hy + 3, TRIM2[5]);
-      L.set(hx + 3, hy + 9, TRIM2[5]);
-      L.set(hx + 13, hy + 9, TRIM2[5]);
+      L.set(hx + 3, hy + 3, TRIM[5]);
+      L.set(hx + 13, hy + 3, TRIM[5]);
+      L.set(hx + 3, hy + 9, TRIM[5]);
+      L.set(hx + 13, hy + 9, TRIM[5]);
       for (let i = 5; i < 12; i++) L.set(hx + i, hy + 6, P.HAZ[1]);
     }
     const mx = Math.round(X0 + LEN * 0.6), my = Math.round(top(mx));
     for (let y = my - 12; y < my; y++) {
       L.set(mx, y, D);
-      L.set(mx + 1, y, TRIM2[4]);
+      L.set(mx + 1, y, TRIM[4]);
       L.set(mx + 2, y, D);
     }
     for (let i = -4; i <= 6; i++) {
       L.set(mx + i, my - 9, D);
-      L.set(mx + i, my - 8, TRIM2[5]);
+      L.set(mx + i, my - 8, TRIM[5]);
     }
     L.set(mx + 1, my - 13, [255, 70, 50]);
     for (const pn of S.panes) {
@@ -6141,7 +5283,7 @@ var CockpitGen = (() => {
   function spine(L, k, S, P) {
     const sp = ENTRY[k].spine;
     if (!sp) return;
-    const { top } = S, D = P.H[0], HULL = P.FR, TRIM2 = P.S, x0 = Math.round(X0 + sp.u[0] * LEN), x1 = Math.round(X0 + sp.u[1] * LEN);
+    const { top } = S, D = P.H[0], HULL = P.FR, TRIM = P.S, x0 = Math.round(X0 + sp.u[0] * LEN), x1 = Math.round(X0 + sp.u[1] * LEN);
     const ease3 = (t) => t >= 1 ? 1 : sp.round ? Math.sqrt(1 - (1 - t) * (1 - t)) : t;
     const hAt = (x) => x < x0 || x > x1 ? 0 : Math.round(sp.h * Math.min(ease3((x - x0 + 1) / sp.aft), ease3((x1 - x + 1) / sp.fore)));
     const free = (x, y) => {
@@ -6183,17 +5325,17 @@ var CockpitGen = (() => {
           let c = null;
           if (i === 0 || y === yA) c = HULL[1];
           else if (i === vw - 1 || y === yB) c = HULL[6];
-          else c = (i - 1) % 4 < 2 ? y === yA + 1 ? D : y === yB - 1 ? HULL[3] : D : TRIM2[2];
+          else c = (i - 1) % 4 < 2 ? y === yA + 1 ? D : y === yB - 1 ? HULL[3] : D : TRIM[2];
           L.set(x, y, c);
         }
       }
-      if (hh >= 4 && (x - x0) % 18 === 4 && x > x0 + 2 && x < x1 - 2) L.set(x, t0 - 2, TRIM2[5]);
+      if (hh >= 4 && (x - x0) % 18 === 4 && x > x0 + 2 && x < x1 - 2) L.set(x, t0 - 2, TRIM[5]);
     }
   }
   function intake(L, k, S, P) {
     const it = ENTRY[k].intake;
     if (!it) return;
-    const { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM2 = P.S, xm = Math.round(X0 + it.u * LEN), xa = xm - it.len, mw = Math.max(4, Math.round(it.h * 0.6));
+    const { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM = P.S, xm = Math.round(X0 + it.u * LEN), xa = xm - it.len, mw = Math.max(4, Math.round(it.h * 0.6));
     if (xm > door.x - 6 && xa < door.x + door.w + 6) return;
     const yc = (x) => top(x) + (bot(x) - top(x)) * it.v, hAt = (x) => {
       if (x < xa || x > xm) return 0;
@@ -6225,7 +5367,7 @@ var CockpitGen = (() => {
         else if (x === xm) c = r < 0.5 ? HULL[6] : HULL[4];
         else if (mouth) {
           const d = xm - x;
-          c = y === ya + 1 ? D : r > 0.72 ? HULL[2] : d === 2 || d === 4 ? TRIM2[2] : shade(D, 0.4);
+          c = y === ya + 1 ? D : r > 0.72 ? HULL[2] : d === 2 || d === 4 ? TRIM[2] : shade(D, 0.4);
         } else {
           c = ramp3(HULL.slice(1, 7), 0.92 - r * 0.85, x, y);
           if (y === ya + 1) c = HULL[6];
@@ -6233,7 +5375,7 @@ var CockpitGen = (() => {
         }
         L.set(x, y, c);
       }
-      if (!mouth && hh >= 6 && (x - xa) % 8 === 5) L.set(x, span(x)[0] + 2, TRIM2[5]);
+      if (!mouth && hh >= 6 && (x - xa) % 8 === 5) L.set(x, span(x)[0] + 2, TRIM[5]);
     }
   }
   function gear(L, x, y0, P, lean) {

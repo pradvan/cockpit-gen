@@ -62,22 +62,22 @@ npm run bundle
 ```
 
 Then open `playground.html` straight from disk, or try it online at https://pradvan.github.io/cockpit-gen/. Pick a ship, pick a weapon, click the view to fire there. The rows
-of buttons spill fluids, start fires, repair, save and load, fire the guns, send the rig and board a ship from the dock; in the
-kit layout a click throws the switch under it.
+of buttons spill fluids, start fires, repair, save and load, fire the guns, send the rig and board a ship from the dock; a
+click on a switch throws it.
 
 The playground plays its own sounds for a pane cracking and blowing out (`playground-sound.js`, made on the spot
 with WebAudio, no files): take it as a start for your game's.
 
 ## Use it in a game
 
-Copy `bundle/cockpit.mjs` (an ES module) or `bundle/cockpit.js` (a classic script that sets `window.CockpitGen`)
+Copy `bundle/cockpit.mjs` (an ES module) or `bundle/cockpit.js` (a plain script that sets `window.CockpitGen`)
 into your game, with `bundle/cockpit.d.ts` for types. That one file holds the engine, every ship's glass map and all
 its art. Your game does not need to depend on this repo.
 
 ```js
 import { createCockpit } from "./cockpit.mjs";
 
-const cockpit = createCockpit({ ship: "cockpit6", seed: 1234, layout: "kit" });
+const cockpit = createCockpit({ ship: "cockpit6", seed: 1234 });
 await cockpit.ready;
 
 // every frame: advance by real time, then draw the 400x300 canvas over your game (scale with nearest neighbour)
@@ -124,13 +124,12 @@ How it behaves:
 
 The whole API, with a comment on every call, is in [`src/index.d.ts`](src/index.d.ts).
 
-### The kit layout
+### The instruments
 
-`layout: "kit"` replaces the bottom console with instruments set into slots round each ship's frame, drawn in the
-frame's own style: a guarded POWER MASTER, a CAUTION panel, NAV, a round RADAR with its range knob, a yaw stick, a
+Every cockpit carries its instruments in slots round the ship's frame, drawn in the frame's own style: a guarded POWER MASTER, a CAUTION panel, NAV, a round RADAR with its range knob, a yaw stick, a
 throttle lever with four notches, two multi-function displays with bezel buttons, and a WEAPONS panel with a guarded
 MASTER ARM. `controls()` gives you their hit areas, `setControls()` animates them, and `setScreens()` lets you paint
-your own pictures onto every screen. `layout: "classic"` keeps the original console.
+your own pictures onto every screen.
 
 ```js
 cockpit.setScreens({ radar(ctx, w, h, info) { /* your radar, at the screen's own size */ } });
@@ -179,7 +178,7 @@ npm run build      # masks -> distance field -> cockpit art -> embedded bundle
 npm test           # a fresh build must reproduce art/ pixel for pixel, then the engine tests and the perf budget
 ```
 
-The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the kit layout), `extras.js` (guns, crew, rig),
+The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the instruments), `extras.js` (guns, crew, rig),
 `entry.js` and `door.js` (boarding), `popout.js`, `data.js` (every table: ships, palettes, slots, weapons). `src/assets.js` is generated.
 
 ## Roadmap

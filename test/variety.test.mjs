@@ -52,8 +52,8 @@ test("fires burn their module's fuel, or the one asked for; the fuel survives a 
   const c = await make();
   const e = c.fire({ module: "engine" }), w = c.fire({ module: "weapon" }), k = c.fire({ module: "cooling", fuel: "oil" }), plain = c.fire(150, 280), chem = c.fire(250, 280, 0.6, "chemical");
   const fuel = (id) => c._internals.S.fires.find((f) => f.id === id).fuel;
-  assert.deepEqual([fuel(e), fuel(w), fuel(k), fuel(plain), fuel(chem)], [MODULE_FUEL.engine, MODULE_FUEL.weapon, "oil", "classic", "chemical"]);
-  for (const f of Object.values(FUELS)) assert.equal(f.pal.length, FUELS.classic.pal.length);
+  assert.deepEqual([fuel(e), fuel(w), fuel(k), fuel(plain), fuel(chem)], [MODULE_FUEL.engine, MODULE_FUEL.weapon, "oil", "plain", "chemical"]);
+  for (const f of Object.values(FUELS)) assert.equal(f.pal.length, FUELS.plain.pal.length);
   steps(c, 30); const s = c.save(); const d = await make({ seed: 9 }); await d.load(s);
   assert.deepEqual(d.save().fires, s.fires); assert.deepEqual(d.save(), s, "load then save gives the same save");
 });
@@ -74,5 +74,5 @@ test("the dropped curtain oil look still works when asked for (it sprays), and e
   assert.ok(!FLUID_VARIANTS.engine.some(([v]) => v === "curtain"));
   const c = await make(); c.fire(200, 280, 0.8, "electric"); let arcs = 0; for (let k = 0; k < 240; k++) { c.step(); arcs += c._internals.S.arcs.filter((x) => x.up).length ? 1 : 0; }
   assert.ok(arcs > 20, "arcs run up through the flames often");
-  const d = await make(); d.fire(200, 280, 0.8, "classic"); steps(d, 240); assert.equal(d._internals.S.arcs.length, 0, "a classic fire has none");
+  const d = await make(); d.fire(200, 280, 0.8, "plain"); steps(d, 240); assert.equal(d._internals.S.arcs.length, 0, "a plain fire has none");
 });

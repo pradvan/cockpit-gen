@@ -7,7 +7,7 @@ import { createCockpit, createPopout, SHIPS } from "../src/index.js";
 const out = process.argv[2] || "port-sheet2.png", env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
 const ships = Object.keys(SHIPS), cols = 2, sheet = createCanvas(400 * cols, 300 * ships.length), sx = sheet.getContext("2d");
 for (const [r, ship] of ships.entries()) {
-  const ck = createCockpit({ env, seed: 9, ship, layout: "kit", background: "space" }); await ck.ready; for (let n = 0; n < 20; n++) ck.step();
+  const ck = createCockpit({ env, seed: 9, ship, background: "space" }); await ck.ready; for (let n = 0; n < 20; n++) ck.step();
   const cell = (c, k) => { const v = createCanvas(400, 300), x = v.getContext("2d"); x.drawImage(ck.canvas, 0, 0); return [v, x]; };
   const shot = (k, fn) => { const [v, x] = cell(); fn(x); sx.drawImage(v, 400 * k, 300 * r); };
   const po = createPopout({ env, ship }), content = createCanvas(400, 300), cx = content.getContext("2d");

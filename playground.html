@@ -36,7 +36,7 @@
   <label><input id="power" type="checkbox" checked> Power</label><label><input id="quick" type="checkbox"> Quick boot</label>
   <label><input id="hud" type="checkbox"> Mock HUD</label><label><input id="sound" type="checkbox" checked> Sound</label>
 </div>
-<div class="bar"><div class="grp" id="layout"></div><div class="grp" id="fitted"></div><div class="grp" id="monstyle"></div></div>
+<div class="bar"><div class="grp" id="fitted"></div></div>
 <div class="bar" id="kitbar"><div class="grp" id="ctl"></div><div class="grp" id="caution"></div></div>
 <div class="bar"><div class="grp" id="cond"></div></div>
 <div class="bar"><div class="grp"><span>Crew</span><button id="guns">Fire guns</button><button id="cutter">Cutter</button><button id="pepper">Pepper the glass</button><button id="hurt">Hurt</button><button id="rigmode">Rig: click an instrument</button><label><input id="brackets" type="checkbox"> Brackets on what is broken</label><button id="airlock">Board</button><button id="popout">Monitor</button></div></div>
@@ -45,11 +45,11 @@
 <script src="playground-sound.js"></script>
 <script>
 "use strict";
-const { createCockpit, createEntry, createPopout, MODULES, MODULE_LABELS, SHIPS, STYLES, MON_STYLES, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS } = window.CockpitGen;
+const { createCockpit, createEntry, createPopout, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS } = window.CockpitGen;
 const $ = (id) => document.getElementById(id), view = $("view"), vx = view.getContext("2d");
 const cp = createCockpit({ background: "space", ownHull: true });
-let weapon = "bullet", fitted = new Set(MODULES), mon = null;
-// kit layout: what the controls show (a game would set these from its own state), the caution lamps, module conditions
+let weapon = "bullet", fitted = new Set(MODULES);
+// what the controls show (a game would set these from its own state), the caution lamps, module conditions
 const ctl = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0 };
 const SPAN = { selector: 4, throttle: 4, range: 2 }, caution = Object.fromEntries(CAUTIONS.map((k) => [k, 0])), cond = {};
 
@@ -63,24 +63,21 @@ const hudC = document.createElement("canvas"); hudC.width = 400; hudC.height = 3
 function row(id, label, items, isOn, click) { const r = $(id); r.innerHTML = "<span>" + label + "</span>";
   for (const [k, text] of items) { const b = document.createElement("button"); b.textContent = text; b.dataset.k = k; b.classList.toggle("on", isOn(k)); b.onclick = () => { click(k); row(id, label, items, isOn, click); }; r.append(b); } }
 function rows() {
-  row("ships", "", Object.entries(SHIPS).map(([k, s]) => [k, s.name]), (k) => k === cp.ship, (k) => { cp.setShip(k); mon = null; cp.setModules(Object.fromEntries(MODULES.map((m) => [m, fitted.has(m) ? "new" : null])), true); rows(); });
+  row("ships", "", Object.entries(SHIPS).map(([k, s]) => [k, s.name]), (k) => k === cp.ship, (k) => { cp.setShip(k); cp.setModules(Object.fromEntries(MODULES.map((m) => [m, fitted.has(m) ? "new" : null])), true); rows(); });
   row("fitted", "Fitted", MODULES.map((m) => [m, MODULE_LABELS[m]]), (m) => fitted.has(m), (m) => { fitted.has(m) ? fitted.delete(m) : fitted.add(m); cp.setModules({ [m]: fitted.has(m) ? "new" : null }); });
-  row("layout", "Layout", [["classic", "Classic"], ["kit", "Kit"]], (k) => k === cp.layout, (k) => { cp.setLayout(k); rows(); });
-  $("kitbar").style.display = cp.layout === "kit" ? "" : "none";
   row("ctl", "Controls", Object.keys(ctl).map((k) => [k, k + " " + ctl[k]]), (k) => !!ctl[k], (k) => { cycle(k); rows(); });
   row("caution", "Caution", CAUTIONS.map((k) => [k, k + (caution[k] ? " " + ["", "amber", "red"][caution[k]] : "")]), (k) => !!caution[k], (k) => { caution[k] = (caution[k] + 1) % 3; cp.setReadings({ caution: { [k]: caution[k] } }); rows(); });
   const cr = $("cond"); cr.innerHTML = "<span>Condition</span>";
   for (const m of MODULES) { const sel = document.createElement("select"); sel.title = MODULE_LABELS[m];
     for (const v of ["new", "malfunctioning", "destroyed"]) sel.add(new Option(MODULE_LABELS[m] + ": " + v, v)); sel.value = cond[m] || "new";
     sel.onchange = () => { cond[m] = sel.value; if (fitted.has(m)) cp.setModules({ [m]: sel.value }); }; cr.append(sel); }
-  row("monstyle", "Monitors", Object.entries(MON_STYLES).map(([k, s]) => [k, s.label]), (k) => k === (mon || STYLES[cp.ship].mon), (k) => { mon = k; cp.setMonitorStyle(k); });
 }
 // looks: random (the mark picks from its seed) or one by name, to compare them; glass looks first, then frame ("frame:" ones land on the frame when you click it)
 const opt = (sel, items) => { sel.innerHTML = ""; for (const [v, t] of items) sel.add(new Option(t, v)); };
 function looks() { const g = (MARK_VARIANTS.glass[weapon] || []).map(([v]) => [v, "glass: " + v]), f = (MARK_VARIANTS.frame[weapon] || []).map(([v]) => [v, "frame: " + v]);
   opt($("look"), [["", "Look: random"], ...g, ...f]); }
 opt($("flook"), [["", "Burst look: random"], ...Object.entries(FLUID_VARIANTS).flatMap(([k, l]) => l.map(([v]) => [k + ":" + v, k + ": " + v]))]);
-opt($("fuel"), [["", "Fuel: classic"], ...Object.keys(FUELS).filter((k) => k !== "classic").map((k) => [k, "Fuel: " + k])]);
+opt($("fuel"), [["", "Fuel: plain"], ...Object.keys(FUELS).filter((k) => k !== "plain").map((k) => [k, "Fuel: " + k])]);
 const lookOpt = () => ($("look").value ? { variant: $("look").value } : undefined);
 document.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => { weapon = b.dataset.w; document.querySelectorAll("[data-w]").forEach((o) => o.classList.toggle("on", o === b)); looks(); cp.hit(weapon, null, null, undefined, lookOpt()); }));
 looks();
@@ -96,7 +93,7 @@ cp.on("blowout", (e) => { const pan = panOf(e.x); SND.play("blowout", { force: e
 $("repair").onclick = () => cp.repair(); $("reset").onclick = () => cp.reset();
 $("save").onclick = () => { try { localStorage.setItem("cockpit-save", JSON.stringify(cp.save())); } catch (e) { console.warn(e); } };
 $("load").onclick = () => { let s = null; try { s = JSON.parse(localStorage.getItem("cockpit-save")); } catch (e) { console.warn(e); }
-  if (s) cp.load(s).then(() => { mon = s.monitorStyle; fitted = new Set(s.fitted); $("energy").value = s.energy * 100; $("power").checked = s.power; rows(); }); };
+  if (s) cp.load(s).then(() => { fitted = new Set(s.fitted); $("energy").value = s.energy * 100; $("power").checked = s.power; rows(); }); };
 $("hull").oninput = () => cp.set({ hull: $("hull").value / 100 });
 $("energy").oninput = () => cp.set({ energy: $("energy").value / 100 });
 $("power").onchange = () => cp.set({ power: $("power").checked, quick: $("quick").checked });

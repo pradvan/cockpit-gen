@@ -2,24 +2,21 @@
 
 export type ShipKey = "cockpit1" | "cockpit4" | "cockpit5" | "cockpit6";
 export type ModuleType = "scanner" | "cpu" | "power_core" | "engine" | "weapon" | "cooling" | "mining_laser" | "navigation" | "cargo" | "beam_weapon" | "ownship";
-/** "classic": the bottom console (the default). "kit": modules in slots round the cockpit. */
-export type Layout = "classic" | "kit";
-export type ScreenId = "scanner" | "cpu" | "radar" | "target" | "ownship" | "weapons";
+export type ScreenId = "radar" | "target" | "ownship" | "weapons";
 export type CautionName = "FIRE" | "BREACH" | "HULL" | "AIR" | "ENGINE" | "WEAPONS" | "POLICE" | "LOCK";
 export type Condition = "new" | "refurbished" | "malfunctioning" | "destroyed";
 /** chip and scrape are light knocks: a pit or a scratch along the angle given to hit(), no instrument breaks. */
 export type HitType = "bullet" | "laser" | "missile" | "collision" | "chip" | "scrape";
 export type FluidKind = "engine" | "reactor" | "hydraulics" | "leak";
 /** What a fire burns: its flame colours and smoke. A module fire burns its module's fuel (MODULE_FUEL). */
-export type Fuel = "classic" | "oil" | "electric" | "chemical";
+export type Fuel = "plain" | "oil" | "electric" | "chemical";
 /** Ask for one look of a mark or a fluid burst by name (see MARK_VARIANTS / FLUID_VARIANTS); omitted, it picks one from its seed. */
 export interface VariantOptions { variant?: string }
-export type MonitorStyle = "turn" | "rake" | "box" | "tv" | "hood";
 
 export interface ScreenInfo { frame: number; phosphor: string[]; hull: number; energy: number; air: number; style: string;
-  /** Kit layout only: which screen, the range knob (0 SHORT, 1 LONG), the selector (0 GUN, 1 BEAM, 2 MSL, 3 ALL), and whether it is booting. */
+  /** Which screen, the range knob (0 SHORT, 1 LONG), the selector (0 GUN, 1 BEAM, 2 MSL, 3 ALL), and whether it is booting. */
   id?: ScreenId; range?: 0 | 1; selector?: 0 | 1 | 2 | 3; booting?: boolean }
-/** Classic: draws into a SCREEN_W x SCREEN_H context that the engine maps onto the angled glass. Kit: draws at the screen's own size (screenRects()), laid on 1:1. */
+/** Draws at the screen's own size (screenRects()), laid on 1:1. */
 export type ScreenPainter = (ctx: CanvasRenderingContext2D, w: number, h: number, info: ScreenInfo) => void;
 
 export interface CockpitEnv {
@@ -49,11 +46,7 @@ export interface CockpitOptions {
   /** Module type -> condition; null = not fitted. Omitted = every module fitted and new. */
   modules?: Partial<Record<ModuleType, Condition | null>>;
   screens?: Partial<Record<ScreenId, ScreenPainter>>;
-  /** Default "classic". */
-  layout?: Layout;
-  /** Override a ship's side monitor shape. */
-  monitorStyle?: MonitorStyle;
-  /** Kit layout: rename the printed labels (up to 6 letters each), e.g. { refit: "DOCK" }. The control ids stay the same. */
+  /** Rename the printed labels (up to 6 letters each), e.g. { refit: "DOCK" }. The control ids stay the same. */
   labels?: Partial<Record<"pause" | "refit" | "repair" | "long" | "short" | "mine", string>>;
   /** Already-loaded art to use instead of the embedded PNGs. */
   images?: Partial<Record<ShipKey, { on: CanvasImageSource; off: CanvasImageSource }>>;
@@ -71,15 +64,15 @@ export interface Readings {
   /** Degrees. */ heading?: number;
   /** Radians. */ roll?: number;
   /** Pixels the horizon sits off centre. */ pitch?: number;
-  /** Kit layout: the caution panel, 0 off, 1 amber, 2 red (blinks). A lamp not given follows the cockpit's own state (fires, breach, hull, air, engine, weapons). */
+  /** The caution panel, 0 off, 1 amber, 2 red (blinks). A lamp not given follows the cockpit's own state (fires, breach, hull, air, engine, weapons). */
   caution?: Partial<Record<CautionName, 0 | 1 | 2>>;
-  /** Kit layout: the weapons panel's lamps. arm 0/1 (default: the MASTER ARM switch); gun, beam, msl 0 dark, 1 green ready, 2 amber loading (default 1). */
+  /** The weapons panel's lamps. arm 0/1 (default: the MASTER ARM switch); gun, beam, msl 0 dark, 1 green ready, 2 amber loading (default 1). */
   lamps?: { arm?: 0 | 1; gun?: 0 | 1 | 2; beam?: 0 | 1 | 2; msl?: 0 | 1 | 2 };
 }
 
 export type ControlId = "master" | "masterGuard" | "arm" | "armGuard" | "selector" | "range" | "throttle" | "stick" | "pause" | "refit" | "repair"
   | "targetBtn0" | "targetBtn1" | "targetBtn2" | "targetBtn3" | "targetBtn4" | "ownBtn0" | "ownBtn1" | "ownBtn2" | "ownBtn3" | "ownBtn4";
-/** A control's hit area on the 400x300 cockpit (kit layout). */
+/** A control's hit area on the 400x300 cockpit. */
 export interface ControlRect {
   id: ControlId; kind: "toggle" | "guard" | "knob" | "lever" | "stick" | "button"; x: number; y: number; w: number; h: number;
   /** Positions of a knob or the lever. */ n?: number;
@@ -107,7 +100,7 @@ export interface CockpitState {
 }
 
 /** Opaque, versioned save data: store it as JSON, hand it back to load(). */
-export interface CockpitSave { v: 1; ship: ShipKey; layout?: Layout; [k: string]: unknown }
+export interface CockpitSave { v: 1; ship: ShipKey; [k: string]: unknown }
 
 export interface CockpitEvents {
   /** A pane has started to give way: cracks race across it from (x, y), and it blows out `seconds` later (a creak, a crackle). */
@@ -166,7 +159,7 @@ export interface Cockpit {
   muzzle(side?: 0 | 1): void;
   /** The cutter's emitter under the nose, lit or dark. */
   emitter(on: boolean): void;
-  /** This ship's gun muzzles and nose emitter on the 400x300 screen (on open glass, measured from its frame and layout). */
+  /** This ship's gun muzzles and nose emitter on the 400x300 screen (on open glass, measured from its frame). */
   mounts(): { guns: [{ x: number; y: number }, { x: number; y: number }]; nose: { x: number; y: number } };
   /** Mending in hand: a bar on each instrument (bright while live, dim when put down), the welder at the live one.
    *  brackets: true also marks every broken instrument and fire with blinking brackets. */
@@ -193,18 +186,14 @@ export interface Cockpit {
   setReadings(r: Readings): void;
   setModules(map: Partial<Record<ModuleType, Condition | null>>, replace?: boolean): void;
   setScreens(s: Partial<Record<ScreenId, ScreenPainter>> | null): void;
-  /** Switch layout; each layout keeps its own instrument damage. */
-  setLayout(l: Layout): void;
-  readonly layout: Layout;
-  /** Kit layout: the controls' hit areas. Empty in classic. */
+  /** The controls' hit areas. */
   controls(): ControlRect[];
-  /** Kit layout: set how the controls look. */
+  /** Set how the controls look. */
   setControls(c: Controls): void;
-  /** Kit layout: where each screen sits (radar is round). Empty in classic. */
+  /** Where each screen sits (radar is round). */
   screenRects(): ScreenRect[];
   /** True while the boot sequence runs. */
   readonly booting: boolean;
-  setMonitorStyle(k: MonitorStyle | null): void;
   on<E extends keyof CockpitEvents>(ev: E, fn: (e: CockpitEvents[E]) => void): () => void;
   /** What is at (x, y). */
   at(x: number, y: number): "glass" | "frame" | "console" | "outside";
@@ -215,8 +204,6 @@ export const MODULES: ModuleType[];
 export const MODULE_LABELS: Record<ModuleType, string>;
 export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
 export const SHIPS: Record<ShipKey, { name: string }>;
-export const STYLES: Record<ShipKey, Record<string, unknown>>;
-export const MON_STYLES: Record<MonitorStyle, { label: string }>;
 export const WEAPONS: Record<HitType, { dmg: number; w: number; shake: number }>;
 /** The looks each mark can take on the glass and on the frame: [name, weight] lists per weapon. */
 export const MARK_VARIANTS: { glass: Record<string, [string, number][]>; frame: Record<string, [string, number][]> };
@@ -224,8 +211,6 @@ export const MARK_VARIANTS: { glass: Record<string, [string, number][]>; frame: 
 export const FLUID_VARIANTS: Record<"engine" | "reactor" | "hydraulics", [string, number][]>;
 export const FUELS: Record<Fuel, { pal: string[]; smoke: 0 | 1 | 2; arcs?: boolean }>;
 export const MODULE_FUEL: Partial<Record<ModuleType, Fuel>>;
-export const SCREEN_W: 88;
-export const SCREEN_H: 56;
 export const KIT: Record<ShipKey, KitSlot[]>;
 export const CAUTIONS: CautionName[];
 

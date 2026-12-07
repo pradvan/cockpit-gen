@@ -1,4 +1,4 @@
-// Renders every ship in the kit layout (lights on, lights off, damaged, mid-boot) to PNGs, 3x nearest, for looking at.
+// Renders every ship (lights on, lights off, damaged, mid-boot) to PNGs, 3x nearest, for looking at.
 //   node scripts/kit-sheet.mjs [outdir]   (default out/kit-shots)
 import fs from "node:fs";
 import path from "node:path";
@@ -18,7 +18,7 @@ const states = {
 for (const ship of Object.keys(SHIPS)) {
   if (only && ship !== only) continue;
   for (const [name, fn] of Object.entries(states)) {
-    const c = createCockpit({ env, seed: 5, ship, layout: "kit", background: "space" }); await c.ready; fn(c);
+    const c = createCockpit({ env, seed: 5, ship, background: "space" }); await c.ready; fn(c);
     save(c, `${ship}_${name}.png`);
   }
 }

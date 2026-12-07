@@ -8,12 +8,11 @@ const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), load
 const make = async (o = {}) => { const c = createCockpit({ env, seed: 42, ...o }); await c.ready; return c; };
 const pixel = (c, x, y) => [...c.canvas.getContext("2d").getImageData(x, y, 1, 1).data];
 const hex = (p) => "#" + p.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("");
-const LAYOUTS = ["classic", "kit"];
 const edgeRed = (c) => { const d = c.canvas.getContext("2d").getImageData(0, 0, 400, 3).data; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 42 && d[i + 2] === 26) return true; return false; };
 
 test("broken instruments throw off sparks and smoke unless wear is off", async () => {
   const hashOf = (c) => { const d = c.canvas.getContext("2d").getImageData(0, 0, 400, 300).data; let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; };
-  const run = async (wear) => { const c = await make({ ship: "cockpit6", layout: "kit", wear }); c.setModules({ scanner: "destroyed", engine: "malfunctioning" }); for (let k = 0; k < 120; k++) c.step(); return hashOf(c); };
+  const run = async (wear) => { const c = await make({ ship: "cockpit6", wear }); c.setModules({ scanner: "destroyed", engine: "malfunctioning" }); for (let k = 0; k < 120; k++) c.step(); return hashOf(c); };
   assert.notEqual(await run(true), await run(false));
 });
 
@@ -44,36 +43,36 @@ test("a scuff marks the glass, then fades; the frame takes none", async () => {
   assert.deepEqual(pixel(a, 200, 120), pixel(b, 200, 120), "faded");
 });
 
-test("gun mounts and the nose emitter sit on open glass on every ship and layout", async () => {
-  for (const layout of LAYOUTS) for (const ship of Object.keys(SHIPS)) {
-    const c = await make({ ship, layout }), m = c.mounts();
-    for (const p of [...m.guns, m.nose]) assert.equal(c.at(p.x, p.y), "glass", `${ship} ${layout} ${JSON.stringify(p)}`);
-    assert.ok(m.guns[0].x < 200 && m.guns[1].x > 200, `${ship} ${layout}: a gun each side`);
-    c.muzzle(0); c.step(); assert.equal(hex(pixel(c, m.guns[0].x, m.guns[0].y)), "#ffffff", `${ship} ${layout}: the left muzzle flashes`);
+test("gun mounts and the nose emitter sit on open glass on every ship", async () => {
+  for (const ship of Object.keys(SHIPS)) {
+    const c = await make({ ship }), m = c.mounts();
+    for (const p of [...m.guns, m.nose]) assert.equal(c.at(p.x, p.y), "glass", `${ship} ${JSON.stringify(p)}`);
+    assert.ok(m.guns[0].x < 200 && m.guns[1].x > 200, `${ship}: a gun each side`);
+    c.muzzle(0); c.step(); assert.equal(hex(pixel(c, m.guns[0].x, m.guns[0].y)), "#ffffff", `${ship}: the left muzzle flashes`);
   }
 });
 
 test("mend bars sit on their instrument inside the view, bright while live", async () => {
-  for (const layout of LAYOUTS) for (const ship of Object.keys(SHIPS)) {
-    const c = await make({ ship, layout });
+  for (const ship of Object.keys(SHIPS)) {
+    const c = await make({ ship });
     for (const i of c.instruments()) {
       c.setWork([{ module: i.module, t: 1, need: 1, live: false }]); c.step();
       let found = null; const d = c.canvas.getContext("2d").getImageData(0, 0, 400, 300).data;
       for (let y = 0; y < 300 && !found; y++) for (let x = 0; x < 400; x++) { const o = (y * 400 + x) * 4; if (d[o] === 0x3d && d[o + 1] === 0x8a && d[o + 2] === 0x55) { found = [x, y]; break; } }
-      assert.ok(found, `${ship} ${layout} ${i.module}: a bar is drawn`);
-      assert.ok(Math.abs(found[0] + 12 - i.x) <= 26 && Math.abs(found[1] - i.y) < 60, `${ship} ${layout} ${i.module}: bar ${found} near ${i.x},${i.y}`);
+      assert.ok(found, `${ship} ${i.module}: a bar is drawn`);
+      assert.ok(Math.abs(found[0] + 12 - i.x) <= 26 && Math.abs(found[1] - i.y) < 60, `${ship} ${i.module}: bar ${found} near ${i.x},${i.y}`);
     }
   }
 });
 
 test("the rig works at every instrument on every ship (its torch is drawn at the work), and stows", async () => {
-  for (const layout of LAYOUTS) for (const ship of Object.keys(SHIPS)) {
-    const c = await make({ ship, layout });
+  for (const ship of Object.keys(SHIPS)) {
+    const c = await make({ ship });
     for (const i of c.instruments()) {
       c.rig({ x: i.x, y: i.y, spark: 0 }); c.step();
-      assert.ok(["#8ac0ff", "#3a7aff"].includes(hex(pixel(c, i.x - 1, i.y - 2))), `${ship} ${layout} ${i.module}: the pilot flame is at the work`);
+      assert.ok(["#8ac0ff", "#3a7aff"].includes(hex(pixel(c, i.x - 1, i.y - 2))), `${ship} ${i.module}: the pilot flame is at the work`);
     }
     c.rig({ x: 200, y: 200, stowed: true }); c.step();
-    assert.ok(!["#8ac0ff", "#3a7aff"].includes(hex(pixel(c, 199, 198))), `${ship} ${layout}: stowed, no flame`);
+    assert.ok(!["#8ac0ff", "#3a7aff"].includes(hex(pixel(c, 199, 198))), `${ship}: stowed, no flame`);
   }
 });

@@ -56,9 +56,9 @@ test("module conditions drive the instruments and survive refits", async () => {
   assert.deepEqual(c.state.fitted.sort(), ["cpu", "engine", "power_core", "scanner", "weapon"]);
   assert.equal(lv("cpu"), 1); assert.equal(lv("engine"), 2); assert.equal(lv("scanner"), 0);
   assert.equal(lv("cargo"), undefined);
-  const fx = JSON.stringify(c._internals.INST.find((i) => i.mod === "engine" && i.t === "gauge").fx);
+  const fx = JSON.stringify(c._internals.INST.find((i) => i.mod === "engine" && i.t === "throttle").fx);
   c.setModules({ cargo: "new" }); c.setModules({ cargo: null });
-  assert.equal(JSON.stringify(c._internals.INST.find((i) => i.mod === "engine" && i.t === "gauge").fx), fx, "damage kept through a refit");
+  assert.equal(JSON.stringify(c._internals.INST.find((i) => i.mod === "engine" && i.t === "throttle").fx), fx, "damage kept through a refit");
   c.setModules({ engine: "new" }); assert.equal(lv("engine"), 0);
 });
 
@@ -101,15 +101,6 @@ test("transparent glass lets the game show through; space fills it", async () =>
   assert.ok(opaque / glass > 0.99, "space fills the glass");
 });
 
-test("the game can draw its own monitor pictures", async () => {
-  const c = await make({ ship: "cockpit1" }); let seen = null;
-  c.setScreens({ scanner(ctx, w, h, info) { seen = { w, h, info }; ctx.fillStyle = "#ff00ff"; ctx.fillRect(0, 0, w, h); } });
-  c.step();
-  assert.equal(seen.w, 88); assert.equal(seen.h, 56); assert.equal(seen.info.hull, 1);
-  const d = pixels(c), i = (260 * 400 + 50) * 4; // middle of the left monitor
-  assert.ok(d[i] > 150 && d[i + 1] < 80 && d[i + 2] > 150, "magenta on the scanner screen");
-});
-
 test("a blowout empties the air and repairAll clears everything", async () => {
   const c = await make({ ship: "cockpit1", ownHull: true }), blown = [];
   c.on("blowout", (e) => blown.push(e));
@@ -127,16 +118,16 @@ test("the bundle exposes the same API", async () => {
 });
 
 test("save is plain JSON and load brings the same damage back, on any cockpit", async () => {
-  const a = await make({ ship: "cockpit6", ownHull: true, modules: { scanner: "new", cpu: "new", power_core: "new", engine: "new", weapon: "new", cargo: "new" } });
-  beatUp(a); a.blowout(); a.setModules({ cargo: null }); for (let k = 0; k < 30; k++) a.step(); // the cargo pod's damage waits in storage
+  const a = await make({ ship: "cockpit6", ownHull: true, modules: { scanner: "new", cpu: "new", power_core: "new", engine: "new", weapon: "new", mining_laser: "new" } });
+  beatUp(a); a.hitInstrument("mining_laser"); a.blowout(); a.setModules({ mining_laser: null }); for (let k = 0; k < 30; k++) a.step(); // the mining lamp's damage waits in storage
   const s = JSON.parse(JSON.stringify(a.save()));
   assert.ok(JSON.stringify(s).length < 40000, "save size " + JSON.stringify(s).length);
   const b = await make({ ship: "cockpit1", seed: 99 }); await b.load(s);
   assert.equal(b.ship, "cockpit6");
   assert.deepEqual(b.save(), s, "load then save gives the same save");
   assert.equal(b.state.blown.length, 1); assert.equal(b.hull, a.hull);
-  b.setModules({ cargo: "new" });
-  assert.ok(b.state.instruments.find((i) => i.module === "cargo") !== undefined);
+  b.setModules({ mining_laser: "new" });
+  assert.ok(b.state.instruments.find((i) => i.module === "mining_laser") !== undefined);
 });
 
 test("two loads of one save run on identically", async () => {
@@ -160,11 +151,11 @@ test("an unknown save version is refused", async () => {
 });
 
 test("a restored instrument looks exactly as it did, later hits included", async () => {
-  const a = await make({ ship: "cockpit1" }), mon = () => a._internals.INST.find((i) => i.t === "monitor" && i.mod === "scanner");
+  const a = await make({ ship: "cockpit1" }), mon = () => a._internals.INST.find((i) => i.t === "mfd" && i.mod === "cpu");
   const m = mon(); a.hit("missile", m.cx, m.cy); a.hit("missile", m.cx, m.cy); a.hit("bullet", m.cx - 10, m.cy + 5); // destroyed, then hit again
   assert.equal(mon().dmg, 2); assert.ok(mon().again.length >= 1);
   const b = await make({ ship: "cockpit6" }); await b.load(JSON.parse(JSON.stringify(a.save())));
-  const bm = b._internals.INST.find((i) => i.t === "monitor" && i.mod === "scanner");
+  const bm = b._internals.INST.find((i) => i.t === "mfd" && i.mod === "cpu");
   assert.deepEqual(bm.fx, mon().fx);
 });
 

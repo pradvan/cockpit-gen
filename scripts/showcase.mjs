@@ -10,7 +10,7 @@ import { paintSky } from "./sky.mjs";
 const OUT = process.argv[2] || "docs", env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
 const SHIP_KEYS = Object.keys(SHIPS), W = 400, H = 300, GAP = 4;
 fs.mkdirSync(OUT, { recursive: true });
-const make = async (o = {}) => { const c = createCockpit({ env, seed: 11, layout: "kit", ...o }); await c.ready; for (let i = 0; i < 40; i++) c.step(); return c; };
+const make = async (o = {}) => { const c = createCockpit({ env, seed: 11, ...o }); await c.ready; for (let i = 0; i < 40; i++) c.step(); return c; };
 const run = (c, n, each) => { for (let i = 0; i < n; i++) { if (each) each(i); c.step(); } };
 const SKY = paintSky(createCanvas, W, H); // what is outside the glass (scripts/sky.mjs)
 const snap = (c) => { const s = createCanvas(W, H), x = s.getContext("2d"); x.drawImage(SKY, 0, 0); x.drawImage(c.canvas, 0, 0); return s; };

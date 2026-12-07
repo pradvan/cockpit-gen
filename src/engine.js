@@ -1,8 +1,8 @@
 // The cockpit engine: a 400x300 pixel cockpit that takes damage and runs its instruments.
 // One createCockpit() call = one cockpit with all its own state. No DOM besides canvases, no game code:
 // the host feeds it hits and numbers, calls update(dt), and draws cockpit.canvas wherever it likes.
-import { W, H, mulberry, BAYER, lerp, clamp01, inQuad, quadMap, bbox, tex } from "./util.js";
-import { MODULES, CAUTIONS, CONDITIONS, TRIM, RAMP, PHOS, STYLES, MON_STYLES, LAMP, OVERHEAD, STRUTS, WEAPONS, SCREEN_W, SCREEN_H, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD } from "./data.js";
+import { W, H, mulberry, BAYER, clamp01 } from "./util.js";
+import { MODULES, CONDITIONS, WEAPONS, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD } from "./data.js";
 import { SHIP_DATA, ART } from "./assets.js";
 import { createKit } from "./kit.js";
 import { createExtras } from "./extras.js";
@@ -28,10 +28,10 @@ function browserEnv() {
  * @param {"space"|"transparent"} [o.background="transparent"] "space" draws a placeholder starfield behind the glass
  * @param {boolean} [o.ownHull=false] hits lower the hull by themselves (the lab); otherwise the host sets the hull
  * @param {Object<string,string|null>} [o.modules] module type -> condition; omitted = every module fitted and new
- * @param {object} [o.screens] { scanner(ctx, w, h, info), cpu(ctx, w, h, info) }: the game draws its own monitor pictures
+ * @param {object} [o.screens] { radar, target, ownship, weapons }(ctx, w, h, info): the game draws its own screen pictures
  * @param {object} [o.images] { [ship]: { on, off } } already-loaded images to use instead of the embedded art
  * @param {object} [o.env] { createCanvas, createImageData, loadImage } for hosts without a DOM
- * @param {"classic"|"kit"} [o.layout="classic"] "kit": modules in slots round the cockpit (radar, monitors, weapons panel, power master, caution lamps)
+ * @param {boolean} [o.foot=true] false leaves off the console's foot strip, for a game's own keys along the bottom
  */
 export function createCockpit(o = {}) {
   const env = o.env || browserEnv();
@@ -46,8 +46,8 @@ export function createCockpit(o = {}) {
   let calm = o.motion === "reduced"; // reduced motion: no kick, no edge flash, no shake
   let screens = o.screens || {}, R = {}; // R: readings from the host
   const ext = { energy: 1, power: true };
-  let LAYOUT = o.layout === "kit" ? "kit" : "classic", KB = null; // KB: the built kit (housing pictures, slots, controls)
-  const kit = createKit(env, o.labels || {});
+  let KB = null; // KB: the built kit (housing pictures, slots, controls): modules in slots round the cockpit
+  const kit = createKit(env, o.labels || {}, { foot: o.foot !== false });
   // every live effect is plotted on the same whole-pixel grid as the art
   const px = (x, y, c) => { vx.fillStyle = c; vx.fillRect(Math.round(x), Math.round(y), 1, 1); };
   function chunk(p) { // a piece of a blown pane tumbling out into space: a flat plate of glass, lit on the edge facing the light, smaller as it goes
@@ -67,7 +67,7 @@ export function createCockpit(o = {}) {
 
   // ---------- the cockpit: art, glass map, distance from each glass pixel to the frame ----------
   let ck, pane, din, paneInfo, paneList, frameList, imgOn = null, imgOff = null, ready = Promise.resolve();
-  let MON_STYLE = o.monitorStyle || null, frame = 0, onA = 1, flick = 0, acc = 0;
+  let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
     if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
     ck = k; const d = SHIP_DATA[k];
@@ -536,10 +536,10 @@ export function createCockpit(o = {}) {
   }
   // ---------- fire: pixel flames that rise (cabin gravity), a fireball in zero-G, out when a pane blows ----------
   const FW = 20, FH = 34;
-  /** fuel: a FUELS key (its flame colours and smoke); by default the module's own (MODULE_FUEL), else "classic". w: how wide its base spreads. */
+  /** fuel: a FUELS key (its flame colours and smoke); by default the module's own (MODULE_FUEL), else "plain". w: how wide its base spreads. */
   function addFire(x, y, i, mod = null, fuel = null) { const id = ++S.fireSeq; S.fires.push({ id, mod, x: Math.round(x), y: Math.round(y), i, heat: new Uint8Array(FW * FH), ph: rnd() * 6.28, air: 1,
-    fuel: FUELS[fuel] ? fuel : (mod && MODULE_FUEL[mod]) || "classic", w: 0.65 + rnd() * 0.35, flare: 0 }); return id; }
-  const fuelOf = (f) => FUELS[f.fuel] || FUELS.classic;
+    fuel: FUELS[fuel] ? fuel : (mod && MODULE_FUEL[mod]) || "plain", w: 0.65 + rnd() * 0.35, flare: 0 }); return id; }
+  const fuelOf = (f) => FUELS[f.fuel] || FUELS.plain;
   function fireSpot(mod) { // the base of a fire at that module's instrument, or by the console when it has none
     const i = INST.find((q) => q.mod === mod && q.t !== "switches");
     if (i) return [i.cx, Math.min(H - 4, i.cy + Math.min(10, (i.rad || 8) * 0.5))];
@@ -551,7 +551,7 @@ export function createCockpit(o = {}) {
     for (const f of out) foam(f);
     S.fires = S.fires.filter((f) => !out.includes(f)); return out.length;
   }
-  function stepFire(f, lean) { // classic heat-rises fire: each cell copies the one below, cooling and drifting; it sways, and now and then flares up
+  function stepFire(f, lean) { // heat-rises fire: each cell copies the one below, cooling and drifting; it sways, and now and then flares up
     if (f.flare > 0) f.flare--; else if (rnd() < 0.006 * f.i * f.air) f.flare = 20 + ((rnd() * 30) | 0);
     const base = Math.round(18 * clamp01(f.i * f.air)), top = base ? Math.min(18, base + (f.flare ? 3 : 0) + (fuelOf(f).arcs ? 2 : 0)) : 0, wd = (FW / 2) * (f.w || 1), sw = Math.sin(frame * 0.021 + f.ph);
     for (let x = 0; x < FW; x++) { const edge = 1 - Math.abs(x - FW / 2 + 0.5) / wd; f.heat[(FH - 1) * FW + x] = top && edge > 0 && rnd() < 0.9 * edge + 0.1 ? Math.max(1, Math.round(top * (0.55 + 0.45 * edge))) : 0; }
@@ -841,7 +841,7 @@ export function createCockpit(o = {}) {
       vx.drawImage(artC, 0, 0);
     }
     if (L.burn.ink) vx.drawImage(L.burn.c, 0, 0); if (L.frame.ink) vx.drawImage(L.frame.c, 0, 0);
-    if (KB) { vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0); drawKit(); } else { vx.drawImage(housingC, 0, 0); drawPanelsLit(onA); }
+    vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0); drawKit();
     for (const [x, y, c] of S.conFx) px(x, y, c); // the console stands in front of the frame and the lower glass
     if (L.screen.ink) vx.drawImage(L.screen.c, 0, 0); // engine oil splashed over the cockpit and its console; wires, fire and smoke sit in front
     lighting(1 - clamp01(onA));
@@ -908,7 +908,7 @@ export function createCockpit(o = {}) {
     for (const a of S.arcs) addLight(coolL, a.x, a.y - 8, 60, 1);
     for (const r of S.rings) addLight(warmL, r.x, r.y, r.big ? 110 : 30, (r.big ? 1.4 : 0.6) * (1 - r.t / 6));
     for (const m of S.marks) if (m.glow && frame - m.t0 < GLOW_FRAMES) addLight(warmL, m.x, m.y, 26, 0.6 * (1 - (frame - m.t0) / GLOW_FRAMES));
-    if (KB) kitLights(1 - dark); else panelLights(1 - dark);
+    kitLights(1 - dark);
     XT.lights(addLight, warmL, coolL);
     const d = lightImg.data, shadeA = Math.round(110 * dark), lit = 0.2 + 0.45 * dark;
     let bx0 = LW, by0 = LH, bx1 = -1, by1 = -1, any = false; // cells written or cleared this frame, for the upload
@@ -952,158 +952,10 @@ export function createCockpit(o = {}) {
   }
   function glowMark(m) { const t = (frame - m.t0) / GLOW_FRAMES; for (const [x, y, d] of m.glow) if (d < 0.7 - t * 0.6) px(x, y, d < 0.25 - t * 0.2 ? "#fff3c0" : t < 0.5 ? "#ff8a2a" : "#b8361a"); }
 
-  // ---------- the console: instruments for the modules the ship has fitted (no module, no instrument: a blank cover plate) ----------
+  // ---------- the instruments for the modules the ship has fitted (no module, no instrument: a blank cover plate) ----------
   // A module's condition drives its instrument: new/refurbished work, malfunctioning flickers (dmg 1), destroyed is dead (dmg 2).
-  let ST = STYLES.cockpit1, GM = RAMP.gunmetal, PH = PHOS.green, CON = ST.con;
-  function applyStyle(k) { ST = STYLES[k] || STYLES.cockpit1; GM = RAMP[ST.gm]; PH = PHOS[ST.ph]; CON = ST.con; }
-  let FITTED = new Set(MODULES), INST = []; const SOLID = new Uint8Array(W * H); // SOLID: 1 = console housing, 2 = glowing face (not shaded)
-  const housingC = canvasOf(), hx = housingC.getContext("2d");
-  const hp = (x, y, c) => { hx.fillStyle = c; hx.fillRect(Math.round(x), Math.round(y), 1, 1); };
-  function fillQuad(q, colorAt, mark = 1) {
-    const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
-    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) {
-      if (x < 0 || y < 0 || x >= W || y >= H || !inQuad(q, x + 0.5, y + 0.5)) continue;
-      const c = colorAt(x, y); if (!c) continue; hp(x, y, c); SOLID[y * W + x] = Math.max(SOLID[y * W + x], mark);
-    }
-  }
-  function screw(x, y) { hp(x, y, GM[5]); hp(x + 1, y + 1, GM[1]); hp(x + 1, y, GM[3]); hp(x, y + 1, GM[3]); }
-  // ---- side monitors: four corners per shape; the picture is mapped onto the screen in perspective ----
-  function monitorGeom(side) {
-    const st = MON_STYLES[MON_STYLE] || MON_STYLES[ST.mon], m = (q) => (q ? q.map(([x, y]) => [side < 0 ? x : W - 1 - x, y]) : null), dir = side < 0 ? 1 : -1;
-    const sc = m(st.scr), scr = side < 0 ? sc : [sc[1], sc[0], sc[3], sc[2]]; // keep the picture the right way round on the right monitor
-    const face = m(st.face);
-    return { side, dir, face, scr, top: m(st.top), sideQ: m(st.side), hood: st.hood, round: st.round, uv: quadMap(scr), faceUv: quadMap(face), box: bbox(scr) };
-  }
-  const inMonitor = (g, x, y) => { // a rounded screen loses its corners (measured on the screen itself, so they stay round in perspective)
-    if (!inQuad(g.scr, x + 0.5, y + 0.5)) return false; if (!g.round) return true;
-    const [u, v] = g.uv(x + 0.5, y + 0.5), cu = Math.min(u, 1 - u) / 0.08, cv = Math.min(v, 1 - v) / 0.11; return cu >= 1 || cv >= 1 || Math.hypot(1 - cu, 1 - cv) <= 1;
-  };
-  function drawMonitorHousing(g) {
-    if (g.sideQ) fillQuad(g.sideQ, (x, y) => tex(x, y, GM[1], GM[2]));
-    fillQuad(g.top, (x, y) => tex(x, y, GM[4], GM[5]));
-    fillQuad(g.face, (x, y) => {
-      if (inMonitor(g, x, y)) return null;
-      const [u, v] = g.faceUv(x + 0.5, y + 0.5); if (v < 0.02) return GM[6]; if (u < 0.012) return GM[1]; if (u > 0.988) return GM[5];
-      const [su, sv] = g.uv(x + 0.5, y + 0.5); return su > -0.025 && su < 1.025 && sv > -0.035 && sv < 1.035 ? GM[0] : tex(x, y, GM[3], GM[2]);
-    });
-    if (g.hood) { const [p0, p1] = [g.face[0], g.face[1]], q = [[p0[0] - g.dir * 2, p0[1] + 1], [p1[0] + g.dir * 2, p1[1] + 1], [p1[0] + g.dir * 1, p1[1] + 9], [p0[0] - g.dir * 1, p0[1] + 9]]; // a sun hood over the screen, its underside in shadow
-      fillQuad(q, (x, y) => (y - Math.min(p0[1], p1[1]) < 2 ? GM[5] : y - Math.min(p0[1], p1[1]) > 7 ? GM[0] : tex(x, y, GM[1], GM[0]))); }
-    const [x0, y0, x1, y1] = g.box; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inMonitor(g, x, y)) { hp(x, y, "#040806"); SOLID[y * W + x] = 2; }
-    const bx = g.side < 0 ? 16 : W - 22, by = 294; hp(bx, by, LAMP.g[0]); hp(bx + 1, by, LAMP.g[0]); // power lamp socket
-    for (let k = 0; k < 4; k++) hp(bx + (g.side < 0 ? 6 : -10) + k * 3, by, GM[1]); // vent slots
-    screw(g.face[0][0] + g.dir * 3, g.face[0][1] + 3); screw(g.face[1][0] - g.dir * 5, g.face[1][1] + 3);
-  }
-  // ---- the centre console, drawn from its shape ----
-  const SQ = 0.84; // round instruments on the raked face read as slightly squashed
-  const conTop = (x) => CON.top + (CON.curve ? CON.curve * ((x - 200) / ((CON.x1 - CON.x0) / 2)) ** 2 : 0);
-  function conEdges(y) { const t = (y - CON.top) / (300 - CON.top); return [lerp(CON.x0, CON.bx0, t), lerp(CON.x1, CON.bx1, t)]; }
-  function conInside(x, y) { const [l, r] = conEdges(y); if (x < l || x > r || y < conTop(x)) return false; return !CON.chamfer || Math.min(x - l, r - x) + (y - CON.top) >= CON.chamfer; }
-  function drawConsoleHousing(k) {
-    const C = CON, hgt = C.top - C.back, ch = C.chamfer || 0, putH = (x, y, c) => { hp(x, y, c); SOLID[y * W + x] = Math.max(SOLID[y * W + x], 1); };
-    for (let x = C.x0; x <= C.x1; x++) for (let d = 1; d <= hgt; d++) { // the top face, pulled in by the rake as it goes back
-      const xl = C.x0 + ch + (C.rake * d) / hgt, xr = C.x1 - ch - (C.rake * d) / hgt; if (x < xl || x > xr) continue;
-      putH(x, Math.round(conTop(x)) - d, d === hgt ? GM[6] : tex(x, Math.round(conTop(x)) - d, GM[4], GM[5])); }
-    if (ch) for (const side of [-1, 1]) for (let j = 0; j < ch; j++) for (let d = 1; d <= Math.max(1, hgt - 2); d++) { // the chamfers' own small faces
-      const x = side < 0 ? C.x0 + ch - j - 1 + Math.round((C.rake * d) / hgt * 0.5) : C.x1 - ch + j + 1 - Math.round((C.rake * d) / hgt * 0.5), y = C.top + j - d; if (y < 0) continue; putH(x, y, d === 1 ? GM[5] : tex(x, y, GM[3], GM[4])); }
-    for (let y = Math.floor(C.top); y < 300; y++) for (let x = Math.floor(Math.min(C.x0, C.bx0)); x <= Math.ceil(Math.max(C.x1, C.bx1)); x++) {
-      if (!conInside(x, y)) continue; const [l, r] = conEdges(y), dy = y - Math.round(conTop(x)), t = (y - C.top) / (300 - C.top);
-      if (dy === 0 || (ch && !conInside(x, y - 1) && dy > 0)) { putH(x, y, TRIM[k]); continue; } if (dy === 1 || (ch && !conInside(x, y - 2))) { putH(x, y, GM[0]); continue; }
-      if (x - l < 1) { putH(x, y, GM[5]); continue; } if (r - x < 1) { putH(x, y, GM[0]); continue; }
-      putH(x, y, t < 0.33 ? tex(x, y, GM[3], GM[4]) : t < 0.7 ? tex(x, y, GM[3], GM[2]) : tex(x, y, GM[2], GM[1]));
-    }
-    for (const [x, y] of [[C.x0 + ch + 4, conTop(C.x0 + ch + 4) + 4], [C.x1 - ch - 5, conTop(C.x1 - ch - 5) + 4], [C.bx0 + 4, 294], [C.bx1 - 5, 294]]) if (conInside(x, y)) screw(x, Math.round(y));
-    if (ST.rivets) for (let x = C.x0 + 12; x < C.x1 - 10; x += 8) { const y = Math.round(conTop(x)) + 4; hp(x, y, GM[5]); hp(x + 1, y + 1, GM[0]); } // utility: a rivet row
-  }
-  function blankPlate(x, y, w, h, round) { // the slot of a module the ship does not have
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const dx = i - w / 2 + 0.5, dy = j - h / 2 + 0.5; if (round && Math.hypot(dx / (w / 2), dy / (h / 2)) > 1) continue; hp(x + i, y + j, j === 0 || i === 0 ? GM[4] : j === h - 1 || i === w - 1 ? GM[0] : GM[2]); }
-    screw(x + 2, y + 2); screw(x + w - 4, y + h - 4);
-  }
-  function gaugeGeo(i) { // where the needle pivots and sweeps: round dials sweep 250 degrees, square meters a 90 degree arc from a low pivot
-    if (ST.gauge === "square") { const h = Math.round(i.r * 0.8); return { sq: true, x0: i.x - i.r, x1: i.x + i.r, y0: i.y - h, y1: i.y + h, px: i.x, py: i.y + h - 2, R: i.r * 1.2, a0: -135, a1: -45, k: 1 }; }
-    return { sq: false, px: i.x, py: i.y, R: i.r - 1, a0: -215, a1: 35, k: SQ };
-  }
-  const gaugeGlass = (i) => { const g = gaugeGeo(i); return g.sq ? (x, y) => x > g.x0 && x < g.x1 && y > g.y0 && y < g.y1 : (x, y) => Math.hypot(x - i.x, (y - i.y) / SQ) <= i.r - 0.5; };
-  function gaugeFace(cx, cy, r) {
-    const bz = ST.bezel, ringW = ST.ring;
-    if (ST.gauge === "square") { const h = Math.round(r * 0.8); for (let y = -h - 1; y <= h + 1; y++) for (let x = -r - 1; x <= r + 1; x++) { const edge = Math.abs(x) >= r || Math.abs(y) >= h; hp(cx + x, cy + y, edge ? (y <= -h || x <= -r ? bz[0] : bz[2]) : ST.face); SOLID[(cy + y) * W + cx + x] = edge ? 1 : 2; } return; }
-    for (let y = -r - ringW - 1; y <= r + ringW + 1; y++) for (let x = -r - ringW - 1; x <= r + ringW + 1; x++) { const d = Math.hypot(x, y / SQ); if (d > r + ringW + 0.2) continue;
-      hp(cx + x, cy + y, d > r ? (ringW > 1 && d > r + 1 ? (x + y < 0 ? bz[1] : bz[2]) : x + y < 0 ? bz[0] : bz[2]) : ST.face); SOLID[(cy + y) * W + cx + x] = d > r ? 1 : 2; }
-  }
-  function hoodPx(cx, cy, r) { // a military glare hood over the top of a dial, its inside in shadow
-    const out = [], lip = -Math.round(r * 0.35); for (let y = -r - 4; y <= lip; y++) for (let x = -r - 3; x <= r + 3; x++) { const d = Math.hypot(x, y / SQ); if (d > r + 2.6) continue; out.push([cx + x, cy + y, y === lip ? GM[5] : d > r + 1.5 ? GM[4] : (x + y) & 1 ? GM[0] : GM[1]]); SOLID[(cy + y) * W + cx + x] = 1; }
-    return out;
-  }
-  function switchBase(x, y) { for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) hp(x + i, y + j, j === 0 ? GM[5] : GM[1]); }
-  function lampSocket(x, y, c) { hx.fillStyle = GM[0]; hx.fillRect(x - 1, y - 1, 4, 4); hx.fillStyle = LAMP[c][0]; hx.fillRect(x, y, 2, 2); for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) SOLID[(y + j) * W + x + i] = 2; }
-  function bevelBox(x, y, w, h) {
-    hx.fillStyle = GM[2]; hx.fillRect(x, y, w, h); hx.fillStyle = GM[5]; hx.fillRect(x, y, w, 1); hx.fillRect(x, y, 1, h); hx.fillStyle = GM[0]; hx.fillRect(x, y + h - 1, w, 1); hx.fillRect(x + w - 1, y, 1, h);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) SOLID[(y + j) * W + x + i] = Math.max(SOLID[(y + j) * W + x + i], 1);
-  }
-  // ---- overhead pods: instruments hung from the frame above the pilot (cargo left, navigation middle, beam weapon right) ----
-  function lipAt(c) { let y = 0; while (y < 140 && frameAt(c, y)) y++; return y; }
-  function podMount(k, side, w) { // where a pod of width w hangs: under the lamp strip in the middle, off the frame's lowest-hanging top edge at the sides
-    if (side === 0) { const [, oy, , oh] = OVERHEAD[k]; return { x: 200 - (w >> 1), y: oy + oh + 4, ax: [200 - 13, 200 + 12], ay: oy + oh - 1 }; }
-    const t = side < 0 ? 80 : W - 80; let best = null;
-    for (let c = t - 45; c <= t + 45; c++) { if (!frameAt(c, 0) || !frameAt(c - 4, 0) || !frameAt(c + 4, 0)) continue; const l = lipAt(c), s = l + Math.abs(c - t) * 0.4; if (!best || s < best.s) best = { c, l, s }; }
-    if (!best) best = { c: t, l: 6 };
-    return { x: Math.max(3, Math.min(W - 3 - w, best.c - (w >> 1))), y: best.l + 4, ax: [best.c - 4, best.c + 3], ay: best.l - 3 };
-  }
-  function drawPod(m, w, h) { // hung above eye level: we see its underside, and its face leans down toward us (wider at the bottom)
-    const { x, y } = m;
-    for (const ax of m.ax) for (let yy = m.ay; yy < y; yy++) { hp(ax, yy, GM[4]); hp(ax + 1, yy, GM[1]); SOLID[yy * W + ax] = SOLID[yy * W + ax + 1] = 1; } // brackets
-    fillQuad([[x + 2, y], [x + w - 2, y], [x + w, y + h], [x, y + h]], (qx, qy) => {
-      if (qy === y) return GM[0]; const l = (qx - x) - 2 * (1 - (qy - y) / h), r = (x + w) - 2 * (1 - (qy - y) / h) - qx;
-      if (l < 1) return GM[5]; if (r < 1.2) return GM[1]; return (qy - y) / h < 0.5 ? tex(qx, qy, GM[2], GM[3]) : tex(qx, qy, GM[3], GM[4]);
-    });
-    fillQuad([[x, y + h], [x + w, y + h], [x + w - 3, y + h + 3], [x + 3, y + h + 3]], (qx, qy) => (qy === y + h ? GM[6] : tex(qx, qy, GM[4], GM[3]))); // underside, lit from the console below
-    screw(x + 3, y + 2); screw(x + w - 5, y + 2);
-  }
-  function darkGlass(x0, y0, w, h) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { hp(x0 + i, y0 + j, j === 0 || i === 0 ? GM[0] : "#0a0c0a"); SOLID[(y0 + j) * W + x0 + i] = 2; } }
-  function buildPods(k, add) {
-    if (FITTED.has("cargo")) { const w = 32, h = 24, m = podMount(k, -1, w); drawPod(m, w, h); darkGlass(m.x + 5, m.y + 4, 22, 15); lampSocket(m.x + 8, m.y + 20, "a");
-      add({ t: "bars", mod: "cargo", x: m.x + 7, y: m.y + 5, n: 4, dx: 5, h: 13, lamp: [m.x + 8, m.y + 20], gr: [m.x + 5, m.y + 4, m.x + 26, m.y + 18], cx: m.x + w / 2, cy: m.y + h / 2, rad: 14, fill: [0.8, 0.55, 0.3, 0.92] }); }
-    if (FITTED.has("navigation")) { const w = 46, h = 26, m = podMount(k, 0, w), bx = m.x + 15, by = m.y + 13;
-      drawPod(m, w, h); for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) { const d = Math.hypot(x, y); if (d > 10.2) continue; hp(bx + x, by + y, d > 9 ? (x + y < 0 ? GM[6] : GM[0]) : "#0a0c0a"); SOLID[(by + y) * W + bx + x] = d > 9 ? 1 : 2; }
-      darkGlass(m.x + 28, m.y + 6, 14, 6); lampSocket(m.x + 30, m.y + 16, "g"); lampSocket(m.x + 37, m.y + 16, "a");
-      add({ t: "ball", mod: "navigation", x: bx, y: by, r: 9, tape: [m.x + 29, m.y + 7, 12, 4], lamps: [[m.x + 30, m.y + 16], [m.x + 37, m.y + 16]], gr: [m.x + 28, m.y + 6, m.x + 41, m.y + 11], cx: m.x + w / 2, cy: by, rad: 20, a: 0, p: 0 }); }
-    if (FITTED.has("beam_weapon")) { const w = 32, h = 24, m = podMount(k, 1, w); drawPod(m, w, h); darkGlass(m.x + 4, m.y + 4, 25, 8); lampSocket(m.x + 8, m.y + 16, "r"); switchBase(m.x + 18, m.y + 16); switchBase(m.x + 24, m.y + 16);
-      add({ t: "charge", mod: "beam_weapon", x: m.x + 5, y: m.y + 5, n: 8, h: 6, lamp: [m.x + 8, m.y + 16], sw: [m.x + 19, m.y + 16], gr: [m.x + 4, m.y + 4, m.x + 28, m.y + 11], cx: m.x + w / 2, cy: m.y + h / 2, rad: 14 }); }
-  }
-  function buildPanels(k) {
-    if (LAYOUT === "kit") return buildKit(k);
-    KB = null;
-    applyStyle(k); hx.clearRect(0, 0, W, H); SOLID.fill(0); const L2 = [];
-    const has = (m) => FITTED.has(m), add = (oo) => L2.push({ dmg: 0, v: 0, stuck: null, ph: rnd() * 6.28, ...oo });
-    // overhead lamp strip and strut warning lamps: part of the ship, whatever is fitted
-    const ok = (x, y, w, h) => [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]].every(([a, b]) => frameAt(a, b));
-    const [ox, oy, ow, oh] = OVERHEAD[k] || [150, 0, 100, 10];
-    if (ok(ox, oy, ow, oh)) { bevelBox(ox, oy, ow, oh); const set = "gagbgrgagb"; for (let i = 0; i < 10; i++) lampSocket(ox + 6 + i * 9, oy + ((oh - 2) >> 1), set[i]); add({ t: "lamps", x: ox + 6, y: oy + ((oh - 2) >> 1), n: 10, dx: 9, dy: 0, set, cx: ox + ow / 2, cy: oy + oh / 2, rad: ow / 2 }); }
-    for (const [sx, sy, dir] of STRUTS[k] || []) {
-      const v = dir === "v", w = v ? 9 : 34, h = v ? 34 : 9; if (!ok(sx - (w >> 1), sy, w, h)) continue;
-      bevelBox(sx - (w >> 1), sy, w, h); const lx = v ? sx - 1 : sx - 14, ly = v ? sy + 5 : sy + 3;
-      for (let i = 0; i < 3; i++) lampSocket(lx + (v ? 0 : i * 11), ly + (v ? i * 10 : 0), "rag"[i]);
-      add({ t: "lamps", x: lx, y: ly, n: 3, dx: v ? 0 : 11, dy: v ? 10 : 0, set: "rag", warn: true, cx: sx, cy: sy + h / 2, rad: 10 });
-    }
-    buildPods(k, add);
-    // side monitors: scanner on the left, the CPU's status screen on the right
-    for (const [side, mod] of [[-1, "scanner"], [1, "cpu"]]) {
-      const g = monitorGeom(side); drawMonitorHousing(g);
-      if (has(mod)) add({ t: "monitor", mod, g, cx: (g.box[0] + g.box[2]) / 2 + g.side * 6, cy: 258, rad: 46 });
-      else { const [x0, y0, x1, y1] = g.box; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inMonitor(g, x, y)) { hp(x, y, (x + y) % 7 ? GM[1] : GM[2]); SOLID[y * W + x] = 1; } } // a dead blank panel
-    }
-    drawConsoleHousing(k); const Pl = ST.lay, roundG = ST.gauge !== "square";
-    { const [x, y, r] = Pl.power; if (has("power_core")) { gaugeFace(x, y, r); add({ t: "gauge", mod: "power_core", x, y, r, big: true, cx: x, cy: y, rad: r }); } else blankPlate(x - r - 1, y - r - 1, 2 * r + 3, 2 * r + 3, roundG); }
-    for (const [mod, n] of [["engine", 2], ["weapon", 3]]) { const [x, y, r] = Pl[mod], [sx, sy] = Pl[mod + "Sw"];
-      if (has(mod)) { gaugeFace(x, y, r); for (let i = 0; i < n; i++) switchBase(sx + i * 7, sy); add({ t: "gauge", mod, x, y, r, cx: x, cy: y + 4, rad: r + 4 }); add({ t: "switches", mod, x: sx, y: sy, n, cx: sx + n * 3.5, cy: sy + 1, rad: n * 3 }); }
-      else { blankPlate(x - r - 1, y - r - 1, 2 * r + 3, 2 * r + 3, roundG); blankPlate(sx - 2, sy - 5, n * 7 + 2, 9); } }
-    { const [x, y, h] = Pl.cooling; if (has("cooling")) { bevelBox(x - 2, y - 2, 6, h + 4); add({ t: "tube", mod: "cooling", x, y, h, cx: x + 1, cy: y + h / 2, rad: 6 }); } else blankPlate(x - 3, y - 2, 8, h + 4); }
-    { const [x, y] = Pl.mining; if (has("mining_laser")) { bevelBox(x - 3, y - 4, 8, 34); lampSocket(x, y, "a"); switchBase(x - 1, y + 14); switchBase(x - 1, y + 24); add({ t: "mining", mod: "mining_laser", x, y, cx: x + 1, cy: y + 15, rad: 6 }); } else blankPlate(x - 3, y - 4, 8, 34); }
-    // the foot of the console: hazard stripes, a chrome or brass strip (foot: false leaves it off, for a game whose
-    // own keys sit along the bottom edge)
-    if (o.foot !== false) for (let x = CON.bx0 + 9; x < CON.bx1 - 8; x++) for (let y = 296; y < 299; y++) hp(x, y, ST.foot === "brass" ? ["#f6dc90", "#b08838", "#5a4018"][y - 296] : ST.foot === "chrome" ? ["#eef2f6", "#9aa2ae", "#3a3f48"][y - 296] : ((x + y) >> 1) % 2 ? (ST.foot === "red" ? "#a02018" : "#e8b020") : GM[0]);
-    if (ST.hood) for (const i of L2) if (i.t === "gauge") i.hoodPx = hoodPx(i.x, i.y, i.r);
-    return L2;
-  }
+  let FITTED = new Set(MODULES), INST = []; const SOLID = new Uint8Array(W * H); // SOLID: 1 = housing, 2 = glowing face (not shaded)
+  function lipAt(c) { let y = 0; while (y < 140 && frameAt(c, y)) y++; return y; } // how far the frame hangs down at column c
   // ---- what lives on the instruments ----
   const modState = (i) => (i.mod && !FITTED.has(i.mod) ? 2 : i.dmg); // 0 ok, 1 malfunctioning, 2 destroyed
   const modValue = {
@@ -1113,16 +965,7 @@ export function createCockpit(o = {}) {
     cooling: () => R.cooling ?? Math.min(1, 0.3 + 0.12 * (S.damaged.engine || 0) + 0.2 * S.fires.length),
   };
   // instrument damage, worked out once when it happens and kept as pixels: cracks stay inside that instrument's glass
-  function glassOf(i) { // the instrument's own glass, which its cracks may not leave
-    if (i.kg) return i.kg;
-    if (i.t === "monitor") return (x, y) => inMonitor(i.g, x, y);
-    if (i.t === "gauge") return gaugeGlass(i);
-    if (i.t === "tube") return (x, y) => x >= i.x && x <= i.x + 1 && y >= i.y && y < i.y + i.h;
-    if (i.t === "mining") return (x, y) => x >= i.x && x <= i.x + 1 && y >= i.y && y <= i.y + 1;
-    if (i.t === "ball") return (x, y) => Math.hypot(x - i.x, y - i.y) <= i.r - 0.5 || (x >= i.gr[0] && x <= i.gr[2] && y >= i.gr[1] && y <= i.gr[3]);
-    if (i.gr) return (x, y) => x >= i.gr[0] && x <= i.gr[2] && y >= i.gr[1] && y <= i.gr[3];
-    return () => false;
-  }
+  const glassOf = (i) => i.kg || (() => false); // the instrument's own glass, which its cracks may not leave
   function crackFx(out, cx, cy, Rr, rays, inside, r, from = 0) { // an impact: chipped centre, branching jagged rays, a broken ring
     const ray = (x, y, a, len, depth) => {
       for (let s = 0; s < len; s++) {
@@ -1136,7 +979,7 @@ export function createCockpit(o = {}) {
     for (let t = 0; t < 6.28; t += 0.9 / Math.max(2, Rr * 0.3)) if (r() < 0.55) { const x = cx + Math.cos(t) * Rr * 0.3, y = cy + Math.sin(t) * Rr * 0.3; if (inside(x, y)) out.push([x, y, "#aebad0"]); }
     if (!from) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) if (inside(cx + dx, cy + dy)) out.push([cx + dx, cy + dy, dx || dy ? "#c8d4e4" : "#ffffff"]);
   }
-  function sootFx(out, cx, cy, Rr, r) { const kitL = LAYOUT === "kit"; // the kit keeps to opaque pixels: soot is a sparser dither of solid dark
+  function sootFx(out, cx, cy, Rr, r) { const kitL = true; // opaque pixels only: soot is a sparser dither of solid dark
     for (let y = -Rr; y <= Rr; y++) for (let x = -Rr; x <= Rr; x++) { const d = Math.hypot(x, y) / Rr, X = cx + x | 0, Y = cy + y | 0; if (d < 1 && consoleAt(X, Y) && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - d) * (kitL ? 0.6 : 0.9)) out.push([X, Y, kitL ? (d < 0.5 ? "#070505" : "#120e0c") : d < 0.5 ? "rgba(6,4,4,0.75)" : "rgba(10,8,8,0.5)"]); } }
   function holeFx(out, cx, cy, Rr, inside, r) { // glass blown in at a point: ragged hole, bright rim, what's behind
     const ph = r() * 6;
@@ -1154,7 +997,7 @@ export function createCockpit(o = {}) {
       const X = cx + x, Y = cy + y; if (!consoleAt(X, Y)) continue; const d = Math.hypot(x, y);
       if (d < Rr) out.push([X, Y, "#050608"]);
       else if (d < Rr + 1.2) out.push([X, Y, x + y < 0 ? "#9aa2b0" : "#14161b"]);
-      else if (d < Rr + 4 && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - (d - Rr) / 4) * (LAYOUT === "kit" ? 0.5 : 0.8)) out.push([X, Y, LAYOUT === "kit" ? "#0a0808" : "rgba(8,6,6,0.6)"]);
+      else if (d < Rr + 4 && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - (d - Rr) / 4) * 0.5) out.push([X, Y, "#0a0808"]);
     }
   }
   function makeFx(i) {
@@ -1167,182 +1010,20 @@ export function createCockpit(o = {}) {
       else { sootFx(out, x, y, Math.max(8, i.rad * 0.8), r); holeFx(out, x, y, Math.max(3, i.rad * 0.3), inside, r); crackFx(out, x, y, Math.max(10, i.rad * 1.4), 6, inside, r, Math.max(3, i.rad * 0.3) + 1 | 0); }
       return out;
     }
-    if (i.t === "monitor") {
-      const [hx0, hy0] = at();
-      if (st === 1) crackFx(out, hx0, hy0, 34, 7, inside, r);
-      else { // the tube is blown in: a ragged hole, a rim of glass, cracks running out, soot over screen and bezel
-        sootFx(out, hx0, hy0, 26, r);
-        const Rr = 11 + r() * 4, ph = r() * 6;
-        for (let y = -Rr * 1.4; y <= Rr * 1.4; y++) for (let x = -Rr * 1.4; x <= Rr * 1.4; x++) {
-          const X = hx0 + x, Y = hy0 + y; if (!inside(X, Y)) continue;
-          const a = Math.atan2(y, x), e = 1 + 0.3 * Math.sin(a * 5 + ph) + 0.15 * Math.sin(a * 11 + ph * 2), d = Math.hypot(x, y) / (Rr * e);
-          if (d < 1) { // inside the tube: the dark gun neck in the middle, lit innards, burnt phosphor at the edge
-            const n = Math.sin(x * 0.9 + ph) + Math.cos(y * 1.3 - ph), core = d < 0.35;
-            out.push([X, Y, core ? (n > 0.6 ? "#3a3f4a" : "#121418") : d > 0.82 ? (n > 0 ? "#4a3a2c" : "#2a221c") : n > 1 ? "#5a6070" : n > 0 ? "#2e323c" : "#1c1f26"]);
-          } else if (d < 1.12) out.push([X, Y, "#f0f6ff"]);
-          else if (d < 1.3) out.push([X, Y, (x + y) & 1 ? "#a8b6cc" : "#56647c"]);
-        }
-        crackFx(out, hx0, hy0, 42, 7, inside, r, (Rr * 1.3) | 0);
-      }
-    } else if (i.t === "gauge") {
-      if (st === 1) crackFx(out, i.x + ((r() - 0.5) * i.r) | 0, i.y + ((r() - 0.5) * i.r) | 0, i.r * 2.2, 6, inside, r);
-      else { // glass gone: fragments round the rim, the needle snapped and lying at the bottom, soot
-        sootFx(out, i.x, i.y, i.r + 6, r);
-        const Gg = gaugeGeo(i), frag = () => (r() < 0.5 ? "#d0dae8" : "#76849a");
-        if (Gg.sq) { for (let x = Gg.x0 + 1; x < Gg.x1; x++) { if (r() < 0.4) out.push([x, Gg.y0 + 1 + (r() < 0.4 ? 1 : 0), frag()]); if (r() < 0.4) out.push([x, Gg.y1 - 1, frag()]); } for (let y = Gg.y0 + 1; y < Gg.y1; y++) { if (r() < 0.4) out.push([Gg.x0 + 1, y, frag()]); if (r() < 0.4) out.push([Gg.x1 - 1, y, frag()]); } }
-        else for (let t = 0; t < 6.28; t += 0.5 / i.r) if (r() < 0.45) { const rr = i.r - 1 - r() * 2.5; out.push([i.x + Math.cos(t) * rr, i.y + Math.sin(t) * rr * SQ, frag()]); }
-        const y = Gg.sq ? Gg.y1 - 2 : i.y + Math.round((i.r - 3) * SQ); for (let k = -3; k <= 3; k++) out.push([i.x + k, y + (k > 0 ? 1 : 0), ST.needle[0] === "#1a1410" ? "#1a1410" : "#c8b070"]);
-      }
-    } else if (i.t === "tube") {
-      crackFx(out, i.x, i.y + (i.h * (0.3 + r() * 0.4)) | 0, 14, 4, inside, r);
-      if (st === 2) sootFx(out, i.x + 1, i.y + i.h / 2, 9, r);
-    } else if (i.gr) { // pod glass: cracked at the hit, or blown in with soot over the pod
-      const [x, y] = at();
-      if (st === 1) crackFx(out, x, y, i.rad * 1.6, 5, inside, r);
-      else { sootFx(out, x, y, i.rad, r); holeFx(out, x, y, i.t === "ball" ? 6 : 3.5, inside, r); crackFx(out, x, y, i.rad * 1.4, 5, inside, r, 4); }
-    } else if (st === 2) sootFx(out, i.cx, i.cy, i.t === "lamps" ? 6 : 8, r);
     return out;
   }
   function hitAgain(i, at, big) { // a destroyed instrument still takes punishment: every hit leaves its own mark
     const [x, y] = at.map((v) => v | 0), a = [x, y, big ? 1 : 0, (rnd() * 1e9) | 0];
     (i.again ||= []).push(a); i.fx = (i.fx || []).concat(againFx(i, a)); sparks(x, y, big ? 18 : 8, true); if (big) i.smokeT = Math.max(i.smokeT || 0, 240);
   }
-  function againFx(i, [x, y, big, seed]) { // the pixels of one later hit, from its seed
-    const r = mulberry(seed), g = glassOf(i), out = [];
-    if ((i.t === "monitor" || i.gr) && g(x, y)) { holeFx(out, x, y, big ? 9 : 4 + r() * 2, g, r); crackFx(out, x, y, big ? 30 : 16, 5, g, r, big ? 10 : 5); sootFx(out, x, y, big ? 16 : 7, r); }
-    else if (i.t === "gauge" && g(x, y)) { metalHoleFx(out, x, y, big); sootFx(out, x, y, 6, r); } // the glass is long gone: straight into the dial
-    else metalHoleFx(out, x, y, big);
-    return out;
-  }
+  function againFx(i, [x, y, big]) { const out = []; metalHoleFx(out, x, y, big); return out; } // the pixels of one later hit: straight into the housing
   const fullFx = (i) => (i.dmg ? (i.again || []).reduce((fx, a) => fx.concat(againFx(i, a)), makeFx(i)) : null); // all of an instrument's damage, from seeds
-  function lampOn(i, k) {
-    const c = i.set[k], t = frame;
-    if (i.dmg >= 2 || (i.dmg === 1 && (k * 7 + Math.round(i.ph * 10)) % 3 === 0)) return 0;
-    if (i.warn) return c === "r" ? (S.hull < 0.25 ? (t >> 3) & 1 : S.hull < 0.5 ? (t >> 5) & 1 : 0) : c === "a" ? (S.fires.length || S.vent ? (t >> 4) & 1 : 0) : 1;
-    if (c === "r") return S.hull < 0.5 ? (t >> 4) & 1 : 0; // master caution
-    if (c === "a") return energy() < 0.2 ? 1 : 0;
-    if (c === "b") return S.air < 0.9 ? (t >> 3) & 1 : 1;
-    return (k * 13 + (t >> 7)) % 5 ? 1 : 0;
-  }
-  // the monitors render into a small flat picture, then that is mapped onto the angled glass
-  const srcC = canvasOf(SCREEN_W, SCREEN_H), sx = srcC.getContext("2d", { willReadFrequently: true });
-  const monImg = imageData(), monC = canvasOf(), monX = monC.getContext("2d");
-  function scannerScreen() {
-    sx.fillStyle = PH[0]; sx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    const cx = 44, cy = 30, sweep = frame * 0.05;
-    sx.fillStyle = PH[1]; for (const r of [8, 16, 24]) for (let t = 0; t < 6.28; t += 0.9 / r) sx.fillRect(Math.round(cx + Math.cos(t) * r), Math.round(cy + Math.sin(t) * r * 0.9), 1, 1);
-    sx.fillRect(cx - 26, cy, 53, 1); sx.fillRect(cx, cy - 23, 1, 47);
-    for (let k = 0; k < 5; k++) { const a = sweep - k * 0.07; sx.fillStyle = k ? PH[2] : PH[4]; for (let r = 0; r < 25; r++) sx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.9), 1, 1); }
-    const r = mulberry(11 + ((frame / 120) | 0)); for (let k = 0; k < 4; k++) { const a = r() * 6.28, d = 6 + r() * 18, x = Math.round(cx + Math.cos(a) * d), y = Math.round(cy + Math.sin(a) * d * 0.9); sx.fillStyle = k === 0 ? "#ff5a48" : PH[4]; sx.fillRect(x, y, 2, 2); if (k === 0) { sx.fillStyle = PH[3]; sx.fillRect(x - 3, y - 3, 2, 1); sx.fillRect(x + 3, y - 3, 2, 1); sx.fillRect(x - 3, y + 4, 2, 1); sx.fillRect(x + 3, y + 4, 2, 1); } }
-    sx.fillStyle = PH[3]; for (let k = 0; k < 4; k++) sx.fillRect(3 + k * 5, 3, 3, 2); sx.fillRect(66, 3, 18, 2);
-  }
-  function cpuScreen() { // ship status: a block per module lit by its condition, hull / power / air / heat bars
-    sx.fillStyle = PH[0]; sx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    const rows = [["HULL", S.hull], ["PWR", energy()], ["AIR", S.air], ["TMP", modValue.cooling()]];
-    rows.forEach(([, v], k) => { const y = 4 + k * 8; sx.fillStyle = PH[3]; sx.fillRect(3, y, 10, 3); for (let b = 0; b < 16; b++) { sx.fillStyle = b / 16 < v ? (k === 3 ? (v > 0.7 ? "#ff5a48" : PH[3]) : v < 0.25 ? "#ff5a48" : PH[3]) : PH[1]; sx.fillRect(17 + b * 4, y, 3, 3); } });
-    MODULES.filter((m) => m !== "ownship").forEach((m, k) => { const i = INST.find((q) => q.mod === m), x = 3 + (k % 5) * 17, y = 39 + ((k / 5) | 0) * 8, st = FITTED.has(m) ? (i ? i.dmg : 0) : -1;
-      sx.fillStyle = st < 0 ? PH[1] : st === 0 ? PH[3] : st === 1 ? ((frame >> 4) & 1 ? "#ffb030" : PH[1]) : "#ff3a2a"; sx.fillRect(x, y, 14, 5); });
-  }
-  const screenInfo = () => ({ frame, phosphor: PH, hull: S.hull, energy: energy(), air: S.air, style: ST.name });
-  function drawMonitor(i, glow) {
-    const g = i.g, st = modState(i), on = st < 2 && glow > 0.05;
-    if (on) { const custom = screens[i.mod]; if (custom) { sx.save(); custom(sx, SCREEN_W, SCREEN_H, screenInfo()); sx.restore(); } else (i.mod === "scanner" ? scannerScreen : cpuScreen)(); }
-    const src = on ? sx.getImageData(0, 0, SCREEN_W, SCREEN_H).data : null, d = monImg.data;
-    const noise = st === 1, roll = (frame * 0.6) % SCREEN_H;
-    const [bx0, by0, bx1, by1] = g.box;
-    for (let x = bx0; x <= bx1; x++) for (let y = by0; y <= by1; y++) { if (!inMonitor(g, x, y)) continue;
-      const oo = (y * W + x) * 4; let [u, v] = g.uv(x + 0.5, y + 0.5); u = Math.max(0, Math.min(0.999, u)); v = Math.max(0, Math.min(0.999, v));
-      if (!src) { d[oo] = 4; d[oo + 1] = 8; d[oo + 2] = 6; d[oo + 3] = 255; if (v < 0.035 && ((u * 90) | 0) % 23 < 3) { d[oo] = 40; d[oo + 1] = 48; d[oo + 2] = 56; } continue; }
-      let su = (u * SCREEN_W) | 0; const sv = (v * SCREEN_H) | 0; if (noise && Math.abs(sv - roll) < 2) su = (su + 7) % SCREEN_W;
-      const so = (sv * SCREEN_W + su) * 4, dim = (y & 1) ? 0.7 : 1, n = noise && rnd() < 0.06 ? 120 : 0;
-      d[oo] = Math.min(255, src[so] * dim + n); d[oo + 1] = Math.min(255, src[so + 1] * dim + n); d[oo + 2] = Math.min(255, src[so + 2] * dim + n); d[oo + 3] = Math.round(255 * Math.max(0.2, glow) * (noise && rnd() < 0.02 ? 0.3 : 1));
-    }
-    monX.putImageData(monImg, 0, 0, bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1);
-  }
-  let monGlow = -1, monDirty = true; // the monitors redraw at 30 Hz
-  function drawPanelsLit(on) {
-    const glow = clamp01(on);
-    if (frame % 2 === 0 || Math.abs(glow - monGlow) > 0.1 || monDirty) { monGlow = glow; monDirty = false; monX.clearRect(0, 0, W, H); for (const i of INST) if (i.t === "monitor") drawMonitor(i, glow); }
-    vx.drawImage(monC, 0, 0);
-    for (const i of INST) {
-      const st = modState(i), live = glow > 0.05 && st < 2;
-      if (i.t === "gauge") {
-        const target = live ? modValue[i.mod]() : 0; i.v += ((i.stuck ?? target) - i.v) * 0.06;
-        const Gg = gaugeGeo(i), jit = st === 1 ? (rnd() - 0.5) * 0.12 : 0, a = (Gg.a0 + (Gg.a1 - Gg.a0) * clamp01(i.v + jit)) * Math.PI / 180;
-        if (live || ST.printed) { vx.globalAlpha = ST.printed ? 1 : glow; const n = i.big ? 20 : 10; for (let k = 0; k <= n; k++) { const ta = (Gg.a0 + ((Gg.a1 - Gg.a0) / n) * k) * Math.PI / 180, c = Math.cos(ta), sn = Math.sin(ta); // ticks: printed dials show them unlit too
-            px(Gg.px + c * Gg.R, Gg.py + sn * Gg.R * Gg.k, k >= n - (i.big ? 3 : 1) ? ST.tick[2] : k % 5 === 0 ? ST.tick[0] : ST.tick[1]); if (k % 5 === 0 && (i.big || Gg.sq)) px(Gg.px + c * (Gg.R - 2), Gg.py + sn * (Gg.R - 2) * Gg.k, ST.tick[0]); } vx.globalAlpha = 1; }
-        if (st < 2) line(Gg.px, Gg.py, Gg.px + Math.cos(a) * (Gg.R - 2), Gg.py + Math.sin(a) * (Gg.R - 2) * Gg.k, live ? ST.needle[0] : ST.needle[1]); else line(Gg.px, Gg.py, Gg.px - 2, Gg.py - 2, "#8a8270");
-        if (i.big) { px(Gg.px - 1, Gg.py, GM[5]); px(Gg.px, Gg.py, live ? (S.hull < 0.25 ? "#ff3a2a" : "#3cdc64") : GM[3]); px(Gg.px + 1, Gg.py, GM[5]); } else px(Gg.px, Gg.py, GM[5]);
-      } else if (i.t === "lamps") {
-        for (let k = 0; k < i.n; k++) { if (glow < 0.05 || !lampOn(i, k)) continue; const x = i.x + k * i.dx, y = i.y + k * i.dy, c = LAMP[i.set[k]]; vx.globalAlpha = glow; vx.fillStyle = c[1]; vx.fillRect(x, y, 2, 2); px(x, y, c[2]); vx.globalAlpha = 1; }
-        if (i.dmg >= 2) for (let k = 0; k < i.n; k++) px(i.x + k * i.dx + 1, i.y + k * i.dy + 1, "#e8f0ff");
-      } else if (i.t === "switches") {
-        for (let k = 0; k < i.n; k++) { const x = i.x + k * 7 + 1, up = st === 2 ? k % 2 : (i.mod === "weapon" ? (frame >> 7) % (i.n + 1) > k : 1); // levers; broken ones snapped
-          if (st === 2 && k === 0) { px(x, i.y - 1, "#8a8f99"); continue; }
-          drawSwitch(x, i.y, up, live); }
-      } else if (i.t === "tube") {
-        const v = live ? modValue.cooling() : 0; for (let k = 0; k < i.h; k++) { const lit = k / i.h >= 1 - v; px(i.x, i.y + k, lit ? (k / i.h < 0.3 ? "#ff3a2a" : k / i.h < 0.5 ? "#ffb030" : "#4ab0ff") : "#0c1014"); px(i.x + 1, i.y + k, lit && live ? (k / i.h < 0.3 ? "#ff8070" : "#8fd0ff") : "#0c1014"); }
-        if (st === 1 && rnd() < 0.3) px(i.x, i.y + ((rnd() * i.h) | 0), "#ffffff");
-      } else if (i.t === "mining") { if (live && (st === 0 || (frame >> 3) & 1)) { vx.fillStyle = LAMP.a[1]; vx.fillRect(i.x, i.y, 2, 2); px(i.x, i.y, LAMP.a[2]); } }
-      else if (i.t === "ball") drawBall(i, st, live, glow);
-      else if (i.t === "bars") drawBars(i, st, live, glow);
-      else if (i.t === "charge") drawCharge(i, st, live, glow);
-      if (i.dmg && i.fx) for (const [x, y, c] of i.fx) px(x, y, c);
-      if (i.hoodPx) for (const [x, y, c] of i.hoodPx) px(x, y, c);
-      if (i.smokeT > 0) { i.smokeT--; if (rnd() < 0.07) smokePuff(i.cx + (rnd() - 0.5) * 6, i.cy - 3, (rnd() - 0.5) * 0.3, -0.3, 150); }
-      if (st >= 2 && i.mod && FITTED.has(i.mod) && online() && rnd() < 0.01) sparks(i.cx, i.cy, 5, true);
-    }
-  }
-  function drawSwitch(x, y, up, live) {
-    if (ST.sw === "rocker") { for (let j = 0; j < 4; j++) for (let k = -1; k <= 1; k++) { const raised = up ? j < 2 : j >= 2; px(x + k, y - 4 + j, k === 1 ? GM[0] : raised ? GM[5] : GM[2]); } if (live && up) px(x, y - 4, ST.tipLit); return; }
-    line(x, y, x, y - (up ? 4 : 1), "#b8bcc6"); px(x, y - (up ? 4 : 1), live && up ? ST.tipLit : "#e8e8f0");
-    if (ST.sw === "covered") { if (up) { px(x - 1, y - 6, "#c03020"); px(x, y - 6, "#c03020"); px(x + 1, y - 6, "#c03020"); px(x, y - 7, "#601008"); } // the cover flipped up: armed
-      else for (let j = 0; j < 4; j++) for (let k = -1; k <= 1; k++) px(x + k, y - 4 + j, j === 0 ? "#e04838" : k === 1 ? "#601008" : "#b02818"); }
-  }
-  function podLamp(x, y, c, on, glow) { if (!on) return; vx.globalAlpha = glow; vx.fillStyle = LAMP[c][1]; vx.fillRect(x, y, 2, 2); px(x, y, LAMP[c][2]); vx.globalAlpha = 1; }
-  function drawBall(i, st, live, glow) { // a painted attitude ball: mechanical, so it stays visible (dim) unpowered, frozen where it stopped
-    if (live) { i.a += ((R.roll ?? 0.28 * Math.sin(frame * 0.004)) - i.a) * 0.05; i.p += ((R.pitch ?? 3 * Math.sin(frame * 0.0031)) - i.p) * 0.05; }
-    const a = i.a + (st === 1 && live ? (rnd() - 0.5) * 0.25 : 0), ca = Math.cos(a), sa = Math.sin(a), lit = live ? 1 : 0.35;
-    const sky = lit > 0.5 ? ["#2a5ca8", "#3c74c4"] : ["#121c2c", "#16223a"], gnd = lit > 0.5 ? ["#6a4422", "#80542a"] : ["#21160c", "#281a10"];
-    for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
-      if (Math.hypot(x, y) > 8.6) continue; const s = (y - i.p) * ca - x * sa;
-      px(i.x + x, i.y + y, Math.abs(s) < 0.55 ? (live ? "#e8f0ff" : "#5a606a") : s > 0 ? gnd[(x + y) & 1 && Math.abs(s) % 4 < 0.6 ? 1 : 0] : sky[Math.abs(s) % 4 < 0.6 ? 1 : 0]);
-    }
-    if (live) { vx.globalAlpha = glow; for (const d of [-4, -3, -2, 2, 3, 4]) px(i.x + d, i.y, "#ffb030"); px(i.x, i.y + 1, "#ffb030"); // the little aircraft
-      const [tx, ty, tw] = i.tape, hd = R.heading != null ? (R.heading / 360) * 48 : frame * 0.15; for (let x = 0; x < tw; x++) { if (((x + hd) | 0) % 4 === 0) { px(tx + x, ty + 2, "#d8f0dc"); if (((x + hd) | 0) % 12 === 0) px(tx + x, ty + 1, "#d8f0dc"); } } px(tx + (tw >> 1), ty, "#ffb030");
-      vx.globalAlpha = 1; }
-    podLamp(i.lamps[0][0], i.lamps[0][1], "g", live && (st === 0 || (frame >> 4) & 1), glow); podLamp(i.lamps[1][0], i.lamps[1][1], "a", live && st === 1 && (frame >> 3) & 1, glow);
-  }
-  function drawBars(i, st, live, glow) { // cargo bays: how full each hold is
-    const fill = R.cargo || i.fill;
-    for (let b = 0; b < i.n; b++) { const v = st === 1 && live && rnd() < 0.08 ? rnd() : fill[b] ?? 0;
-      for (let k = 0; k < i.h; k += 2) { const on = live && k / i.h >= 1 - v, x = i.x + b * i.dx; vx.globalAlpha = on ? glow : 1;
-        const c = on ? (k / i.h < 0.15 ? "#ff5a3a" : ST.hi) : "#0e1410"; px(x, i.y + k, c); px(x + 1, i.y + k, c); px(x + 2, i.y + k, on ? (k / i.h < 0.15 ? "#ffd070" : "#8af0a4") : "#0e1410"); vx.globalAlpha = 1; } }
-    podLamp(i.lamp[0], i.lamp[1], "a", live && fill.some((f) => f > 0.9), glow);
-  }
-  function drawCharge(i, st, live, glow) { // the beam capacitor charging, a ready lamp when full, arm switches
-    const v = live ? (R.beam ?? (frame % 300) / 300) : 0, full = v > 0.95;
-    for (let s = 0; s < i.n; s++) { const on = live && s / i.n < v && !(st === 1 && rnd() < 0.15); vx.globalAlpha = on ? glow : 1;
-      for (let y = 0; y < i.h; y++) { px(i.x + s * 3, i.y + y, on ? (full ? "#d0e0ff" : y === 0 ? "#9cc0ff" : "#4a8cff") : "#0a0e18"); px(i.x + s * 3 + 1, i.y + y, on ? (full ? "#ffffff" : "#6aa4ff") : "#0a0e18"); } vx.globalAlpha = 1; }
-    podLamp(i.lamp[0], i.lamp[1], full ? "g" : "r", live && (full || (frame >> 4) & 1), glow);
-    for (let k = 0; k < 2; k++) { const x = i.sw[0] + k * 6, up = st === 2 ? k : 1; if (st === 2 && k === 1) { px(x, i.sw[1] - 1, "#8a8f99"); continue; } drawSwitch(x, i.sw[1], up, live); }
-  }
-  function panelLights(on) {
-    if (on < 0.05) return;
-    for (const i of INST) {
-      const st = modState(i); if (st >= 2) continue;
-      if (i.t === "monitor") addLight(coolL, i.cx, 262, 70, 0.55 * on);
-      else if (i.t === "gauge") addLight(warmL, i.x, i.y, i.r * 3, 0.15 * on);
-      else if (i.t === "ball" || i.t === "bars" || i.t === "charge") addLight(coolL, i.cx, i.cy, 30, 0.2 * on);
-      else if (i.t === "lamps") for (let k = 0; k < i.n; k++) if (lampOn(i, k)) addLight(i.set[k] === "b" || i.set[k] === "g" ? coolL : warmL, i.x + k * i.dx + 1, i.y + k * i.dy + 1, 14, 0.25 * on);
-    }
-  }
+  const screenInfo = () => ({ frame, hull: S.hull, energy: energy(), air: S.air });
   let quiet = false; // set while the host sets a condition, so it does not hear its own change back
   function breakInstrument(i, by, at, big) {
     if (!i) return; const was = i.dmg;
     if (was === 2) { if (at) hitAgain(i, at, big); return; }
     i.at = at; i.dmg = Math.min(2, i.dmg + by); if (i.dmg === was) return;
-    if (i.t === "gauge" && i.dmg === 1 && rnd() < 0.5) i.stuck = i.v;
     i.fx = makeFx(i);
     if (i.dmg === 2) { sparks(i.cx, i.cy, 22, true); S.rings.push({ x: i.cx, y: i.cy, t: 0, big: false }); i.smokeT = 420;
       if (i.t === "tube" || i.t === "cooling") for (let k = 0; k < 3; k++) drip(i.x + (k % 2), i.y + i.h * (0.3 + k * 0.2), 10 + rnd() * 20, 0.2 + rnd() * 0.2, [74, 176, 255, 220], k === 0, true); } // coolant runs down the console
@@ -1368,7 +1049,7 @@ export function createCockpit(o = {}) {
   const KEEP = new Map(), instKey = (i) => i.slot ? "kit:" + i.slot : i.t + ":" + (i.mod || "") + ":" + (i.t === "monitor" ? "" : i.x + "," + i.y);
   function rebuildKeep(reshaped) {
     for (const oi of INST) KEEP.set(instKey(oi), instSave(oi));
-    INST = buildPanels(ck); applyKeep(reshaped); XT.reship();
+    INST = buildKit(ck); applyKeep(reshaped); XT.reship();
   }
   const instSave = (i) => ({ dmg: i.dmg, at: i.at ?? null, ph: i.ph, stuck: i.stuck ?? null, v: i.v, again: i.again ?? null, fx: i.fx ?? null });
   function applyKeep(reshaped) { // kept damage onto the freshly built instruments; its pixels come back from the seeds when they are not at hand
@@ -1387,9 +1068,9 @@ export function createCockpit(o = {}) {
     for (const [m, lvl] of Object.entries(levels)) for (const i of INST) if (i.mod === m) setLevel(i, lvl);
   }
 
-  // ---------- the kit layout: modules in slots, controls the host moves, a boot sequence ----------
+  // ---------- the kit: modules in slots, controls the host moves, a boot sequence ----------
   function buildKit(k) {
-    applyStyle(k); hx.clearRect(0, 0, W, H); SOLID.fill(0);
+    SOLID.fill(0);
     KB = kit.build(k, FITTED, glassAt);
     for (let j = 0; j < W * H; j++) { const s2 = KB.sol[j] & 7; if (s2) SOLID[j] = s2; }
     return KB.inst.map((i) => Object.assign(i, { dmg: 0, v: 0, stuck: null, ph: rnd() * 6.28 })); // the kit's parts keep a hold of these very objects
@@ -1454,7 +1135,7 @@ export function createCockpit(o = {}) {
 
   function reset() { // a fresh, undamaged cockpit for the current ship
     S = { fireSeq: 0, hull: 1, marks: [], hits: {}, crazed: new Set(), blown: new Set(), failing: [], drips: [], fires: [], damaged: {}, smoke: 0, rings: [], arcs: [], shake: 0, vent: null, drops: [], air: 1, kick: null, flash: null, conFx: [] };
-    KEEP.clear(); P.length = 0; for (const l of Object.values(L)) { l.img.data.fill(0); l.dirty = true; } hazeAt = -1; redrawMarks(); INST = buildPanels(ck); BOOT = SHUT = null; XT.reship(); XT.clear();
+    KEEP.clear(); P.length = 0; for (const l of Object.values(L)) { l.img.data.fill(0); l.dirty = true; } hazeAt = -1; redrawMarks(); INST = buildKit(ck); BOOT = SHUT = null; XT.reship(); XT.clear();
   }
 
   // ---------- save / load: the lasting damage as plain JSON (sparks, rings, shake and the flash are not kept) ----------
@@ -1478,7 +1159,7 @@ export function createCockpit(o = {}) {
     const inst = {}; for (const [k, v] of KEEP) inst[k] = v; for (const i of INST) inst[instKey(i)] = instSave(i);
     for (const k of Object.keys(inst)) { if (!inst[k].dmg) delete inst[k]; else { const { fx, ...seeds } = inst[k]; inst[k] = seeds; } } // only damage, and as seeds: the pixels come back from them
     return {
-      v: SAVE_VERSION, ship: ck, layout: LAYOUT, monitorStyle: MON_STYLE, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
+      v: SAVE_VERSION, ship: ck, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
       hull: S.hull, air: S.air, smoke: S.smoke, hits: S.hits, crazed: [...S.crazed], blown: [...S.blown], damaged: S.damaged, vent: S.vent,
       ...(S.failing.length && { failing: S.failing.map(({ p, x, y, seed, t }) => ({ p, x, y, seed, t })) }), // the cracks come back from the seed
       marks: S.marks.map(({ type, x, y, p, seed, onFrame, a, v }) => ({ type, x, y, p, seed, onFrame: !!onFrame, ...(a != null && { a }), ...(v != null && { v }) })), // wires, glow and smoke come back from the seed
@@ -1488,18 +1169,16 @@ export function createCockpit(o = {}) {
   }
   function load(d) {
     if (!d || d.v !== SAVE_VERSION) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
-    MON_STYLE = d.monitorStyle ?? null;
-    if (d.layout) LAYOUT = d.layout === "kit" ? "kit" : "classic";
     FITTED = new Set(d.fitted.filter((m) => MODULES.includes(m)));
     const p = loadShip(d.ship); // a fresh cockpit for that ship, then the damage on top
     Object.assign(S, { hull: d.hull, air: d.air, smoke: d.smoke, hits: { ...d.hits }, crazed: new Set(d.crazed), blown: new Set(d.blown), damaged: { ...d.damaged }, vent: d.vent && { ...d.vent },
       marks: d.marks.map((m) => ({ ...m, t0: -1e9 })), drips: d.drips.map((x) => ({ ...x })), drops: d.drops.map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })), conFx: d.conFx.slice(),
-      fireSeq: d.fireSeq ?? d.fires.length, fires: d.fires.map((f, k) => ({ id: k + 1, mod: null, fuel: (f.mod && MODULE_FUEL[f.mod]) || "classic", w: 1, ...f, flare: 0, heat: new Uint8Array(FW * FH) })),
+      fireSeq: d.fireSeq ?? d.fires.length, fires: d.fires.map((f, k) => ({ id: k + 1, mod: null, fuel: (f.mod && MODULE_FUEL[f.mod]) || "plain", w: 1, ...f, ...(f.fuel === "classic" && { fuel: "plain" }), flare: 0, heat: new Uint8Array(FW * FH) })),
       failing: (d.failing || []).map((f) => { const g = web({ ...f }); g.drawn = failTarget(g); return g; }) });
     for (const k of ["fluid", "screen", "burn"]) unpackLayer(L[k], d.layers[k]);
     redrawMarks();
     KEEP.clear(); for (const [k, v] of Object.entries(d.inst)) KEEP.set(k, { ...v, fx: null });
-    INST = buildPanels(ck); applyKeep(false); monDirty = true;
+    INST = buildKit(ck); applyKeep(false);
     ext.energy = d.energy; ext.power = d.power; frame = d.frame; rs = d.rng | 0; onA = online() ? 1 : 0; hazeAt = -1; wasOn = online(); BOOT = SHUT = null;
     return p;
   }
@@ -1519,7 +1198,7 @@ export function createCockpit(o = {}) {
     get ready() { return ready; },
     get ship() { return ck; },
     /** Switch ship (cockpit art and instrument style); damage is cleared. */
-    setShip(k) { MON_STYLE = o.monitorStyle || null; return loadShip(k); },
+    setShip(k) { return loadShip(k); },
     /** Advance by dtMs of real time: runs whole 60 Hz frames (at most 4 per call) and draws the last one. Returns frames run. */
     update(dtMs = FRAME_MS) { acc = Math.min(acc + dtMs, FRAME_MS * 4); let n = 0; while (acc >= FRAME_MS - 1e-6) { acc -= FRAME_MS; tick(); n++; } return n; },
     /** Run exactly one frame. */
@@ -1531,7 +1210,7 @@ export function createCockpit(o = {}) {
     hitFrom(type, angle, opts) { hit(type, null, null, angle, opts); },
     /** Something burst behind the console: "engine" (oil), "reactor" (coolant), "hydraulics", "leak". opts.variant asks for one look (FLUID_VARIANTS). */
     moduleHit(kind, opts) { moduleHit(kind, opts); },
-    /** Start a fire at (x, y) (default: a random spot by the console), intensity 0..1; fuel a FUELS key ("classic", "oil", "electric", "chemical").
+    /** Start a fire at (x, y) (default: a random spot by the console), intensity 0..1; fuel a FUELS key ("plain", "oil", "electric", "chemical").
      *  The object form { module, x, y, intensity, fuel }: at that module's instrument, burning its own fuel unless one is given. */
     fire(x, y, intensity = 0.5, fuel) {
       if (x && typeof x === "object") { const [fx, fy] = x.x != null ? [x.x, x.y] : fireSpot(x.module); return addFire(fx, fy, x.intensity ?? 0.5, x.module ?? null, x.fuel); }
@@ -1582,28 +1261,23 @@ export function createCockpit(o = {}) {
     /** Restore a save (switches to its ship). Resolves when that ship's art is ready. */
     load(d) { return load(d); },
     /** Clear all damage. */
-    reset() { reset(); monDirty = true; },
+    reset() { reset(); },
     /** Hull, energy (0..1) and power (bool). Hull drops past 50% and 25% bring the ceiling down. */
     set(st) { if (st.energy != null) ext.energy = st.energy; if (st.power != null) { QUICK = !!st.quick; ext.power = !!st.power; } if (st.hull != null) setHull(st.hull); },
     /** Instrument readings from the game (0..1 unless noted): engine, weapon, cooling, beam, cargo (array per bay), heading (degrees), roll (radians), pitch (pixels). Missing ones run the demo motion. */
     setReadings(r) { const c = R.caution, l = R.lamps; R = { ...R, ...r }; if (r.caution) R.caution = { ...c, ...r.caution }; if (r.lamps) R.lamps = { ...l, ...r.lamps }; },
     /** Fit / unfit modules and set their conditions: { scanner: "new", weapon: "destroyed", cargo: null }. replace = the map is the whole fit. */
     setModules(map, replace = false) { setModules(map, replace); },
-    /** Replace the monitor pictures: { scanner(ctx, w, h, info), cpu(ctx, w, h, info) }. */
+    /** Replace the screen pictures: { radar, target, ownship, weapons }(ctx, w, h, info), each at its screenRects() size. */
     setScreens(s) { screens = s || {}; },
-    /** "classic" (the bottom console, the default) or "kit" (modules in slots round the cockpit). Damage is kept per layout. */
-    setLayout(l) { const n = l === "kit" ? "kit" : "classic"; if (n === LAYOUT) return; LAYOUT = n; rebuildKeep(true); monDirty = true; },
-    get layout() { return LAYOUT; },
-    /** Kit layout: the hit areas of its controls, [{ id, kind, x, y, w, h, n?, notchY?, cx?, cy? }]. Empty in classic. */
+    /** The hit areas of the controls, [{ id, kind, x, y, w, h, n?, notchY?, cx?, cy? }]. */
     controls() { return KB ? KB.ctl.map((c) => ({ ...c, ...(c.notchY ? { notchY: c.notchY.slice() } : {}) })) : []; },
-    /** Kit layout: how the controls look (the engine animates them there): master, masterGuard, arm, armGuard, pause, refit, repair 0/1; selector 0..3; range 0/1; throttle 0..3; stick -1..1; refitLamp, repairLamp 0 off, 1 lit, 2 blink (null = follow the switch). */
+    /** How the controls look (the engine animates them there): master, masterGuard, arm, armGuard, pause, refit, repair 0/1; selector 0..3; range 0/1; throttle 0..3; stick -1..1; refitLamp, repairLamp 0 off, 1 lit, 2 blink (null = follow the switch). */
     setControls(p) { setControls(p); },
-    /** Kit layout: where each screen sits, [{ id, x, y, w, h, round? }]; painters given to setScreens draw at that size, 1:1. */
+    /** Where each screen sits, [{ id, x, y, w, h, round? }]; painters given to setScreens draw at that size, 1:1. */
     screenRects() { return KB ? KB.scr.map((r) => ({ ...r })) : []; },
     /** True while the boot sequence runs (power coming on). */
     get booting() { return !!BOOT; },
-    /** Change the side monitors' shape (a MON_STYLES key); null = the ship's own. */
-    setMonitorStyle(k) { MON_STYLE = k; rebuildKeep(true); },
     /** The hull, 0..1. */
     get hull() { return S.hull; },
     /** Is the cockpit powered (power on, energy left, a working power core)? */

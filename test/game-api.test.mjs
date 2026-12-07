@@ -21,11 +21,11 @@ test("ownFires false: the engine never starts a fire by itself", async () => {
 
 test("fire at a module's instrument returns an id; extinguish by id, by module, or all", async () => {
   const c = await make({ ship: "cockpit6", ownFires: false });
-  const eng = c.instruments().find((i) => i.module === "engine" && i.type === "gauge");
+  const eng = c.instruments().find((i) => i.module === "engine" && i.type === "throttle");
   const a = c.fire({ module: "engine", intensity: 0.6 }), b = c.fire({ module: "engine" }), w = c.fire({ module: "weapon" });
   assert.equal(new Set([a, b, w]).size, 3);
   const f = c._internals.S.fires.find((x) => x.id === a);
-  assert.equal(f.mod, "engine"); assert.equal(f.x, eng.x); assert.ok(Math.abs(f.y - eng.y) <= 10, "fire sits at the engine gauge");
+  assert.equal(f.mod, "engine"); assert.equal(f.x, eng.x); assert.ok(Math.abs(f.y - eng.y) <= 10, "fire sits at the throttle");
   assert.equal(c.extinguish(b), 1); assert.equal(c.state.fires, 2);
   assert.ok(c._internals.P.some((p) => p.k === "foam"), "foam puff");
   assert.equal(c.extinguish("engine"), 1); assert.equal(c.extinguish("engine"), 0);
@@ -119,61 +119,58 @@ test("WEAPONS has chip and scrape as light knocks", () => {
   assert.deepEqual(WEAPONS.scrape, { dmg: 0.004, w: 0.25, shake: 1 });
 });
 
-for (const layout of ["classic", "kit"]) {
-  test(`a chip leaves a small mark on the glass (${layout} layout)`, async () => {
-    const c = await make({ ship: "cockpit6", layout, motion: "reduced", background: "space" }); steps(c, 5);
-    const [x, y] = deepGlass(c), before = region(c, x, y, 8);
-    c.hit("chip", x, y); steps(c, 60); // the sparks are gone by then
-    assert.equal(c.state.marks, 1);
-    const d = changed(before, region(c, x, y, 8), 8);
-    assert.ok(d.length >= 3 && d.length <= 30, `chip changed ${d.length} pixels`);
-    assert.ok(d.every(([dx, dy]) => Math.abs(dx) <= 6 && Math.abs(dy) <= 6), "the chip stays small");
-  });
+test("a chip leaves a small mark on the glass", async () => {
+  const c = await make({ ship: "cockpit6", motion: "reduced", background: "space" }); steps(c, 5);
+  const [x, y] = deepGlass(c), before = region(c, x, y, 8);
+  c.hit("chip", x, y); steps(c, 60); // the sparks are gone by then
+  assert.equal(c.state.marks, 1);
+  const d = changed(before, region(c, x, y, 8), 8);
+  assert.ok(d.length >= 3 && d.length <= 30, `chip changed ${d.length} pixels`);
+  assert.ok(d.every(([dx, dy]) => Math.abs(dx) <= 6 && Math.abs(dy) <= 6), "the chip stays small");
+});
 
-  test(`a scrape runs along the angle given (${layout} layout)`, async () => {
-    for (const [a, along] of [[0, 0], [Math.PI / 2, 1]]) {
-      const c = await make({ ship: "cockpit6", layout, motion: "reduced", background: "space" }); steps(c, 5);
-      const [x, y] = deepGlass(c), before = region(c, x, y, 10);
-      c.hit("scrape", x, y, a); steps(c, 60);
-      const d = changed(before, region(c, x, y, 10), 10), span = (i) => Math.max(...d.map((p) => p[i])) - Math.min(...d.map((p) => p[i]));
-      assert.ok(d.length >= 5, `scrape changed ${d.length} pixels`);
-      assert.ok(span(along) >= 5 && span(along) > span(1 - along) * 2, `along ${span(along)} across ${span(1 - along)}`);
-      const s = JSON.parse(JSON.stringify(c.save())); assert.equal(s.marks[0].a, a, "the angle is saved");
-      const b = await make({ seed: 9 }); await b.load(s); assert.deepEqual(b.save().marks, s.marks);
-    }
-  });
+test("a scrape runs along the angle given", async () => {
+  for (const [a, along] of [[0, 0], [Math.PI / 2, 1]]) {
+    const c = await make({ ship: "cockpit6", motion: "reduced", background: "space" }); steps(c, 5);
+    const [x, y] = deepGlass(c), before = region(c, x, y, 10);
+    c.hit("scrape", x, y, a); steps(c, 60);
+    const d = changed(before, region(c, x, y, 10), 10), span = (i) => Math.max(...d.map((p) => p[i])) - Math.min(...d.map((p) => p[i]));
+    assert.ok(d.length >= 5, `scrape changed ${d.length} pixels`);
+    assert.ok(span(along) >= 5 && span(along) > span(1 - along) * 2, `along ${span(along)} across ${span(1 - along)}`);
+    const s = JSON.parse(JSON.stringify(c.save())); assert.equal(s.marks[0].a, a, "the angle is saved");
+    const b = await make({ seed: 9 }); await b.load(s); assert.deepEqual(b.save().marks, s.marks);
+  }
+});
 
-  test(`ten chips on one pane neither craze nor blow it (${layout} layout)`, async () => {
-    const c = await make({ ship: "cockpit1", layout, ownHull: true });
-    const [x, y, p] = deepGlass(c);
-    for (let k = 0; k < 10; k++) c.hit("chip", x + (k % 5) * 3 - 6, y + ((k / 5) | 0) * 3);
-    assert.deepEqual(c.state.crazed, []); assert.deepEqual(c.state.blown, []);
-    assert.equal(c.state.marks, 10); assert.equal(c.state.wires, 0);
-    assert.ok(Math.abs(c.state.hull - (1 - 10 * 0.006)) < 1e-9, "the hull takes the light damage");
-    for (let k = 0; k < 40 && !c.state.crazed.length; k++) c.hit("chip", x, y + 6); // but enough of them still craze it
-    assert.deepEqual(c.state.crazed, [p]);
-  });
+test("ten chips on one pane neither craze nor blow it", async () => {
+  const c = await make({ ship: "cockpit1", ownHull: true });
+  const [x, y, p] = deepGlass(c);
+  for (let k = 0; k < 10; k++) c.hit("chip", x + (k % 5) * 3 - 6, y + ((k / 5) | 0) * 3);
+  assert.deepEqual(c.state.crazed, []); assert.deepEqual(c.state.blown, []);
+  assert.equal(c.state.marks, 10); assert.equal(c.state.wires, 0);
+  assert.ok(Math.abs(c.state.hull - (1 - 10 * 0.006)) < 1e-9, "the hull takes the light damage");
+  for (let k = 0; k < 40 && !c.state.crazed.length; k++) c.hit("chip", x, y + 6); // but enough of them still craze it
+  assert.deepEqual(c.state.crazed, [p]);
+});
 
-  test(`chips and scrapes on the frame or the console break no instrument (${layout} layout)`, async () => {
-    for (const ship of ["cockpit1", "cockpit4", "cockpit5", "cockpit6"]) {
-      const c = await make({ ship, layout }); let broke = 0; c.on("instrument", () => broke++);
-      for (const i of c.instruments()) for (const [dx, dy] of [[0, 0], [3, 2], [-4, -3]]) { c.hit("chip", i.x + dx, i.y + dy); c.hit("scrape", i.x + dx, i.y + dy, 0.5); }
-      for (let k = 0; k < 40; k++) { c.hitFrom("chip", k * 0.4); c.hitFrom("scrape", k * 0.4 + 0.2); }
-      assert.equal(broke, 0, ship); assert.ok(c.state.instruments.every((i) => i.level === 0), ship);
-      assert.equal(c.state.wires, 0, ship);
-    }
-  });
-}
-
+test("chips and scrapes on the frame or the console break no instrument", async () => {
+  for (const ship of ["cockpit1", "cockpit4", "cockpit5", "cockpit6"]) {
+    const c = await make({ ship }); let broke = 0; c.on("instrument", () => broke++);
+    for (const i of c.instruments()) for (const [dx, dy] of [[0, 0], [3, 2], [-4, -3]]) { c.hit("chip", i.x + dx, i.y + dy); c.hit("scrape", i.x + dx, i.y + dy, 0.5); }
+    for (let k = 0; k < 40; k++) { c.hitFrom("chip", k * 0.4); c.hitFrom("scrape", k * 0.4 + 0.2); }
+    assert.equal(broke, 0, ship); assert.ok(c.state.instruments.every((i) => i.level === 0), ship);
+    assert.equal(c.state.wires, 0, ship);
+  }
+});
 test("foot: false leaves the console's foot strip off; the default draws it", async () => {
   for (const ship of ["cockpit1", "cockpit6"]) {
     const on = await make({ ship }), off = await make({ ship, foot: false });
     on.step(); off.step();
-    const row = (c) => c.canvas.getContext("2d").getImageData(150, 296, 100, 3).data;
+    const row = (c) => c.canvas.getContext("2d").getImageData(92, 296, 68, 3).data;
     const a = row(on), b = row(off);
     let differ = 0;
     for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) differ++;
-    assert.ok(differ > 150, `${ship}: the strip is gone (${differ} of 300 pixels changed)`);
+    assert.ok(differ > 100, `${ship}: the strip is gone (${differ} of 204 pixels changed)`);
     // nothing else moves: the rows above the strip are the same
     const above = (c) => c.canvas.getContext("2d").getImageData(0, 200, 400, 90).data;
     assert.deepEqual(above(off), above(on), `${ship}: only the strip changes`);

@@ -1,4 +1,4 @@
-// The kit layout: modules in slots round the cockpit (overhead, struts, console, corners), painted with the frame art's
+// The kit: modules in slots round the cockpit (overhead, struts, console, corners), painted with the frame art's
 // own recipe (cockpits.cjs) so they belong to it: the ship's ramps, light from the top left (lit = n . LV), ordered
 // dither through a ramp, a darkest-tone outline, a dithered cast shadow, hex bolts or rivets, gasket and bevel round
 // every glass. Housings are painted once per ship into two pictures (lights on, lights off); per frame only the moving
@@ -72,7 +72,7 @@ function styleOf(k) {
   return { ...s, H: H_, FR, S, body: ramp[s.body], bez: ramp[s.bez], knobR: ramp[s.knob], PH: PHOS[s.ph].map(rgb), PHc: PHOS[s.ph], paintC: rgb(s.paint) };
 }
 
-export function createKit(env, labels = {}) {
+export function createKit(env, labels = {}, opts = {}) {
   let st = styleOf("cockpit1");
   const L = (k, d) => (labels[k] ? String(labels[k]).toUpperCase().slice(0, 6) : d); // a game may rename the printed labels
   const sprite = (w, h, fn, only) => { const P = painter(w, h, null); fn(P); return toCanvases(env, P, only); };
@@ -295,7 +295,7 @@ export function createKit(env, labels = {}) {
     for (let x = s.x + 4; x < s.x + s.w - 4; x++) P.set(x, s.y + 6, st.FR[1]);
     if (st.rivets) for (let x = s.x + 10; x < s.x + s.w - 8; x += 10) rivet(P, x, s.y + 10);
     const foot = st.name === "luxury" ? [0xf6dc90, 0xb08838, 0x5a4018] : st.name === "civilian" ? [0xeef2f6, 0x9aa2ae, 0x3a3f48] : null;
-    for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) { const y = 296 + k;
+    if (opts.foot !== false) for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) { const y = 296 + k; // the foot strip (foot: false leaves it off for a game's own keys)
       P.set(x, y, foot ? foot[k] : ((x + y) >> 1) % 2 ? (st.name === "military" ? 0xa02018 : 0xe8b020) : st.H[0]); }
     return null;
   };
