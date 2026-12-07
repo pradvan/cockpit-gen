@@ -13,34 +13,57 @@
      The cockpit itself is the engine in bundle/cockpit.js (source in src/); this page is only its controls.
      Click the view to fire the selected weapon there. -->
 <style>
-  body { margin: 0; background: #0b0c10; color: #cfd6e4; font: 13px system-ui, sans-serif; }
-  .bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 12px; }
-  .grp { display: flex; gap: 4px; align-items: center; }
-  .grp > span { opacity: .6; margin-right: 2px; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: #0b0c10; color: #cfd6e4; font: 13px system-ui, sans-serif; display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100vh; overflow: hidden; }
+  #stage { display: flex; align-items: center; justify-content: center; background: #050609; min-width: 0; min-height: 0; padding: 8px; }
+  #view { width: min(100%, calc((100vh - 16px) * 4 / 3)); aspect-ratio: 4 / 3; image-rendering: pixelated; display: block; cursor: crosshair; }
+  #panel { overflow-y: auto; border-left: 1px solid #1e2433; padding: 6px 10px 16px; }
+  .sec { padding: 8px 0 10px; border-bottom: 1px solid #1a1f2c; }
+  .sec h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #7f8bab; }
+  .row, .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .row + .row { margin-top: 6px; }
+  .grp > span { display: none; } /* the section heading names it */
   label { display: flex; gap: 6px; align-items: center; }
-  input[type=range] { width: 110px; }
+  .row label { margin-right: 8px; }
+  input[type=range] { flex: 1; min-width: 90px; }
+  .slider { display: grid; grid-template-columns: 52px 1fr 40px; gap: 6px; align-items: center; width: 100%; }
+  select { background: #141925; color: #cfd6e4; border: 1px solid #39425a; padding: 3px 4px; max-width: 100%; }
+  #cond select { flex: 1 1 140px; }
   button { background: #1e2433; color: #cfd6e4; border: 1px solid #39425a; padding: 4px 9px; cursor: pointer; }
+  button:hover { border-color: #5a6890; }
   button.on { background: #3a4a6e; border-color: #7f93c4; }
-  #wrap { width: min(100vw, calc((100vh - 84px) * 4 / 3)); margin: 0 auto; }
-  #view { width: 100%; aspect-ratio: 4 / 3; image-rendering: pixelated; display: block; cursor: crosshair; }
+  button.go { background: #4a1e1e; border-color: #a04a40; }
+  @media (max-width: 900px) { /* the cockpit stays on top, the controls scroll under it */
+    body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    #view { width: min(100%, calc(55vh * 4 / 3)); }
+    #panel { border-left: 0; border-top: 1px solid #1e2433; }
+  }
 </style>
 </head>
 <body>
-<div class="bar">
-  <div class="grp" id="ships"></div>
-  <div class="grp"><span>Hit</span><button data-w="bullet" class="on">Bullet</button><button data-w="laser">Laser</button><button data-w="missile">Missile</button><button data-w="collision">Collision</button><button data-w="chip">Chip</button><button data-w="scrape">Scrape</button><select id="look" title="Which look the next hit takes"></select></div>
-  <div class="grp"><span>Module</span><button id="engine">Engine (oil)</button><button id="reactor">Reactor (coolant)</button><button id="hydraulics">Hydraulics</button><button id="leak">Leak</button><select id="flook" title="Which look the next burst takes"></select><button id="fire">Fire</button><select id="fuel" title="What the next fire burns"></select></div>
-  <button id="blowout">Blow out</button><button id="repair">Repair</button><button id="reset">Reset</button><button id="save">Save</button><button id="load">Load</button>
-  <label>Hull <input id="hull" type="range" min="0" max="100" value="100"><b id="hullV">100%</b></label>
-  <label>Energy <input id="energy" type="range" min="0" max="100" value="100"></label>
-  <label><input id="power" type="checkbox" checked> Power</label><label><input id="quick" type="checkbox"> Quick boot</label>
-  <label><input id="hud" type="checkbox"> Mock HUD</label><label><input id="sound" type="checkbox" checked> Sound</label>
-</div>
-<div class="bar"><div class="grp" id="fitted"></div></div>
-<div class="bar" id="kitbar"><div class="grp" id="ctl"></div><div class="grp" id="caution"></div></div>
-<div class="bar"><div class="grp" id="cond"></div></div>
-<div class="bar"><div class="grp"><span>Crew</span><button id="guns">Fire guns</button><button id="cutter">Cutter</button><button id="pepper">Pepper the glass</button><button id="hurt">Hurt</button><button id="rigmode">Rig: click an instrument</button><label><input id="brackets" type="checkbox"> Brackets on what is broken</label><button id="airlock">Board</button><button id="popout">Monitor</button></div></div>
-<div id="wrap"><canvas id="view" width="400" height="300"></canvas></div>
+<div id="stage"><canvas id="view" width="400" height="300"></canvas></div>
+<aside id="panel">
+  <div class="sec"><h3>Ship</h3><div class="grp" id="ships"></div></div>
+  <div class="sec"><h3>Hit (click the view to fire there)</h3>
+    <div class="row"><button data-w="bullet" class="on">Bullet</button><button data-w="laser">Laser</button><button data-w="missile">Missile</button><button data-w="collision">Collision</button><button data-w="chip">Chip</button><button data-w="scrape">Scrape</button></div>
+    <div class="row"><select id="look" title="Which look the next hit takes"></select><button id="blowout" class="go">Blow out</button><button id="pepper">Pepper the glass</button><button id="hurt">Hurt</button></div></div>
+  <div class="sec"><h3>Modules and fire</h3>
+    <div class="row"><button id="engine">Engine (oil)</button><button id="reactor">Reactor (coolant)</button><button id="hydraulics">Hydraulics</button><button id="leak">Leak</button><select id="flook" title="Which look the next burst takes"></select></div>
+    <div class="row"><button id="fire">Fire</button><select id="fuel" title="What the next fire burns"></select></div></div>
+  <div class="sec"><h3>Cockpit</h3>
+    <div class="row"><div class="slider"><span>Hull</span><input id="hull" type="range" min="0" max="100" value="100"><b id="hullV">100%</b></div></div>
+    <div class="row"><div class="slider"><span>Energy</span><input id="energy" type="range" min="0" max="100" value="100"><span></span></div></div>
+    <div class="row"><label><input id="power" type="checkbox" checked> Power</label><label><input id="quick" type="checkbox"> Quick boot</label><label><input id="hud" type="checkbox"> Mock HUD</label><label><input id="sound" type="checkbox" checked> Sound</label></div>
+    <div class="row"><button id="repair">Repair</button><button id="reset">Reset</button><button id="save">Save</button><button id="load">Load</button></div></div>
+  <div class="sec"><h3>Crew</h3>
+    <div class="row"><button id="guns">Fire guns</button><button id="cutter">Cutter</button><button id="rigmode">Rig: click an instrument</button></div>
+    <div class="row"><label><input id="brackets" type="checkbox"> Brackets on what is broken</label></div></div>
+  <div class="sec"><h3>Boarding and monitor</h3><div class="row"><button id="airlock">Board</button><button id="popout">Monitor</button></div></div>
+  <div class="sec"><h3>Fitted</h3><div class="grp" id="fitted"></div></div>
+  <div class="sec"><h3>Condition</h3><div class="grp" id="cond"></div></div>
+  <div class="sec" id="kitbar"><h3>Controls</h3><div class="grp" id="ctl"></div><h3 style="margin-top:10px">Caution</h3><div class="grp" id="caution"></div></div>
+</aside>
 <script src="bundle/cockpit.js"></script>
 <script src="playground-sound.js"></script>
 <script>
