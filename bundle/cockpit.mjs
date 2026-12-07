@@ -368,13 +368,13 @@ function toCanvases(env, P, only) {
 function styleOf(k) {
   const s = KIT_STYLE[k] || KIT_STYLE.cockpit1, r = (a) => a.map(rgb);
   const H_ = r(s.H), FR = r(s.FR), S = r(s.S), M = [H_[0], H_[2], H_[3], H_[4], H_[5], H_[6], FR[3]];
-  const ramp4 = { H: H_, FR, S, M };
-  return { ...s, H: H_, FR, S, body: ramp4[s.body], bez: ramp4[s.bez], knobR: ramp4[s.knob], PH: PHOS[s.ph].map(rgb), PHc: PHOS[s.ph], paintC: rgb(s.paint) };
+  const ramp5 = { H: H_, FR, S, M };
+  return { ...s, H: H_, FR, S, body: ramp5[s.body], bez: ramp5[s.bez], knobR: ramp5[s.knob], PH: PHOS[s.ph].map(rgb), PHc: PHOS[s.ph], paintC: rgb(s.paint) };
 }
 function createKit(env, labels = {}, opts = {}) {
   let st = styleOf("cockpit1");
   const L = (k, d) => labels[k] ? String(labels[k]).toUpperCase().slice(0, 6) : d;
-  const sprite = (w, h, fn, only) => {
+  const sprite2 = (w, h, fn, only) => {
     const P = painter(w, h, null);
     fn(P);
     return toCanvases(env, P, only);
@@ -516,7 +516,7 @@ function createKit(env, labels = {}, opts = {}) {
   const lampLit = {};
   function litLamp(key, n = 4) {
     const id = key + n;
-    return lampLit[id] || (lampLit[id] = sprite(n, n, (P) => {
+    return lampLit[id] || (lampLit[id] = sprite2(n, n, (P) => {
       const L2 = LAMP[key].map(rgb);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         if ((i === 0 || i === n - 1) && (j === 0 || j === n - 1)) continue;
@@ -537,10 +537,10 @@ function createKit(env, labels = {}, opts = {}) {
       if ((k === k0 || k === k0 + 1 || k === k0 + 4) && Math.abs(u) < k0 * 0.55 && !(x + y & 1)) P.set(x, y, k === k0 + 4 ? mixc(c, 0, 0.4) : c, 2);
     }
   }
-  const glareSprite = (w, h, inside) => sprite(w, h, (P) => glare(P, 0, 0, w, h, inside), "on").on;
+  const glareSprite = (w, h, inside) => sprite2(w, h, (P) => glare(P, 0, 0, w, h, inside), "on").on;
   function toggleSprites(big) {
     const up = big ? 9 : 5, dn = big ? 6 : 3, bw = big ? 3 : 2, w = 7, h = up + dn + 5, ox = 3, oy = up + 2, n = 5, S = st.S;
-    const strip = sprite(w * n, h, (P) => {
+    const strip = sprite2(w * n, h, (P) => {
       for (let f = 0; f < n; f++) {
         const a = f / (n - 1) * 2 - 1, len = a > 0 ? a * up : a * dn, x0 = f * w + ox - (bw >> 1), tip = Math.round(oy - len);
         const y0 = Math.min(oy, tip), y1 = Math.max(oy, tip);
@@ -558,7 +558,7 @@ function createKit(env, labels = {}, opts = {}) {
   function guardSprites(gw, gh, colours, striped) {
     const n = 6, up = Math.ceil(gh * 0.45) + 2, w = gw + 2, h = gh + up + 3, hy = up;
     const [dk, md, lt] = colours.map(rgb), S = st.S;
-    const strip = sprite(w * n, h, (P) => {
+    const strip = sprite2(w * n, h, (P) => {
       for (let f = 0; f < n; f++) {
         const th = f / (n - 1) * 1.95, hp = Math.round(gh * Math.cos(th)), x0 = f * w + 1;
         if (hp > 0) {
@@ -590,7 +590,7 @@ function createKit(env, labels = {}, opts = {}) {
   }
   function knobSprites(r) {
     const n = 32, sz = r * 2 + 3, c = r + 1, R = st.knobR, white = 15790312;
-    const strip = sprite(sz * n, sz, (P) => {
+    const strip = sprite2(sz * n, sz, (P) => {
       for (let f = 0; f < n; f++) {
         const a = f / n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), ox = f * sz;
         for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
@@ -609,7 +609,7 @@ function createKit(env, labels = {}, opts = {}) {
   }
   function needleSprites(len, col, hubR) {
     const n = 48, c = len + 2, sz = c * 2 + 1, nc = rgb(col), S = st.S;
-    const strip = sprite(sz * n, sz, (P) => {
+    const strip = sprite2(sz * n, sz, (P) => {
       for (let f = 0; f < n; f++) {
         const a = f / n * Math.PI * 2, ox = f * sz, pts = [];
         for (let s = 0; s <= len * 2; s++) {
@@ -630,7 +630,7 @@ function createKit(env, labels = {}, opts = {}) {
   }
   function stickSprites(w, h, base) {
     const n = 9, S = st.S, R = st.knobR;
-    const strip = sprite(w * n, h, (P) => {
+    const strip = sprite2(w * n, h, (P) => {
       for (let f = 0; f < n; f++) {
         const lean = f / (n - 1) * 2 - 1, ox = f * w, bx = w / 2, tx = w / 2 + lean * 6, ty = 15;
         for (let y = ty; y <= base; y++) {
@@ -660,7 +660,7 @@ function createKit(env, labels = {}, opts = {}) {
   }
   function handleSprite(hw) {
     const R = st.knobR, S = st.S;
-    return sprite(hw + 1, 9, (P) => {
+    return sprite2(hw + 1, 9, (P) => {
       for (let j = 0; j < 6; j++) for (let i = 0; i < hw; i++) {
         if ((j === 0 || j === 5) && (i === 0 || i === hw - 1)) continue;
         const e = i === 0 || i === hw - 1 || j === 0 || j === 5;
@@ -676,11 +676,11 @@ function createKit(env, labels = {}, opts = {}) {
     });
   }
   function annSprite(text, tw3, th, lvl) {
-    const ramp4 = (lvl === 2 ? ["#7a140c", "#c42618", "#ff3a2a", "#ff7a60"] : ["#8a4a08", "#d08010", "#ffb030", "#ffd880"]).map(rgb), ink = lvl === 2 ? 2754052 : 3807748;
-    return sprite(tw3, th, (P) => {
+    const ramp5 = (lvl === 2 ? ["#7a140c", "#c42618", "#ff3a2a", "#ff7a60"] : ["#8a4a08", "#d08010", "#ffb030", "#ffd880"]).map(rgb), ink = lvl === 2 ? 2754052 : 3807748;
+    return sprite2(tw3, th, (P) => {
       for (let j = 0; j < th; j++) for (let i = 0; i < tw3; i++) {
         const t = 1 - Math.hypot((i - tw3 / 2) / (tw3 / 2), (j - th / 2) / (th / 2)) * 0.75;
-        P.set(i, j, j === 0 ? ramp4[3] : pick(ramp4, t, i, j));
+        P.set(i, j, j === 0 ? ramp5[3] : pick(ramp5, t, i, j));
       }
       glyphs(text, Math.round((tw3 - textWidth(text)) / 2), 2, (a, b) => P.set(a, b, ink));
     }, "on").on;
@@ -979,7 +979,7 @@ function createKit(env, labels = {}, opts = {}) {
       x.imageSmoothingEnabled = false;
       const inside = g.round ? (a, b) => Math.hypot(a + 0.5 - g.w / 2, b + 0.5 - g.h / 2) <= g.w / 2 : () => true;
       let mask = null;
-      if (g.round) mask = sprite(g.w, g.h, (M) => {
+      if (g.round) mask = sprite2(g.w, g.h, (M) => {
         for (let b = 0; b < g.h; b++) for (let a = 0; a < g.w; a++) if (inside(a, b)) M.set(a, b, 16777215);
       }, "on").on;
       return { ...g, c, ctx: x, mask, glare: glareSprite(g.w, g.h, g.round ? (a, b) => Math.hypot(a + 0.5 - g.w / 2, b + 0.5 - g.h / 2) <= g.w / 2 - 1 : () => true), inst: o.inst.find((i) => i.scr === g.id), pers: null, img: null };
@@ -1644,6 +1644,1146 @@ function createExtras(K) {
     railY(x) {
       const r = rail();
       return r.y[Math.max(0, Math.min(W - 1, Math.round(x)))];
+    }
+  };
+}
+
+// src/door.js
+var hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+var dz3 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+var ramp2 = (r, t, x, y) => {
+  t = Math.max(0, Math.min(1, t)) * (r.length - 1);
+  const b = Math.floor(t);
+  return r[Math.min(r.length - 1, b + (dz3(x, y) < t - b ? 1 : 0))];
+};
+var ease = (t) => {
+  t = Math.max(0, Math.min(1, t));
+  return t * t * (3 - 2 * t);
+};
+var mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
+var LV2 = [-0.55, -0.83];
+var RIM = 16;
+var CX = 200;
+var CY = 150;
+var WALK = 8;
+var OPENING = {
+  plug: (() => {
+    const x0 = 112, y0 = 38, w = 176, h = 226, r = 22, cx = x0 + w / 2, cy = y0 + h / 2;
+    return { box: [x0, y0, w, h], sd: (x, y) => {
+      const qx = Math.abs(x - cx) - w / 2 + r, qy = Math.abs(y - cy) - h / 2 + r;
+      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+    } };
+  })(),
+  blast: (() => {
+    const x0 = 106, y0 = 36, x1 = 294, y1 = 266, c = 18;
+    return { box: [x0, y0, x1 - x0, y1 - y0], sd: (x, y) => {
+      const dx = Math.max(x0 - x, x - x1), dy = Math.max(y0 - y, y - y1), dc = (Math.abs(x - CX) - (x1 - x0) / 2 + Math.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2 + c) / Math.SQRT2;
+      return Math.max(dx, dy, dc);
+    } };
+  })(),
+  iris: { box: [87, 37, 226, 226], sd: (x, y) => Math.hypot(x - CX, y - CY) - 113 },
+  double: { box: [118, 36, 164, 230], sd: (x, y) => {
+    const rect = Math.max(118 - x, x - 282, y - 266), arc = y < 118 ? Math.hypot(x - CX, y - 118) - 82 : Math.max(118 - x, x - 282);
+    return y < 118 ? arc : rect;
+  } }
+};
+var DOOR_EVENTS = {
+  plug: [[0.15, "unlock"], [0.35, "vent"], [0.55, "move"], [2, "open"]],
+  blast: [[0.15, "unlock"], [0.35, "unlock"], [0.5, "vent"], [0.9, "move"], [2, "open"]],
+  iris: [[0.2, "unlock"], [0.35, "vent"], [0.6, "move"], [1.8, "open"]],
+  double: [[0.25, "unlock"], [0.5, "vent"], [0.55, "move"], [1.75, "open"]]
+};
+var VENT = { plug: [0.35, 0.9], blast: [0.5, 1.3], iris: [0.35, 0.8], double: [0.5, 0.75] };
+function layer() {
+  const buf = new Array(W * H).fill(null);
+  return { buf, set(x, y, c) {
+    x |= 0;
+    y |= 0;
+    if (x >= 0 && y >= 0 && x < W && y < H) buf[y * W + x] = c;
+  }, get(x, y) {
+    return x >= 0 && y >= 0 && x < W && y < H ? buf[(y | 0) * W + (x | 0)] : null;
+  } };
+}
+function toCanvas(env, L) {
+  const c = env.createCanvas(W, H), cx = c.getContext("2d"), im = cx.getImageData(0, 0, W, H);
+  for (let i = 0; i < W * H; i++) {
+    const v = L.buf[i];
+    if (!v) continue;
+    im.data[i * 4] = v[0];
+    im.data[i * 4 + 1] = v[1];
+    im.data[i * 4 + 2] = v[2];
+    im.data[i * 4 + 3] = 255;
+  }
+  cx.putImageData(im, 0, 0);
+  return c;
+}
+var rivet = (L, x, y, R) => {
+  L.set(x + 1, y, R[0]);
+  L.set(x + 1, y + 1, R[0]);
+  L.set(x, y + 1, R[0]);
+  L.set(x, y, R[3]);
+  L.set(x - 1, y, R[5]);
+  L.set(x, y - 1, R[5]);
+  L.set(x - 1, y - 1, R[6]);
+};
+var hexBolt = (L, x, y, S, D) => {
+  L.set(x - 1, y - 1, S[5]);
+  L.set(x, y - 1, S[4]);
+  L.set(x + 1, y - 1, S[3]);
+  L.set(x - 1, y, S[4]);
+  L.set(x, y, S[2]);
+  L.set(x + 1, y, S[2]);
+  L.set(x - 1, y + 1, S[3]);
+  L.set(x, y + 1, S[2]);
+  L.set(x + 1, y + 1, S[1]);
+  L.set(x + 2, y + 2, D);
+};
+var tw = (s, sc = 1) => (String(s).length * 4 - 1) * sc;
+var stencil = (L, s, x, y, sc, c) => glyphs(String(s), x, y, (px, py) => L.set(px, py, c), sc);
+function ditherMask(env, lv) {
+  const tile = env.createCanvas(4, 4), tx = tile.getContext("2d"), im = tx.createImageData(4, 4);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (BAYER[y][x] < lv) im.data[(y * 4 + x) * 4 + 3] = 255;
+  tx.putImageData(im, 0, 0);
+  const m = env.createCanvas(W, H), mx = m.getContext("2d");
+  mx.fillStyle = mx.createPattern(tile, "repeat");
+  mx.fillRect(0, 0, W, H);
+  return m;
+}
+function palOf(k) {
+  const K = KIT_STYLE[k] || KIT_STYLE.cockpit6, h = (r) => r.map(hex);
+  const HH = h(K.H), B = K.body === "M" ? [HH[0], HH[2], HH[3], HH[4], HH[5], HH[6], hex(K.FR[3])] : h(K[K.body]);
+  return { K, H: HH, FR: h(K.FR), S: h(K.S), B, HAZ: ENTRY[k].haz.map(hex), paint: hex(K.paint), light: hex(ENTRY[k].light) };
+}
+function paintHull(k, O) {
+  const P = palOf(k), L = layer(), D = P.H[0], bolt = P.K.bolt === "rivet" ? (x, y) => rivet(L, x, y, P.FR) : (x, y) => hexBolt(L, x, y, P.S, D);
+  const field = new Float32Array(W * H), nx = new Float32Array(W * H), ny = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, d = O.sd(x + 0.5, y + 0.5);
+    field[i] = d;
+    nx[i] = O.sd(x + 1.5, y + 0.5) - O.sd(x - 0.5, y + 0.5);
+    ny[i] = O.sd(x + 0.5, y + 1.5) - O.sd(x + 0.5, y - 0.5);
+  }
+  const step = (v) => v > 0.35 ? 2 : v > -0.35 ? 1 : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, d = field[i];
+    if (d < 0) continue;
+    const l = Math.hypot(nx[i], ny[i]) || 1, lit = -(nx[i] / l * LV2[0] + ny[i] / l * LV2[1]);
+    if (d < 1.2) L.set(x, y, D);
+    else if (d < 3.2) L.set(x, y, [P.S[2], P.S[4], P.S[6]][step(lit)]);
+    else if (d < RIM - 1.5) L.set(x, y, ramp2(P.S.slice(2, 6), 0.55 - lit * 0.25 - y / 900, x, y));
+    else if (d < RIM - 0.4) L.set(x, y, [P.S[1], P.S[3], P.S[5]][step(-lit)]);
+    else if (d < RIM + 0.8) L.set(x, y, D);
+    else if (d < RIM + 6) L.set(x, y, (x + y) % 12 < 6 ? ramp2(P.HAZ.slice(1), 0.7 - y / 600, x, y) : P.HAZ[0]);
+    else if (d < RIM + 7) L.set(x, y, D);
+    else {
+      let c = ramp2(P.FR.slice(1, 6), 0.78 - y / 520 - Math.abs(x - CX) / 1100, x, y);
+      if (y > 196 && y < 207) c = ramp2(P.HAZ, 0.9 - (y - 196) / 14, x, y);
+      if (y === 196) c = P.HAZ[2];
+      L.set(x, y, c);
+    }
+  }
+  const clear = (x, y) => field[y * W + x] > RIM + 9;
+  for (const sy of [22, 114, 222]) for (let x = 0; x < W; x++) if (clear(x, sy)) {
+    L.set(x, sy, P.FR[1]);
+    L.set(x, sy + 1, P.FR[5]);
+    if (x % 16 === 6 && clear(x, sy + 5)) bolt(x, sy + 5);
+  }
+  for (const sx of [54, 346]) for (let y = 0; y < H; y++) if (clear(sx, y)) {
+    L.set(sx, y, P.FR[1]);
+    L.set(sx + 1, y, P.FR[5]);
+    if (y % 16 === 8) bolt(sx + 5, y);
+  }
+  {
+    const placed = [];
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      const d = field[y * W + x];
+      if (Math.abs(d - (RIM - 1.5 + 3.2) / 2) > 0.5) continue;
+      if (placed.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < 300)) continue;
+      placed.push([x, y]);
+      bolt(x, y);
+    }
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = field[y * W + x];
+    if (d >= 0 || d < -5) continue;
+    const top = ny[y * W + x] < -0.3 || nx[y * W + x] < -0.3;
+    if (top && dz3(x, y) < 0.55) L.set(x, y, D);
+  }
+  const name = SHIPS[k].name.toUpperCase();
+  stencil(L, name, 16, 36, 2, P.paint);
+  stencil(L, ENTRY[k].bay, 400 - 16 - tw(ENTRY[k].bay), 36, 1, P.paint);
+  for (let y = 120; y < 178; y++) for (let x = 322; x < 356; x++) L.set(x, y, x === 322 || y === 120 ? P.S[5] : x === 355 || y === 177 ? D : ramp2(P.S.slice(1, 5), 0.6 - (y - 120) / 120, x, y));
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) L.set(328 + c * 8 + i, 144 + r * 9 + j, j === 3 || i === 5 ? D : P.S[i === 0 || j === 0 ? 6 : 4]);
+  return { L, field };
+}
+function paintCorridor(k, phase = 0, L = layer(), y0 = 0, y1 = H) {
+  const P = palOf(k), E = ENTRY[k], D = P.H[0], FX = 36, FY = 28, VY = 146, B = P.B, light = P.light, warm = mix(B[5], light, 0.5);
+  for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) {
+    const dx = x + 0.5 - CX, dy = y + 0.5 - VY, sx = Math.abs(dx) / FX, sy = Math.abs(dy) / FY, s = Math.max(sx, sy);
+    if (s <= 1) {
+      const inner = Math.abs(dx) < FX - 6 && Math.abs(dy) < FY - 4;
+      L.set(x, y, inner ? ramp2([D, P.H[1], P.H[2]], 0.5 - dy / 60, x, y) : ramp2(B.slice(1, 5), 0.5, x, y));
+      continue;
+    }
+    const z = Math.log(s) * 3.4 - phase, rib = (z % 1 + 1) % 1, near = Math.min(1, (s - 1) / 4), wall = sx >= sy;
+    let c;
+    if (rib < 0.07 || rib > 0.97) c = rib < 0.035 ? B[5] : D;
+    else if (wall) {
+      const v = dy / (FY * s);
+      c = ramp2(B.slice(1, 6), 0.3 + near * 0.35 - Math.abs(v) * 0.15, x, y);
+      if (Math.abs(Math.abs(v) - 0.72) < 0.02 || Math.abs(rib - 0.1) < 0.02 || Math.abs(rib - 0.94) < 0.02) c = B[1];
+      if (E.lamps === "wall" && Math.abs(v + 0.4) < 0.1 && Math.abs(rib - 0.5) < 0.08) c = light;
+      if (E.lamps === "sconce" && Math.abs(v + 0.25) < 0.1 && Math.abs(rib - 0.5) < 0.05) c = light;
+      if (E.lamps === "sconce" && Math.abs(v + 0.25 + 0.2) < 0.18 && Math.abs(rib - 0.5) < 0.12 && dz3(x, y) < 0.4) c = warm;
+      if (E.lamps === "work" && (Math.abs(v - 0.3) < 0.035 || Math.abs(v - 0.45) < 0.035)) c = ramp2(P.S.slice(2, 6), 0.7 - (v - 0.3) * 4, x, y);
+      if (E.lamps === "strip" && v < -0.55 && dz3(x, y) < 0.3 * (1 + v)) c = warm;
+    } else if (dy < 0) {
+      const h = dx / (FX * s);
+      c = ramp2(B.slice(0, 4), 0.35 + near * 0.3, x, y);
+      if (E.lamps === "strip" && Math.abs(h) < 0.16) c = rib > 0.15 && rib < 0.85 ? light : B[2];
+      if (E.lamps === "work" && Math.abs(Math.abs(h) - 0.75) < 0.1 && Math.abs(rib - 0.5) < 0.1) c = light;
+      if (E.lamps === "wall" && Math.abs(h) < 0.5 && Math.round(h * 10) & 1) c = B[1];
+    } else {
+      const h = dx / (FX * s);
+      c = ramp2(B.slice(0, 4), 0.3 + near * 0.35, x, y);
+      if (E.lamps === "sconce" && Math.abs(h) < 0.6) c = ramp2([[40, 8, 12], [80, 16, 22], [120, 30, 34], [150, 50, 44]], 0.4 + near * 0.4, x, y);
+      else if ((Math.round(h * 12) + 100) % 2 === 0) c = B[0];
+    }
+    const glow = E.lamps === "work" ? 0.18 : 0.1;
+    if (dz3(x, y) < glow) c = mix(c, light, 0.3);
+    L.set(x, y, c);
+  }
+  return L;
+}
+function paintVestibule(k) {
+  const P = palOf(k), E = ENTRY[k], L = layer(), D = P.H[0], B = P.B, light = P.light, warm = mix(B[5], light, 0.5), VY = 146, WT = 62, WB = 232, RIB = 58, RX0 = 200 - RIB * 2.5;
+  const ribAt = (x) => {
+    const r = ((x - RX0) % RIB + RIB) % RIB;
+    return r < 3 ? r : -1;
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let c;
+    if (y >= WT && y < WB) {
+      const v = (y - WT) / (WB - WT), r = ribAt(x);
+      c = ramp2(B.slice(1, 6), 0.62 - v * 0.38, x, y);
+      if (Math.abs(v - 0.3) < 6e-3 || Math.abs(v - 0.74) < 6e-3) c = B[1];
+      if ((x - RX0 + RIB * 10) % RIB === RIB >> 1 && v > 0.3 && v < 0.74) c = B[1];
+      if (E.lamps === "work" && (Math.abs(v - 0.8) < 0.012 || Math.abs(v - 0.86) < 0.012)) c = ramp2(P.S.slice(2, 6), 0.7 - (v - 0.8) * 6, x, y);
+      if (E.lamps === "sconce" && v > 0.74) c = ramp2([[60, 30, 20], [90, 50, 30], [120, 70, 40]], 0.4 + (1 - v) * 1.5, x, y);
+      if (Math.abs(v - 0.62) < 0.012) c = P.S[5];
+      else if (Math.abs(v - 0.62 - 0.018) < 6e-3) c = P.S[2];
+      if (r >= 0) c = r === 0 ? B[5] : r === 1 ? B[3] : D;
+      if (dz3(x, y) < 0.06) c = mix(c, light, 0.25);
+    } else {
+      const up = y < WT, edge = up ? WT : WB, q = (y - VY) / (edge - VY), xw = 200 + (x - 200) / q, near = Math.min(1, Math.abs(y - edge) / 60), r = ribAt(xw);
+      c = up ? ramp2(B.slice(0, 4), 0.55 - near * 0.4, x, y) : ramp2(B.slice(0, 4), 0.5 - near * 0.25, x, y);
+      if (!up && E.lamps === "sconce" && Math.abs(y - WB - 20) < 14) c = ramp2([[40, 8, 12], [80, 16, 22], [120, 30, 34], [150, 50, 44]], 0.6 - near * 0.4, x, y);
+      else if (!up && (Math.round((y - WB) / (1 + near * 4)) & 1) === 0 && near > 0.05) c = mix(c, B[0], 0.5);
+      if (up && E.lamps === "strip" && Math.abs(y - WT + 10) < 4) c = ribAt(xw) < 0 ? light : B[2];
+      if (r >= 0) c = r === 0 ? B[4] : D;
+    }
+    if (y >= WT - 1 && y <= WT) c = D;
+    if (y >= WB && y <= WB + 1) c = D;
+    L.set(x, y, c);
+  }
+  for (let i = -3; i < 4; i++) {
+    const lx = Math.round(RX0 + RIB * (i + 0.5)), ly = E.lamps === "sconce" ? WT + 52 : WT + 30;
+    if (lx < 4 || lx > W - 4) continue;
+    if (E.lamps === "wall" || E.lamps === "sconce") {
+      for (let y = -9; y <= 9; y++) for (let x = -10; x <= 10; x++) {
+        const d = Math.hypot(x, y * 1.3) / 11;
+        if (d < 1 && dz3(lx + x, ly + y) < (1 - d) * 0.5) L.set(lx + x, ly + y, warm);
+      }
+      for (let y = -3; y <= 3; y++) for (let x = -2; x <= 2; x++) L.set(lx + x, ly + y, Math.abs(x) === 2 || Math.abs(y) === 3 ? D : light);
+    }
+    if (E.lamps === "work") {
+      for (let x = -5; x <= 5; x++) {
+        L.set(lx + x, WT + 4, D);
+        L.set(lx + x, WT + 5, light);
+      }
+      for (let y = 6; y < 26; y++) for (let x = -14; x <= 14; x++) if (Math.abs(x) < 6 + y * 0.4 && dz3(lx + x, WT + y) < 0.22 * (1 - y / 26)) L.set(lx + x, WT + y, warm);
+    }
+  }
+  const lk = Math.round(RX0 + RIB * 0.5) - 12;
+  for (let y = WT + 70; y < WB - 6; y++) for (let x = lk; x < lk + 24; x++) L.set(x, y, x === lk || y === WT + 70 ? P.S[5] : x === lk + 23 || y === WB - 7 ? D : ramp2(P.S.slice(1, 5), 0.6 - (y - WT) / 300, x, y));
+  for (let y = WT + 76; y < WT + 96; y += 4) for (let x = lk + 4; x < lk + 20; x++) L.set(x, y, D);
+  const sx = 214, sy = WT + 10, sw = 80, sh = 14;
+  for (let y = sy; y < sy + sh; y++) for (let x = sx; x < sx + sw; x++) L.set(x, y, x === sx || y === sy || x === sx + sw - 1 || y === sy + sh - 1 ? D : P.HAZ[1]);
+  stencil(L, "COCKPIT", sx + 6, sy + 4, 1, P.HAZ[0]);
+  for (let i = 0; i < 5; i++) for (let j = i - 4; j <= 4 - i; j++) L.set(sx + sw - 10 + i, sy + 7 + j, P.HAZ[0]);
+  for (let x = sx + sw - 16; x < sx + sw - 10; x++) {
+    L.set(x, sy + 6, P.HAZ[0]);
+    L.set(x, sy + 7, P.HAZ[0]);
+    L.set(x, sy + 8, P.HAZ[0]);
+  }
+  const ax = 120;
+  stencil(L, "AFT", ax + 8, sy + 4, 1, B[1]);
+  for (let i = 0; i < 5; i++) for (let j = -i; j <= i; j++) L.set(ax + i, sy + 7 + j, B[1]);
+  stencil(L, String(E.bay || "").split(" ").pop(), 200 - 4, WB - 22, 2, B[1]);
+  return L;
+}
+function createDoor(env, k) {
+  const E = ENTRY[k], type = E.door, O = OPENING[type], P = palOf(k), D = P.H[0], hull = paintHull(k, O), field = hull.field;
+  const hullCv = toCanvas(env, hull.L), corrCv = toCanvas(env, paintCorridor(k)), vestCv = toCanvas(env, paintVestibule(k)), inside = (x, y) => field[y * W + x] < 0.5;
+  const leaf = (pick3, paint) => {
+    const L = layer();
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y) && pick3(x, y)) L.set(x, y, paint(x, y));
+    return L;
+  };
+  const plate = (x, y, R2) => ramp2(R2.slice(1, 6), 0.68 - (y - O.box[1]) / 520 - Math.abs(x - CX) / 900, x, y);
+  const parts = {};
+  if (type === "plug") {
+    const L = leaf(() => true, (x, y) => plate(x, y, P.S));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!inside(x, y)) continue;
+      const d = field[y * W + x];
+      if (d > -3) L.set(x, y, d > -1.5 ? D : P.S[6]);
+      else if (Math.abs(d + 18) < 0.6) L.set(x, y, P.S[1]);
+      else if (Math.abs(d + 19) < 0.6) L.set(x, y, P.S[5]);
+    }
+    for (let y = 70; y < 120; y++) for (let x = 172; x < 228; x++) {
+      const r = Math.hypot((x - 200) / 26, (y - 95) / 22);
+      if (r < 1) L.set(x, y, r > 0.82 ? y < 95 ? P.S[1] : P.S[5] : ramp2([[8, 14, 28], [20, 36, 60], [44, 72, 104]], 0.6 - (y - 70) / 70, x, y));
+      else if (r < 1.1) L.set(x, y, D);
+    }
+    for (let a = 0; a < 6.28; a += 0.01) {
+      for (const rr of [16, 17]) L.set(Math.round(200 + Math.cos(a) * rr), Math.round(176 + Math.sin(a) * rr), rr === 16 ? P.S[6] : D);
+    }
+    for (let i = -16; i < 17; i++) {
+      L.set(200 + i, 176, P.S[5]);
+      L.set(200, 176 + i, P.S[5]);
+    }
+    parts.slab = toCanvas(env, L);
+  } else if (type === "blast") {
+    const seam = (y) => {
+      const t = ((y - O.box[1]) % 20 + 20) % 20 / 20;
+      return CX + Math.round((t < 0.5 ? t * 2 : 2 - t * 2) * 8 - 4);
+    };
+    const paint = (x, y) => {
+      const sx = seam(y), i = Math.abs(x - sx);
+      if (i < 1) return D;
+      if (i < 10) return (y - O.box[1] + i) % 12 < 6 ? ramp2(P.HAZ.slice(1), 0.75 - i / 24, x, y) : P.HAZ[0];
+      if (i < 11) return D;
+      if ((y - O.box[1]) % 58 === 40) return P.S[5];
+      if ((y - O.box[1]) % 58 === 41) return D;
+      return plate(x, y, P.S);
+    };
+    parts.left = toCanvas(env, leaf((x, y) => x < seam(y), paint));
+    parts.right = toCanvas(env, leaf((x, y) => x >= seam(y), paint));
+    parts.bars = [112, 186];
+  } else if (type === "double") {
+    const paint = (x, y) => {
+      const left = x < CX, ex = left ? x - 118 : 282 - x, d = field[y * W + x];
+      if (Math.abs(x - CX) < 1) return D;
+      if (d > -3) return d > -1.5 ? D : P.S[5];
+      if (d > -9 && d < -6) return ramp2(P.S.slice(3, 7), 0.6 - y / 600, x, y);
+      const px = left ? 159 : 241, r = Math.hypot((x - px) / 18, (y - 120) / 18);
+      if (r < 1) return r > 0.8 ? y < 120 ? P.S[3] : P.S[6] : ramp2([[30, 20, 10], [80, 56, 24], [160, 120, 60]], 0.6 - (y - 102) / 50, x, y);
+      if (y > 150 && y < 240 && ex > 14 && ex < 68 && (y === 151 || y === 239 || ex === 15 || ex === 67)) return P.S[4];
+      return plate(x, y, P.FR);
+    };
+    parts.left = toCanvas(env, leaf((x) => x < CX, paint));
+    parts.right = toCanvas(env, leaf((x) => x >= CX, paint));
+  }
+  const IX = 87, IY = 37, IS = 226, IR = 113, TAU = Math.PI * 2, BL = P.S.slice(1, 6);
+  const iris = type === "iris", IRIS_N = 24, irisFrames = [], irisIm = iris ? env.createCanvas(IS, IS).getContext("2d").createImageData(IS, IS) : null;
+  const polar = [];
+  if (iris) for (let y = IY; y < IY + IS; y++) for (let x = IX; x < IX + IS; x++) {
+    const dx = x + 0.5 - CX, dy = y + 0.5 - CY, d = Math.hypot(dx, dy);
+    if (d < IR) polar.push({ o: ((y - IY) * IS + (x - IX)) * 4, d, a0: Math.atan2(dy, dx) + (1 - d / IR) * 1.3, z: dz3(x, y) });
+  }
+  function paintIris(u) {
+    const d8 = irisIm.data, rr = IR * u, tw0 = u * 1.1;
+    d8.fill(0);
+    for (const q of polar) {
+      if (q.d < rr) continue;
+      const turns = (q.a0 + tw0) / TAU * 8, f = (turns % 1 + 1) % 1, idx = Math.floor((turns % 8 + 8) % 8);
+      let c;
+      if (q.d - rr < 1.5) c = P.S[6];
+      else if (f < 0.05) c = D;
+      else if (f < 0.1) c = P.S[5];
+      else {
+        const t = Math.max(0, Math.min(1, 0.35 + (idx & 1) * 0.25 + (1 - q.d / IR) * 0.2 - f * 0.15)) * (BL.length - 1), lo = Math.floor(t);
+        c = BL[Math.min(BL.length - 1, lo + (q.z < t - lo ? 1 : 0))];
+      }
+      d8[q.o] = c[0];
+      d8[q.o + 1] = c[1];
+      d8[q.o + 2] = c[2];
+      d8[q.o + 3] = 255;
+    }
+    const cv = env.createCanvas(IS, IS);
+    cv.getContext("2d").putImageData(irisIm, 0, 0);
+    return cv;
+  }
+  const irisFrame = (i) => irisFrames[i] || (irisFrames[i] = paintIris(i / IRIS_N));
+  const rim = [];
+  for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) {
+    const d = field[y * W + x];
+    if (d > -1 && d < 1.5) rim.push([x, y]);
+  }
+  let seed = 4711;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const puffs = Array.from({ length: 30 }, () => {
+    const [x, y] = rim[rnd() * rim.length | 0];
+    return { x, y, tb: VENT[type][0] + rnd() * (VENT[type][1] - VENT[type][0]), vx: (x - CX) * 0.15 + (rnd() - 0.5) * 20, vy: -12 - rnd() * 20, life: 0.9 + rnd() * 0.9 };
+  });
+  const masks = [], mask = (lv) => masks[lv] || (masks[lv] = ditherMask(env, lv));
+  const moveAt = DOOR_EVENTS[type].find((e) => e[1] === "move")[0];
+  const lightsOut = (t) => {
+    const a = t - moveAt - 0.15;
+    if (a < 0) return 13;
+    const F = [[0.08, 4], [0.16, 12], [0.22, 2], [0.32, 9], [0.4, 0], [0.46, 5]];
+    for (const [until, lv] of F) if (a < until) return lv;
+    return 0;
+  };
+  const R = (c, col, x, y, w, h) => {
+    c.fillStyle = col;
+    c.fillRect(x, y, w, h);
+  };
+  const css4 = (c) => "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+  const walk = [corrCv], job = { i: 1, y: 0, L: null };
+  function prepare(rows = 24) {
+    while (rows > 0 && job.i < WALK) {
+      if (!job.L) job.L = layer();
+      const y1 = Math.min(H, job.y + rows);
+      paintCorridor(k, job.i / WALK, job.L, job.y, y1);
+      rows -= y1 - job.y;
+      job.y = y1;
+      if (job.y >= H) {
+        walk[job.i] = toCanvas(env, job.L);
+        job.i++;
+        job.y = 0;
+        job.L = null;
+      }
+    }
+    return job.i >= WALK;
+  }
+  return {
+    /** Paint up to `rows` rows of the walk; true once every step of it is ready. */
+    prepare,
+    get walkReady() {
+      return job.i >= WALK;
+    },
+    /** Paint one more step of the door's own opening ahead of time (the iris); true when there is nothing left to paint. */
+    warm() {
+      if (!iris) return true;
+      for (let i = 0; i < IRIS_N; i++) if (!irisFrames[i]) {
+        irisFrame(i);
+        return false;
+      }
+      return true;
+    },
+    /** The corridor `ribs` ribs further in (wraps), or null while the walk is still being painted. */
+    walkAt(ribs) {
+      if (job.i < WALK) return null;
+      const f = (ribs % 1 + 1) % 1;
+      return walk[Math.floor(f * WALK) % WALK];
+    },
+    type,
+    events: DOOR_EVENTS[type],
+    length: Math.max(...DOOR_EVENTS[type].map((e) => e[0])),
+    /** The doorway's centre (where the corridor's far end is). */
+    centre: { x: CX, y: CY },
+    box: O.box,
+    hull: hullCv,
+    corridor: corrCv,
+    vestibule: vestCv,
+    /** The door t seconds into opening: behind it the far wall of her corridor (close), the door, hull and frame, steam, the lamp. */
+    draw(c, t) {
+      c.drawImage(vestCv, 0, 0);
+      const lv = lightsOut(t);
+      if (lv) c.drawImage(mask(lv), 0, 0);
+      this.front(c, t);
+    },
+    /** Everything in front of the corridor: the door, the hull and frame, steam, the lamp (the doorway left clear). */
+    front(c, t) {
+      if (type === "plug") {
+        const p = ease((t - 0.5) / 0.3), s = ease((t - 0.85) / 1.15) * 200, k2 = 1 - 8 * p / O.box[3];
+        c.drawImage(parts.slab, 0, 0, W, H, Math.round(CX - CX * k2 - s), Math.round(CY - CY * k2), Math.round(W * k2), Math.round(H * k2));
+      } else if (type === "blast") {
+        const g = t < 0.9 ? 0 : t < 1 ? 3 * ease((t - 0.9) / 0.1) : 3 + 104 * ease((t - 1) / 1), b = ease(t / 0.45);
+        c.drawImage(parts.left, -Math.round(g), 0);
+        c.drawImage(parts.right, Math.round(g), 0);
+        if (g < 1) for (const y of parts.bars) {
+          const x = CX - 26 - Math.round(b * 24);
+          R(c, css4(D), x - 1, y - 5, 46, 11);
+          R(c, css4(P.S[4]), x, y - 4, 44, 9);
+          R(c, css4(P.S[6]), x, y - 4, 44, 1);
+          R(c, css4(P.S[1]), x, y + 3, 44, 1);
+          R(c, css4(P.HAZ[1]), x + 40, y - 1, 3, 3);
+        }
+      } else if (type === "iris") {
+        const i = Math.round(ease((t - 0.6) / 1.2) * IRIS_N);
+        if (i < IRIS_N) c.drawImage(irisFrame(i), IX, IY);
+      } else if (type === "double") {
+        const a = ease((t - 0.55) / 1.2), w = Math.max(6, Math.round(82 * Math.cos(a * 1.35))), dark2 = Math.round(a * 10);
+        c.drawImage(parts.left, 118, 0, 82, H, 118, 0, w, H);
+        c.drawImage(parts.right, 200, 0, 82, H, 282 - w, 0, w, H);
+        if (dark2) for (const x0 of [118, 282 - w]) c.drawImage(mask(dark2), x0, 36, w, 230, x0, 36, w, 230);
+      }
+      c.drawImage(hullCv, 0, 0);
+      for (const p of puffs) {
+        const age = t - p.tb;
+        if (age < 0 || age > p.life) continue;
+        const a = Math.min(1, (1 - age / p.life) * 1.3), r = Math.min(16, 4 + age * 18), x0 = p.x + p.vx * age, y0 = p.y + p.vy * age;
+        for (let y = Math.floor(y0 - r); y <= y0 + r; y++) for (let x = Math.floor(x0 - r); x <= x0 + r; x++) {
+          const q = Math.hypot(x - x0, y - y0) / r;
+          if (q > 1) continue;
+          const v = a * (1 - q * q);
+          if (dz3(x, y) < v) R(c, v > 0.45 ? "#eef4f8" : v > 0.22 ? "#b8c4d0" : "#7a8696", x, y, 1, 1);
+        }
+      }
+      const done = DOOR_EVENTS[type].find((e) => e[1] === "move")[0], lamp = t < 0.05 ? "#a01c10" : t < done ? "#ffb030" : "#5aff7a";
+      R(c, css4(D), 186, 4, 28, 12);
+      R(c, css4(P.S[2]), 187, 5, 26, 10);
+      R(c, lamp, 189, 7, 22, 6);
+      R(c, "#ffffff", 190, 7, 6, 1);
+      R(c, t < done ? "#ff3a28" : "#5aff7a", 330, 128, 18, 8);
+    }
+  };
+}
+
+// src/annihilate.js
+var ANNIHILATIONS = ["core", "chain", "shear", "impact", "hulk"];
+var WEIGHT = { impact: 0.22, chain: 0.24, core: 0.2, shear: 0.18, hulk: 0.16 };
+var VPX = 200;
+var VPY = 128;
+var S60 = (s) => Math.round(s * 60);
+var PLANS = {
+  core: { cascade: [0, 0.95], fires: 4, flicker: true, booms: [[0.35, 0.9, 2]], ejects: [], ring: 1.2, pelt: null, panes: { all: 1.1 }, breakup: 1.2, grid: [8, 7], speed: 3.2, grow: 0.022, flash: 1, roll: 0, dark: 2.3, darkLen: 0.9 },
+  chain: { cascade: [0.6, 1.8], fires: 2, booms: [[0, 1.9, 9, "walk"]], ejects: [[0.1, 1.9, 9]], ring: null, pelt: [0.5, 1.9, 9], panes: { stagger: [1, 1.85] }, breakup: 2.2, grid: [6, 6], speed: 2.2, grow: 0.016, flash: 0.75, roll: 0, dark: 3.4, darkLen: 0.9 },
+  shear: { cascade: [0.3, 1.2], fires: 1, booms: [[0, 0.2, 1]], ejects: [[0.05, 1.2, 6, "slab"]], ring: null, pelt: null, panes: { side: [0.5, 0.85] }, breakup: 1.5, grid: [4, 3], speed: 0.9, grow: 6e-3, flash: 0.3, roll: 0.012, lurch: 30, dark: 3, darkLen: 1 },
+  impact: { cascade: [0, 0.4], near: true, fires: 1, booms: [[0, 0.3, 3, "side"]], ejects: [[0, 0.4, 7, "side"]], ring: null, pelt: null, panes: { near: 0.05 }, breakup: 0.45, grid: [6, 5], speed: 2.8, grow: 0.02, flash: 0.6, roll: 0, lurch: 34, dark: 1.8, darkLen: 0.8 },
+  hulk: { cascade: [0.1, 1.9], fires: 1, power: 0.35, booms: [[0, 0.8, 2, "far"]], ejects: [[0.2, 2.2, 3, "drift"]], ring: null, pelt: null, panes: { one: 0.9 }, breakup: null, flash: 0, roll: 18e-4, dark: 3.2, darkLen: 1.6 }
+};
+var dz4 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+var ramp3 = (r, t, x, y) => {
+  t = Math.max(0, Math.min(1, t)) * (r.length - 1);
+  const b = Math.floor(t);
+  return r[Math.min(r.length - 1, b + (dz4(x, y) < t - b ? 1 : 0))];
+};
+var HOT = [255, 176, 64];
+var WHITE = [255, 250, 230];
+var EMBER = [200, 70, 20];
+function sprite(K, w, h, fn) {
+  const c = K.canvasOf(w, h), x = c.getContext("2d"), im = x.createImageData(w, h), d = im.data;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const v = fn(i, j);
+    if (!v) continue;
+    const o = (j * w + i) * 4;
+    d[o] = v[0];
+    d[o + 1] = v[1];
+    d[o + 2] = v[2];
+    d[o + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  return c;
+}
+var inPoly = (vs, x, y) => {
+  let c = false;
+  for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+    const [xi, yi] = vs[i], [xj, yj] = vs[j];
+    if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+var torn = (r, w, h, n, bite) => Array.from({ length: n }, (_, k) => {
+  const a = k / n * 6.28, ca = Math.cos(a), sa = Math.sin(a), s = 1 / Math.max(Math.abs(ca) / (w / 2), Math.abs(sa) / (h / 2)), b = 1 - r() * bite;
+  return [w / 2 + ca * s * b, h / 2 + sa * s * b];
+});
+function shadeMask(w, h, inside, body, P, hotRim, r) {
+  const lit = P.FR[6], dark2 = P.H[1];
+  return (x, y) => {
+    if (!inside(x, y)) return null;
+    const up = inside(x, y - 1), lf = inside(x - 1, y), dn = inside(x, y + 1), rt = inside(x + 1, y);
+    if (!dn || !rt) return hotRim && (x * 7 + y * 13) % 5 === 0 ? HOT : dark2;
+    if (!up || !lf) return hotRim && r() < 0.25 ? WHITE : lit;
+    return body(x, y);
+  };
+}
+var PARTS = {
+  plate(K, P, r) {
+    const w = 16 + (r() * 18 | 0), h = 9 + (r() * 11 | 0), vs = torn(r, w, h, 9, 0.45), stripe = r() < 0.35, seam = 6 + (r() * 5 | 0);
+    return sprite(K, w, h, shadeMask(w, h, (x, y) => inPoly(vs, x + 0.5, y + 0.5), (x, y) => {
+      if (stripe && y > h * 0.55 && y < h * 0.8) return ramp3(P.HAZ, (x + y) % 8 < 4 ? 0.9 : 0.1, x, y);
+      if (x % seam === 0) return P.FR[1];
+      if (x % seam === 2 && y % 4 === 2) return P.S[5];
+      return ramp3(P.FR.slice(1, 6), 0.75 - y / (h * 1.6) - x / (w * 4), x, y);
+    }, P, true, r));
+  },
+  slab(K, P, r) {
+    const w = 40 + (r() * 30 | 0), h = 22 + (r() * 18 | 0), vs = torn(r, w, h, 14, 0.35), ribs = 9 + (r() * 4 | 0);
+    return sprite(K, w, h, shadeMask(w, h, (x, y) => inPoly(vs, x + 0.5, y + 0.5), (x, y) => {
+      if (y % ribs === 0) return P.FR[1];
+      if (y % ribs === 1) return P.FR[5];
+      if (x % 5 === 0 && y % ribs === 3) return P.S[5];
+      if (y > h * 0.45 && y < h * 0.58) return ramp3(P.HAZ, (x + y) % 10 < 5 ? 0.9 : 0.15, x, y);
+      return ramp3(P.FR.slice(1, 6), 0.7 - y / (h * 1.5), x, y);
+    }, P, true, r));
+  },
+  girder(K, P, r) {
+    const w = 26 + (r() * 24 | 0), h = 7, cell = 6;
+    return sprite(K, w, h, (x, y) => {
+      if (y === 0) return P.S[6];
+      if (y === 1) return P.S[4];
+      if (y === h - 1) return P.S[1];
+      if (y === h - 2) return P.S[3];
+      const u = x % cell, v = y - 2;
+      if (u === v || u === cell - 1 - v) return P.S[u === v ? 5 : 2];
+      return null;
+    });
+  },
+  gun(K, P, r) {
+    const w = 26 + (r() * 14 | 0), h = 9;
+    return sprite(K, w, h, (x, y) => {
+      if (x < 9) {
+        if (y < 1 || y > 8) return null;
+        return ramp3(P.S.slice(1, 6), 0.8 - y / 10 - (x === 8 ? 0.4 : 0), x, y);
+      }
+      if (y < 3 || y > 6) return x > w - 3 && (y === 2 || y === 7) ? P.S[3] : null;
+      if (x >= w - 2) return P.S[0];
+      return [P.S[6], P.S[4], P.S[2], P.S[1]][y - 3];
+    });
+  },
+  nose(K, P, r) {
+    const w = 30 + (r() * 10 | 0), h = 20 + (r() * 6 | 0);
+    return sprite(K, w, h, shadeMask(w, h, (x, y) => {
+      const u = x / w, half = h / 2 * (1 - u * u * 0.85);
+      return Math.abs(y - h / 2) < half && !(x < 4 && y * 5 % 7 < 3);
+    }, (x, y) => {
+      if (Math.abs(x - w * 0.55) < 2) return ramp3(P.HAZ, 0.8, x, y);
+      return ramp3(P.FR.slice(1, 7), 0.85 - y / h * 0.8, x, y);
+    }, P, true, r));
+  },
+  pod(K, P, r) {
+    const w = 28 + (r() * 8 | 0), h = 13;
+    return sprite(K, w, h, (x, y) => {
+      const e = Math.abs(y - 6) / 6.5;
+      if (e > 1) return null;
+      if (x < 4) return e < 0.6 ? x < 2 ? HOT : [255, 236, 170] : P.H[2];
+      if (x % 7 === 0) return P.FR[1];
+      return ramp3(P.FR.slice(1, 6), 0.85 - e * 0.5 - (y > 6 ? 0.3 : 0), x, y);
+    });
+  },
+  dish(K, P, r) {
+    const w = 15, h = 15;
+    return sprite(K, w, h, (x, y) => {
+      const d = Math.hypot(x - 7, y - 7);
+      if (d > 7.2) return null;
+      if (d > 6) return P.S[5];
+      if (d < 1.2) return P.S[6];
+      if (Math.abs(x - y) < 0.6 || Math.abs(x + y - 14) < 0.6) return P.S[2];
+      return ramp3(P.S.slice(1, 5), 0.7 - (x + y) / 30, x, y);
+    });
+  },
+  bit(K, P, r) {
+    const w = 3 + (r() * 5 | 0), h = 2 + (r() * 4 | 0), vs = torn(r, w, h, 6, 0.5), hot = r() < 0.4;
+    return sprite(K, w, h, (x, y) => inPoly(vs, x + 0.5, y + 0.5) || x === w >> 1 && y === h >> 1 ? hot && r() < 0.5 ? HOT : ramp3(P.FR.slice(1, 6), 0.6 - y / h * 0.5, x, y) : null);
+  }
+};
+var BOOM_PAL = [[255, 255, 240], [255, 236, 150], [255, 190, 70], [240, 120, 40], [190, 60, 30], [110, 40, 30], [70, 64, 66], [44, 42, 46]];
+function boomFrame(K, R, N, f, seed) {
+  const r = mulberry(seed), n = R > 40 ? 48 : 24, rag = Array.from({ length: n }, () => 0.72 + r() * 0.28), lumps = Array.from({ length: R > 40 ? 9 : 0 }, () => [r() * 6.28, 0.3 + r() * 0.45, 0.18 + r() * 0.16]);
+  const t = f / (N - 1), rad = R * (0.35 + 0.65 * Math.sqrt(t)), heat = 1 - t;
+  const reach = (rad * 1.25) ** 2;
+  return sprite(K, 2 * R + 1, 2 * R + 1, (x, y) => {
+    const dx = x - R, dy = y - R;
+    if (dx * dx + dy * dy > reach) return null;
+    const a = Math.atan2(dy, dx), k = (a + Math.PI) / 6.2832 * n, u = k - Math.floor(k), e0 = rag[Math.floor(k) % n], e1 = rag[(Math.floor(k) + 1) % n];
+    let d = Math.hypot(dx, dy) / (rad * (e0 + (e1 - e0) * u));
+    for (const [la, lr, ls] of lumps) {
+      const lx = Math.cos(la) * lr * rad, ly = Math.sin(la) * lr * rad, ld = Math.hypot(dx - lx, dy - ly) / (ls * rad * 1.6);
+      d = Math.min(d, 0.55 + ld * 0.5);
+    }
+    if (d > 1) return null;
+    if (t > 0.55 && d < (t - 0.55) * 1.8 && dz4(x, y) < 0.9) return null;
+    const v = d * 0.7 + (1 - heat) * 0.9 + (dz4(x, y) - 0.5) * 0.3;
+    if (t > 0.6 && dz4(x, y) > 1.4 - t) return null;
+    return BOOM_PAL[Math.max(0, Math.min(BOOM_PAL.length - 1, Math.floor(v * BOOM_PAL.length * 0.62)))];
+  });
+}
+var boomFrames = (K) => Array.from({ length: 14 }, (_, f) => boomFrame(K, 22, 14, f, 91));
+var BIG_R = 72;
+var BIG_N = 16;
+function fadeTiles(K) {
+  return Array.from({ length: 17 }, (_, lv) => sprite(K, 4, 4, (x, y) => BAYER[y][x] < lv ? [0, 0, 0] : null));
+}
+var CACHE = /* @__PURE__ */ new WeakMap();
+function createAnnihilation(K) {
+  let A = null;
+  const C = CACHE.get(K.envKey) || { booms: null, tiles: null, big: [] };
+  if (K.envKey) CACHE.set(K.envKey, C);
+  const big = C.big;
+  let booms = C.booms, tiles = C.tiles;
+  const bigOne = () => {
+    if (big.length < BIG_N) big.push(boomFrame(K, BIG_R, BIG_N, big.length, 517));
+  };
+  const rnd = K.rnd, vx = K.vx;
+  const toScreen = (o) => [VPX + o.X / o.z, VPY + o.Y / o.z];
+  function start(o = {}) {
+    if (A) return A.kind;
+    const kind = PLANS[o.kind] ? o.kind : pick3();
+    const P = PLANS[kind], x = o.x ?? (kind === "impact" ? rnd() < 0.5 ? 40 + rnd() * 60 : 300 + rnd() * 60 : 120 + rnd() * 160), y = o.y ?? (kind === "core" ? 270 : kind === "impact" ? 80 + rnd() * 120 : 120 + rnd() * 80);
+    const pal2 = palOf(K.ship()), sr = mulberry(rnd() * 1e9 | 0);
+    A = { kind, P, x: Math.round(x), y: Math.round(y), f: 0, stage: "meltdown", pal: pal2, sr, parts: [], bits: [], blasts: [], pieces: null, plan: [], roll: 0, vroll: 0, flash: 0, fadeLv: 0, done: false, sides: Math.sign(x - 200) || 1 };
+    booms = C.booms || (C.booms = boomFrames(K));
+    tiles = C.tiles || (C.tiles = fadeTiles(K));
+    if (P.breakup != null) A.cut = cutPlan();
+    schedule(A);
+    K.setHull(0);
+    if (P.lurch) K.kick(A.x, A.y, P.lurch, 22);
+    K.emit("annihilate", { kind, x: A.x, y: A.y, seconds: P.dark + P.darkLen });
+    return kind;
+  }
+  function pick3() {
+    let t = rnd() * 1, k = "chain";
+    for (const [n, w] of Object.entries(WEIGHT)) if ((t -= w) < 0) {
+      k = n;
+      break;
+    }
+    return k;
+  }
+  const at = (s, fn) => A.plan.push([S60(s), fn]);
+  const spread = ([t0, t1, n, how], fn) => {
+    for (let k = 0; k < n; k++) at(t0 + (n > 1 ? (t1 - t0) * (how === "walk" ? k / (n - 1) : rnd()) : 0), () => fn(k, n, how));
+  };
+  function schedule(A2) {
+    const P = A2.P;
+    const list = K.insts().slice().sort((a, b) => Math.hypot(a.cx - A2.x, a.cy - A2.y) - Math.hypot(b.cx - A2.x, b.cy - A2.y));
+    const n = P.near ? Math.ceil(list.length * 0.5) : list.length;
+    list.slice(0, n).forEach((i, k) => at(P.cascade[0] + (P.cascade[1] - P.cascade[0]) * (k / Math.max(1, n - 1)), () => {
+      K.breakInstrument(i, 2, [i.cx | 0, i.cy | 0], true);
+      K.sparks(i.cx, i.cy, 6, true);
+      K.shake(6);
+    }));
+    for (let k = 0; k < P.fires; k++) at(P.cascade[0] + rnd() * (P.cascade[1] - P.cascade[0]), () => {
+      const i = list[rnd() * list.length | 0];
+      K.fire(i ? i.cx : 60 + rnd() * 280, i ? i.cy : 280, 0.6 + rnd() * 0.4);
+    });
+    if (P.power != null) at(P.power, () => {
+      K.power(false);
+      K.emit("powerdown", {});
+    });
+    if (P.flicker) for (let s = 0.1; s < P.cascade[1]; s += 0.15 + rnd() * 0.15) at(s, () => K.flicker());
+    const panes = K.panes().filter((p) => !K.blown(p.i));
+    if (P.panes.all != null) {
+      panes.forEach((p, k) => at(P.panes.all - 0.03 * k, () => K.blowout(p.i)));
+      at(P.panes.all, () => K.emit("breach", {}));
+    }
+    if (P.panes.stagger) {
+      const ps = panes.slice().sort(() => rnd() - 0.5);
+      ps.forEach((p, k) => at(P.panes.stagger[0] + (P.panes.stagger[1] - P.panes.stagger[0] - 0.45) * (k / Math.max(1, ps.length - 1)), () => K.fail(p.i)));
+      at(P.panes.stagger[1], () => K.emit("breach", {}));
+    }
+    if (P.panes.side) {
+      const ps = panes.slice().sort((a, b) => (b.cx - a.cx) * A2.sides);
+      ps.slice(0, Math.max(1, Math.ceil(ps.length / 2))).forEach((p, k) => at(P.panes.side[k % 2], () => K.fail(p.i)));
+      at(P.panes.side[1] + 0.45, () => K.emit("breach", {}));
+    }
+    if (P.panes.near != null) {
+      const ps = panes.slice().sort((a, b) => Math.hypot(a.cx - A2.x, a.cy - A2.y) - Math.hypot(b.cx - A2.x, b.cy - A2.y)).slice(0, Math.max(1, Math.ceil(panes.length / 2)));
+      at(0, () => K.hit("missile", A2.x, A2.y));
+      ps.forEach((p, k) => at(P.panes.near + 0.03 * k, () => K.blowout(p.i)));
+      at(P.panes.near, () => K.emit("breach", {}));
+    }
+    if (P.panes.one != null && panes.length && rnd() < 0.6) at(P.panes.one, () => K.fail(panes[rnd() * panes.length | 0].i));
+    for (const b of P.booms) spread(b, (k, n2, how) => boomOut(how, k, n2));
+    for (const e of P.ejects) spread(e, (k, n2, how) => {
+      eject(how);
+      if (how !== "drift" && rnd() < 0.6) eject(how === "slab" ? "slab" : how);
+    });
+    if (P.ring != null) at(P.ring, () => {
+      for (let k = 0; k < 10; k++) eject("ring", k / 10);
+    });
+    if (P.pelt) spread(P.pelt, () => pelt());
+    if (P.breakup != null) at(P.breakup, () => breakup());
+    at(P.dark, () => {
+      A2.stage = "dark";
+      A2.darkAt = A2.f;
+      K.emit("dark", {});
+    });
+    A2.plan.sort((a, b) => a[0] - b[0]);
+  }
+  function boomOut(how, k, n) {
+    let X, Y, z;
+    if (how === "walk") {
+      const u = k / Math.max(1, n - 1);
+      z = 3.2 - u * 2.1;
+      X = (rnd() - 0.5) * 160;
+      Y = 120 + rnd() * 60;
+    } else if (how === "side") {
+      z = 1.1 + rnd() * 0.6;
+      X = A.sides * (150 + rnd() * 120);
+      Y = 20 + rnd() * 150;
+    } else if (how === "far") {
+      z = 2.4 + rnd() * 1.4;
+      X = (rnd() - 0.5) * 260;
+      Y = 100 + rnd() * 80;
+    } else {
+      z = 1.2 + rnd() * 1.2;
+      X = (rnd() - 0.5) * 300;
+      Y = 120 + rnd() * 70;
+    }
+    const size = 0.8 + rnd() * 1.2;
+    A.blasts.push({ X, Y, z, t: 0, size });
+    for (let j = 0; j < 14; j++) {
+      const a = rnd() * 6.28, v = 1 + rnd() * 3;
+      A.bits.push({ X, Y, z, vX: Math.cos(a) * v, vY: Math.sin(a) * v, vz: (rnd() - 0.3) * 0.02, life: 0, max: 30 + rnd() * 40, hot: true });
+    }
+    if (how !== "far") {
+      K.shake(Math.round(6 / z + 2));
+      K.hurt(8);
+    }
+    const [sx, sy] = toScreen({ X, Y, z });
+    K.emit("explosion", { x: Math.round(sx), y: Math.round(sy), size: +(size / z).toFixed(2), outside: true });
+    if (how !== "far" && rnd() < 0.7) eject(how === "walk" ? null : how);
+  }
+  function eject(how, u) {
+    const types = how === "slab" ? ["slab", "slab", "plate", "girder"] : ["plate", "plate", "girder", "bit", "bit", "pod", "dish", "plate"];
+    let type = types[rnd() * types.length | 0], X, Y, z = 1;
+    const m = K.mounts();
+    if (!A.gunsGone && how !== "drift" && rnd() < 0.3 && m.guns.length) {
+      A.gunsGone = (A.gunsGone || 0) + 1;
+      if (A.gunsGone > m.guns.length) A.gunsGone = m.guns.length;
+      else {
+        const g = m.guns[A.gunsGone - 1];
+        type = "gun";
+        X = g.x - VPX;
+        Y = g.y - VPY + 8;
+      }
+    }
+    if (!A.noseGone && type !== "gun" && how !== "drift" && rnd() < 0.2) {
+      A.noseGone = true;
+      type = "nose";
+      X = m.nose.x - VPX;
+      Y = m.nose.y - VPY + 20;
+      z = 1.4;
+    }
+    if (X == null) {
+      if (how === "ring") {
+        const a = Math.PI * (0.1 + 0.8 * u);
+        X = -Math.cos(a) * 260;
+        Y = 170 + Math.sin(a) * 30;
+      } else if (how === "side") {
+        X = A.sides * (220 + rnd() * 60);
+        Y = 40 + rnd() * 160;
+      } else {
+        X = (rnd() - 0.5) * 420;
+        Y = 175 + rnd() * 50;
+        if (rnd() < 0.3) {
+          X = (rnd() < 0.5 ? -1 : 1) * 240;
+          Y = 60 + rnd() * 120;
+        }
+      }
+    }
+    const slow = how === "drift" ? 0.25 : how === "slab" ? 0.55 : 1;
+    const out = Math.sign(X) || 1;
+    const p = { type, spr: PARTS[type](K, A.pal, A.sr), X, Y, z, vX: (out * (0.5 + rnd() * 2.5) + (how === "side" ? -A.sides * 1.5 : 0)) * slow, vY: (-1.2 - rnd() * 2.4) * slow, vz: (0.025 + rnd() * 0.045) * slow, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.25 * (how === "slab" ? 0.4 : 1), burn: type === "pod" || rnd() < 0.5, life: 0 };
+    if (type === "gun" || type === "nose") {
+      p.vY = -2 - rnd();
+      p.vz = 0.05;
+    }
+    A.parts.push(p);
+    const [sx, sy] = toScreen(p);
+    K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) });
+  }
+  function pelt() {
+    const g = K.panes().filter((p) => !K.blown(p.i) && !K.failing(p.i));
+    if (!g.length) return;
+    let tx = 0, ty = 0;
+    for (let k = 0; k < 40; k++) {
+      tx = 30 + rnd() * 340;
+      ty = 20 + rnd() * 220;
+      if (K.glassAt(tx, ty)) break;
+    }
+    const z = 2.6, big2 = rnd() < 0.5;
+    A.parts.push({ type: big2 ? "plate" : "bit", spr: PARTS[big2 ? "plate" : "bit"](K, A.pal, A.sr), X: (tx - VPX) * 0.7, Y: (ty - VPY) * 0.7, z, vX: 0, vY: 0, vz: -0.05 - rnd() * 0.03, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.3, burn: rnd() < 0.5, life: 0, at: [tx, ty], big: big2 });
+  }
+  function stepOutside(broken) {
+    for (const p of A.parts) {
+      p.life++;
+      p.X += p.vX;
+      p.Y += p.vY;
+      p.z += p.vz;
+      p.a += p.va;
+      if (p.burn && p.z > 0.8 && rnd() < 0.5) A.bits.push({ X: p.X + (rnd() - 0.5) * 6 * p.z, Y: p.Y + (rnd() - 0.5) * 6 * p.z, z: p.z, vX: -p.vX * 0.2, vY: -p.vY * 0.2, vz: -p.vz * 0.3, life: 0, max: 14 + rnd() * 16, hot: true, smoke: rnd() < 0.35 });
+      if (p.at && p.z <= 0.72) {
+        p.gone = true;
+        if (!broken && K.glassAt(p.at[0], p.at[1])) {
+          K.hit(p.big ? "collision" : "chip", p.at[0], p.at[1]);
+          K.emit("pelt", { x: p.at[0] | 0, y: p.at[1] | 0, big: !!p.big });
+        }
+      }
+      if (p.z > 14 || p.z < 0.3) p.gone = true;
+    }
+    A.parts = A.parts.filter((p) => !p.gone);
+    for (const b of A.bits) {
+      b.life++;
+      b.X += b.vX;
+      b.Y += b.vY;
+      b.z = Math.max(0.4, b.z + b.vz);
+      b.vX *= 0.97;
+      b.vY *= 0.97;
+    }
+    A.bits = A.bits.filter((b) => b.life < b.max);
+    for (const b of A.blasts) b.t++;
+    A.blasts = A.blasts.filter((b) => b.t < booms.length * 3);
+  }
+  function drawOutside() {
+    vx.imageSmoothingEnabled = false;
+    const far = A.parts.slice().sort((a, b) => b.z - a.z);
+    for (const b of A.blasts) {
+      const fr = booms[Math.min(booms.length - 1, b.t / 3 | 0)], s = b.size / b.z * 1.6, [sx, sy] = toScreen(b);
+      const w = Math.max(2, Math.round(fr.width * s));
+      vx.drawImage(fr, Math.round(sx - w / 2), Math.round(sy - w / 2), w, w);
+    }
+    for (const p of far) {
+      const [sx, sy] = toScreen(p), s = Math.min(3, 1 / p.z) * (p.type === "bit" ? 2.5 : 2);
+      vx.save();
+      vx.translate(Math.round(sx), Math.round(sy));
+      vx.rotate(Math.round(p.a * 8) / 8);
+      vx.scale(s, s);
+      vx.drawImage(p.spr, -(p.spr.width >> 1), -(p.spr.height >> 1));
+      vx.restore();
+    }
+    for (const b of A.bits) {
+      const [sx, sy] = toScreen(b), t = b.life / b.max;
+      vx.fillStyle = b.smoke ? t < 0.5 ? "#6a6466" : "#3e3a3c" : t < 0.3 ? "#fff3c0" : t < 0.6 ? "#ffa030" : "#a83a18";
+      const n = b.smoke ? 2 : b.z < 1 ? 2 : 1;
+      vx.fillRect(Math.round(sx), Math.round(sy), n, n);
+    }
+  }
+  function cutPlan() {
+    const [cols, rows] = A.P.grid, cw = W / cols, ch = H / rows, r = A.sr, N = cols * rows, sx = new Float32Array(N), sy = new Float32Array(N);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      sx[j * cols + i] = (i + 0.15 + r() * 0.7) * cw;
+      sy[j * cols + i] = (j + 0.15 + r() * 0.7) * ch;
+    }
+    const ph = r() * 6.28;
+    return {
+      cols,
+      rows,
+      cw,
+      ch,
+      N,
+      sx,
+      sy,
+      y: 0,
+      own: new Int16Array(W * H).fill(-1),
+      clear: K.clearMask(),
+      WX: Float32Array.from({ length: H }, (_, y) => 7 * Math.sin(y * 0.19 + ph)),
+      WY: Float32Array.from({ length: W }, (_, x) => 7 * Math.sin(x * 0.17 + ph * 2)),
+      J: Float32Array.from({ length: 64 }, (_, k) => 3 * Math.sin(k * 0.61 + ph))
+    };
+  }
+  function cutRows(n) {
+    const C2 = A.cut;
+    if (!C2 || C2.y >= H) return;
+    const { cols, rows, cw, ch, sx, sy, own, clear, WX, WY, J } = C2;
+    for (const y1 = Math.min(H, C2.y + n); C2.y < y1; C2.y++) {
+      const y = C2.y;
+      for (let x = 0; x < W; x++) {
+        const j = y * W + x;
+        if (clear[j]) continue;
+        const wx = x + Math.round(WX[y] + J[y + (x >> 4) & 63]), wy = y + Math.round(WY[x] + J[x + (y >> 4) + 17 & 63]);
+        const ci = Math.max(0, Math.min(cols - 1, wx / cw | 0)), cj = Math.max(0, Math.min(rows - 1, wy / ch | 0));
+        let best = -1, bd = Infinity;
+        for (let b = Math.max(0, cj - 1); b <= Math.min(rows - 1, cj + 1); b++) for (let a = Math.max(0, ci - 1); a <= Math.min(cols - 1, ci + 1); a++) {
+          const k = b * cols + a, dx = wx - sx[k], dy = wy - sy[k], d = dx * dx + dy * dy;
+          if (d < bd) {
+            bd = d;
+            best = k;
+          }
+        }
+        own[j] = best;
+      }
+    }
+  }
+  function breakup() {
+    if (K.calm()) {
+      A.stage = "dark";
+      A.darkAt = A.f;
+      A.skipBreak = true;
+      K.emit("breakup", { pieces: 0 });
+      return;
+    }
+    cutRows(H);
+    const snap = K.canvasOf(W, H), sxc = snap.getContext("2d");
+    sxc.drawImage(K.view, 0, 0);
+    const src = sxc.getImageData(0, 0, W, H).data, { own, N } = A.cut, r = A.sr;
+    const box = new Int16Array(N * 4);
+    for (let k = 0; k < N; k++) {
+      box[k * 4] = W;
+      box[k * 4 + 1] = H;
+      box[k * 4 + 2] = -1;
+      box[k * 4 + 3] = -1;
+    }
+    for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) {
+      const k = own[j];
+      if (k < 0 || src[j * 4 + 3] < 8) continue;
+      const b = k * 4;
+      if (x < box[b]) box[b] = x;
+      if (y < box[b + 1]) box[b + 1] = y;
+      if (x > box[b + 2]) box[b + 2] = x;
+      if (y > box[b + 3]) box[b + 3] = y;
+    }
+    A.pieces = [];
+    const sp = A.P.speed;
+    for (let k = 0; k < N; k++) {
+      const x0 = box[k * 4], y0 = box[k * 4 + 1], x1 = box[k * 4 + 2], y1 = box[k * 4 + 3];
+      if (x1 < 0) continue;
+      const w = x1 - x0 + 1, h = y1 - y0 + 1;
+      const c = K.canvasOf(w, h), cx = c.getContext("2d"), im = cx.createImageData(w, h), d = im.data;
+      let n = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const j = y * W + x;
+        if (own[j] !== k || src[j * 4 + 3] < 8) continue;
+        n++;
+        const o = ((y - y0) * w + (x - x0)) * 4, edge = own[j - 1] !== k || own[j + 1] !== k || own[j - W] !== k || own[j + W] !== k;
+        const t = edge ? 0.8 : own[j - 2] !== k || own[j + 2] !== k || own[j - 2 * W] !== k || own[j + 2 * W] !== k ? 0.3 : 0, hc = edge ? HOT : EMBER;
+        d[o] = src[j * 4] + (hc[0] - src[j * 4]) * t;
+        d[o + 1] = src[j * 4 + 1] + (hc[1] - src[j * 4 + 1]) * t;
+        d[o + 2] = src[j * 4 + 2] + (hc[2] - src[j * 4 + 2]) * t;
+        d[o + 3] = 255;
+      }
+      if (n < 12) continue;
+      cx.putImageData(im, 0, 0);
+      const pcx = x0 + w / 2, pcy = y0 + h / 2, dx = pcx - A.x, dy = pcy - A.y, l = Math.hypot(dx, dy) || 1, v = sp * (0.55 + r() * 0.7) * (1.4 - Math.min(1, l / 400) * 0.6);
+      A.pieces.push({ c, x: pcx, y: pcy, w, h, vx: dx / l * v + (r() - 0.5) * sp * 0.3, vy: dy / l * v + (r() - 0.5) * sp * 0.3, a: 0, va: (r() - 0.5) * 0.05 * sp, s: 1, vs: A.P.grow * (0.6 + r() * 0.8) });
+    }
+    for (let k = 0; k < 220; k++) {
+      const gx = 20 + r() * 360, gy = 10 + r() * 250;
+      if (!K.glassAt(gx, gy)) continue;
+      const dx = gx - A.x, dy = gy - A.y, l = Math.hypot(dx, dy) || 1;
+      A.glass || (A.glass = []);
+      A.glass.push({ x: gx, y: gy, vx: dx / l * (1 + r() * 3), vy: dy / l * (1 + r() * 3), life: 0, max: 30 + r() * 50 });
+    }
+    while (big.length < BIG_N) bigOne();
+    A.stage = "breakup";
+    A.flash = A.P.flash;
+    A.bloom = 0;
+    K.emit("breakup", { pieces: A.pieces.length });
+    K.emit("explosion", { x: A.x, y: A.y, size: 3, outside: false });
+  }
+  function drawBroken() {
+    vx.imageSmoothingEnabled = false;
+    if (A.bloom != null && A.bloom < BIG_N * 4) {
+      const fr = big[Math.min(BIG_N - 1, A.bloom / 4 | 0)], s = Math.min(2.4, 1 + A.bloom * 0.04 * A.P.speed), w = Math.round(fr.width * s);
+      vx.drawImage(fr, Math.round(A.x - w / 2), Math.round(A.y - w / 2), w, w);
+      A.bloom++;
+    }
+    for (const p of A.pieces) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.a += p.va;
+      p.s = Math.min(1.6, p.s + p.vs);
+      p.vx *= 0.995;
+      p.vy *= 0.995;
+      vx.save();
+      vx.translate(Math.round(p.x), Math.round(p.y));
+      vx.rotate(p.a);
+      vx.scale(p.s, p.s);
+      vx.drawImage(p.c, -p.w / 2, -p.h / 2);
+      vx.restore();
+      if (rnd() < 0.12) A.bits.push({ X: (p.x - VPX) * 0.9, Y: (p.y - VPY) * 0.9, z: 0.9, vX: p.vx * 0.3, vY: p.vy * 0.3, vz: 0, life: 0, max: 20 + rnd() * 20, hot: true, smoke: rnd() < 0.5 });
+    }
+    A.pieces = A.pieces.filter((p) => p.x > -p.w * p.s && p.x < W + p.w * p.s && p.y > -p.h * p.s && p.y < H + p.h * p.s);
+    for (const g of A.glass || []) {
+      g.life++;
+      g.x += g.vx;
+      g.y += g.vy;
+      vx.fillStyle = g.life % 4 < 2 ? "#eef4ff" : "#9fb2d8";
+      vx.fillRect(Math.round(g.x), Math.round(g.y), 1, 1);
+    }
+    if (A.glass) A.glass = A.glass.filter((g) => g.life < g.max);
+  }
+  function drawFade() {
+    if (A.stage !== "dark" && A.stage !== "gone") return;
+    const u = Math.min(1, (A.f - A.darkAt) / S60(A.P.darkLen));
+    let lv = Math.round(16 * u * u * (3 - 2 * u));
+    if (lv < 16 && lv > 3 && rnd() < 0.12) lv = Math.max(0, lv - 4);
+    vx.setTransform(1, 0, 0, 1, 0, 0);
+    if (lv >= 16) {
+      vx.fillStyle = "#000";
+      vx.fillRect(0, 0, W, H);
+    } else if (lv > 0) {
+      vx.fillStyle = vx.createPattern(tiles[lv], "repeat");
+      vx.fillRect(0, 0, W, H);
+    }
+    A.fadeLv = lv;
+    if (u >= 1 && A.stage === "dark") {
+      A.stage = "gone";
+      K.emit("gone", { kind: A.kind });
+    }
+  }
+  function drawFlash() {
+    if (A.flash <= 0 || K.calm()) return;
+    vx.setTransform(1, 0, 0, 1, 0, 0);
+    const a = Math.min(1, A.flash);
+    vx.fillStyle = A.flash > 0.5 ? `rgba(255,252,240,${a})` : `rgba(255,190,110,${a * 0.8})`;
+    vx.fillRect(0, 0, W, H);
+    A.flash -= 0.06;
+  }
+  return {
+    start,
+    get active() {
+      return !!A;
+    },
+    /** True once she has broken up: the cockpit is no longer drawn, only the wreckage. */
+    get broken() {
+      return !!A && !!A.pieces;
+    },
+    get gone() {
+      return !!A && A.stage === "gone";
+    },
+    /** The whole view's roll in radians (shear and hulk roll the cockpit as she goes). */
+    get roll() {
+      return A && !K.calm() ? A.roll : 0;
+    },
+    /** One 60 Hz frame of the timeline; true while the normal cockpit is still drawn. */
+    step() {
+      if (!A) return;
+      if (A.stage === "gone") return;
+      A.f++;
+      if (A.P.breakup != null && !A.pieces) {
+        bigOne();
+        cutRows(24);
+      }
+      while (A.plan.length && A.plan[0][0] <= A.f) A.plan.shift()[1]();
+      if (A.P.roll) {
+        A.vroll += A.P.roll * (A.kind === "hulk" ? 0.02 : 0.06) * A.sides;
+        A.vroll = Math.max(-A.P.roll * 3, Math.min(A.P.roll * 3, A.vroll));
+        A.roll += A.vroll;
+      }
+      if (A.stage === "meltdown" && A.f % 9 === 0) K.shake(A.kind === "hulk" ? 2 : Math.min(14, 3 + A.f / 12));
+      stepOutside(!!A.pieces);
+    },
+    drawOutside() {
+      if (A) drawOutside();
+    },
+    /** After the break-up the cockpit is gone: space (or nothing), her parts, the fireball and the flying pieces. */
+    drawBroken() {
+      if (!A) return;
+      drawOutside();
+      drawBroken();
+    },
+    drawTop() {
+      if (!A) return;
+      drawFlash();
+      drawFade();
+    },
+    get state() {
+      return A && { kind: A.kind, stage: A.stage, seconds: +(A.f / 60).toFixed(2), parts: A.parts.length, pieces: A.pieces ? A.pieces.length : 0, fade: A.fadeLv / 16 };
+    },
+    clear() {
+      A = null;
+    },
+    /** Test access. */
+    get _parts() {
+      return A ? A.parts : [];
+    },
+    get _pieces() {
+      return A ? A.pieces : null;
     }
   };
 }
@@ -3156,6 +4296,24 @@ function createCockpit(o = {}) {
   const online = () => ext.power && energy() > 5e-3 && FITTED.has("power_core") && !INST.some((i) => i.mod === "power_core" && i.dmg >= 2);
   function tick() {
     frame++;
+    if (AN.active) {
+      AN.step();
+      if (AN.gone) {
+        vx.setTransform(1, 0, 0, 1, 0, 0);
+        vx.fillStyle = "#000";
+        vx.fillRect(0, 0, W, H);
+        return;
+      }
+      if (AN.broken) {
+        vx.setTransform(1, 0, 0, 1, 0, 0);
+        vx.clearRect(0, 0, W, H);
+        if (background === "space") vx.drawImage(space, 0, 0);
+        AN.drawBroken();
+        AN.drawTop();
+        vx.setTransform(1, 0, 0, 1, 0, 0);
+        return;
+      }
+    }
     stepControls();
     const hull = S.hull, venting = S.blown.size > 0, zeroG = !venting && hull <= 0.1;
     if (online()) {
@@ -3219,9 +4377,11 @@ function createCockpit(o = {}) {
     vx.setTransform(1, 0, 0, 1, 0, 0);
     vx.clearRect(0, 0, W, H);
     const sh = S.shake > 0 && !calm ? S.shake * 0.5 : 0, [kx, ky] = kickOffset(), [jx, jy] = XT.jolt;
-    vx.setTransform(1, 0, 0, 1, Math.round((rnd() - 0.5) * sh + kx) + jx, Math.round((rnd() - 0.5) * sh + ky) + jy);
+    const ox = Math.round((rnd() - 0.5) * sh + kx) + jx, oy = Math.round((rnd() - 0.5) * sh + ky) + jy, roll = AN.roll;
     if (S.shake > 0) S.shake--;
+    vx.setTransform(1, 0, 0, 1, ox, oy);
     if (background === "space") vx.drawImage(space, 0, 0);
+    if (AN.active) AN.drawOutside();
     if (L.glass.ink) vx.drawImage(L.glass.c, 0, 0);
     if (L.fluid.ink) vx.drawImage(L.fluid.c, 0, 0);
     XT.drawGlass(S);
@@ -3374,6 +4534,19 @@ function createCockpit(o = {}) {
     }
     drawFlash();
     XT.drawTop(S);
+    if (roll) {
+      rollX.setTransform(1, 0, 0, 1, 0, 0);
+      rollX.clearRect(0, 0, W, H);
+      rollX.drawImage(view, 0, 0);
+      vx.setTransform(1, 0, 0, 1, 0, 0);
+      vx.clearRect(0, 0, W, H);
+      if (background === "space") vx.drawImage(space, 0, 0);
+      const c = Math.cos(roll), s2 = Math.sin(roll);
+      vx.setTransform(c, s2, -s2, c, 200 - (c * 200 - s2 * 150), 150 - (s2 * 200 + c * 150));
+      vx.drawImage(rollC, 0, 0);
+      vx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    AN.drawTop();
     vx.setTransform(1, 0, 0, 1, 0, 0);
   }
   const LW = 100, LH = 75, warmL = new Float32Array(LW * LH), coolL = new Float32Array(LW * LH), lightImg = imageData(), lightC = canvasOf(), lightX = lightC.getContext("2d");
@@ -3484,6 +4657,8 @@ function createCockpit(o = {}) {
     const t = (frame - m.t0) / GLOW_FRAMES;
     for (const [x, y, d] of m.glow) if (d < 0.7 - t * 0.6) px(x, y, d < 0.25 - t * 0.2 ? "#fff3c0" : t < 0.5 ? "#ff8a2a" : "#b8361a");
   }
+  let AN = null;
+  const rollC = canvasOf(), rollX = rollC.getContext("2d");
   let FITTED = new Set(MODULES), INST = [];
   const SOLID = new Uint8Array(W * H);
   function lipAt(c) {
@@ -3861,6 +5036,10 @@ function createCockpit(o = {}) {
     BOOT = SHUT = null;
     XT.reship();
     XT.clear();
+    if (AN) {
+      AN.clear();
+      ext.power = true;
+    }
   }
   const SAVE_VERSION = 1;
   function packLayer(l) {
@@ -4013,6 +5192,47 @@ function createCockpit(o = {}) {
     wear: () => o.wear !== false,
     sparks,
     smokePuff
+  });
+  AN = createAnnihilation({
+    envKey: env.createCanvas,
+    vx,
+    rnd,
+    emit,
+    canvasOf,
+    view,
+    ship: () => ck,
+    mounts: () => XT.mounts(),
+    calm: () => calm,
+    glassAt,
+    clearMask: () => {
+      const m = new Uint8Array(W * H);
+      for (let j = 0; j < W * H; j++) m[j] = pane[j] >= 0 && !SOLID[j] ? 1 : 0;
+      return m;
+    },
+    insts: () => INST.filter((i) => i.t !== "switches"),
+    breakInstrument: (i, by, at, big) => breakInstrument(i, by, at, big),
+    sparks,
+    shake: (n) => {
+      if (!calm) S.shake = Math.max(S.shake, n);
+    },
+    fire: (x, y, i) => {
+      if (ownFires && !S.blown.size) addFire(x, y, i);
+    },
+    kick: (x, y, a, fl) => kickFrom(x, y, a, fl),
+    hurt: (n) => XT.hurt(n),
+    setHull: (v) => setHull(v),
+    power: (on2) => {
+      ext.power = on2;
+    },
+    flicker: () => {
+      flick = 3 + (rnd() * 5 | 0);
+    },
+    panes: () => paneInfo.map((p, i) => ({ i, cx: p.cx, cy: p.cy })),
+    blown: (p) => S.blown.has(p),
+    failing: (p) => failing(p),
+    blowout: (p) => blowout(p, true),
+    fail: (p) => fail(p),
+    hit: (t, x, y) => hit(t, x, y)
   });
   if (o.modules) {
     FITTED = /* @__PURE__ */ new Set();
@@ -4172,6 +5392,16 @@ function createCockpit(o = {}) {
     reset() {
       reset();
     },
+    /** The end of the ship. o.kind: "core", "chain", "shear", "impact" or "hulk" (otherwise one is picked from the seed); o.x, o.y: where it starts.
+     *  Plays out by itself over 2.6 to 4.8 s and ends at full black: events annihilate, explosion, eject, pelt, breach, powerdown, breakup, dark, gone.
+     *  The view stays black until reset(). Returns the kind. */
+    annihilate(o2) {
+      return AN.start(typeof o2 === "string" ? { kind: o2 } : o2 || {});
+    },
+    /** null, or the end under way: { kind, stage ("meltdown", "breakup", "dark", "gone"), seconds, parts, pieces, fade }. */
+    get annihilation() {
+      return AN.state;
+    },
     /** Hull, energy (0..1) and power (bool). Hull drops past 50% and 25% bring the ceiling down. */
     set(st) {
       if (st.energy != null) ext.energy = st.energy;
@@ -4256,22 +5486,22 @@ function createCockpit(o = {}) {
       return S.flash;
     }, get kick() {
       return S.kick;
-    } }
+    }, AN_parts: () => AN._parts, AN_pieces: () => AN._pieces }
   };
   return api;
 }
 
 // src/popout.js
-var LV2 = [-0.55, -0.83];
+var LV3 = [-0.55, -0.83];
 var INSET = 4;
 var OUT = 4;
 var SHADOW = 3;
-var hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-var dz3 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+var hex2 = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+var dz5 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
 var pick2 = (r, t, x, y) => {
   t = Math.max(0, Math.min(1, t)) * (r.length - 1);
   const b = Math.floor(t);
-  return r[Math.min(r.length - 1, b + (dz3(x, y) < t - b ? 1 : 0))];
+  return r[Math.min(r.length - 1, b + (dz5(x, y) < t - b ? 1 : 0))];
 };
 function createPopout(o = {}) {
   const env = o.env || { createCanvas: (w, h) => {
@@ -4283,8 +5513,8 @@ function createPopout(o = {}) {
   let ship = KIT_STYLE[o.ship] ? o.ship : "cockpit6", n = 0;
   const cache = /* @__PURE__ */ new Map(), scratch = env.createCanvas(W, H), sx = scratch.getContext("2d");
   const pal2 = () => {
-    const K = KIT_STYLE[ship], Hh = K.H.map(hex), M = [Hh[0], Hh[2], Hh[3], Hh[4], Hh[5], Hh[6], hex(K.FR[3])];
-    return { K, H: Hh, B: K.body === "M" ? M : K[K.body].map(hex), S: K.S.map(hex) };
+    const K = KIT_STYLE[ship], Hh = K.H.map(hex2), M = [Hh[0], Hh[2], Hh[3], Hh[4], Hh[5], Hh[6], hex2(K.FR[3])];
+    return { K, H: Hh, B: K.body === "M" ? M : K[K.body].map(hex2), S: K.S.map(hex2) };
   };
   function casing(iw, ih) {
     const w = iw + OUT * 2, h = ih + OUT * 2, key = ship + ":" + w + "x" + h;
@@ -4305,12 +5535,12 @@ function createPopout(o = {}) {
     const G = OUT + INSET, scr = (px, py) => px >= G && px < w - G && py >= G && py < h - G;
     for (let py = 0; py < ch; py++) for (let px = 0; px < cw; px++) {
       if (sd(px, py) <= 0) continue;
-      if (sd(px - SHADOW + 1, py - SHADOW + 1) <= 0 && dz3(px, py) < 0.6) set(px, py, P.H[0]);
+      if (sd(px - SHADOW + 1, py - SHADOW + 1) <= 0 && dz5(px, py) < 0.6) set(px, py, P.H[0]);
     }
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
       const s = sd(px, py);
       if (s > 0) continue;
-      const nx = sd(px + 1, py) - sd(px - 1, py), ny = sd(px, py + 1) - sd(px, py - 1), l = Math.hypot(nx, ny) || 1, lit = -(nx / l * LV2[0] + ny / l * LV2[1]);
+      const nx = sd(px + 1, py) - sd(px - 1, py), ny = sd(px, py + 1) - sd(px, py - 1), l = Math.hypot(nx, ny) || 1, lit = -(nx / l * LV3[0] + ny / l * LV3[1]);
       if (s > -1.2) set(px, py, P.H[0]);
       else if (s > -3.2) set(px, py, P.B[lit > 0.35 ? 6 : lit > -0.35 ? 4 : 2]);
       else if (scr(px, py)) set(px, py, [4, 6, 10]);
@@ -4370,7 +5600,7 @@ function createPopout(o = {}) {
       if (o.glare !== false) sx.fillStyle = "#cfe0f0";
       if (o.glare !== false) for (let k = 0; k < s.h * 0.6; k++) for (let j = 0; j < 4; j++) {
         const gx = s.x + s.w - 18 - k + j, gy = s.y + k;
-        if (gx > s.x && dz3(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1);
+        if (gx > s.x && dz5(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1);
       }
       sx.fillStyle = n >> 4 & 1 ? "#7dffa0" : "#1f5a34";
       sx.fillRect(m.x + m.w - 10, m.y + m.h + 1, 3, 1);
@@ -4412,511 +5642,16 @@ function dark(ctx, x, y, w, h, e) {
   if (e >= 1) return;
   const a = (1 - e) * 0.8;
   ctx.fillStyle = "#03030a";
-  for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) if (dz3(px, py) < a) ctx.fillRect(px, py, 1, 1);
-}
-
-// src/door.js
-var hex2 = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-var dz4 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
-var ramp2 = (r, t, x, y) => {
-  t = Math.max(0, Math.min(1, t)) * (r.length - 1);
-  const b = Math.floor(t);
-  return r[Math.min(r.length - 1, b + (dz4(x, y) < t - b ? 1 : 0))];
-};
-var ease = (t) => {
-  t = Math.max(0, Math.min(1, t));
-  return t * t * (3 - 2 * t);
-};
-var mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
-var LV3 = [-0.55, -0.83];
-var RIM = 16;
-var CX = 200;
-var CY = 150;
-var WALK = 8;
-var OPENING = {
-  plug: (() => {
-    const x0 = 112, y0 = 38, w = 176, h = 226, r = 22, cx = x0 + w / 2, cy = y0 + h / 2;
-    return { box: [x0, y0, w, h], sd: (x, y) => {
-      const qx = Math.abs(x - cx) - w / 2 + r, qy = Math.abs(y - cy) - h / 2 + r;
-      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
-    } };
-  })(),
-  blast: (() => {
-    const x0 = 106, y0 = 36, x1 = 294, y1 = 266, c = 18;
-    return { box: [x0, y0, x1 - x0, y1 - y0], sd: (x, y) => {
-      const dx = Math.max(x0 - x, x - x1), dy = Math.max(y0 - y, y - y1), dc = (Math.abs(x - CX) - (x1 - x0) / 2 + Math.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2 + c) / Math.SQRT2;
-      return Math.max(dx, dy, dc);
-    } };
-  })(),
-  iris: { box: [87, 37, 226, 226], sd: (x, y) => Math.hypot(x - CX, y - CY) - 113 },
-  double: { box: [118, 36, 164, 230], sd: (x, y) => {
-    const rect = Math.max(118 - x, x - 282, y - 266), arc = y < 118 ? Math.hypot(x - CX, y - 118) - 82 : Math.max(118 - x, x - 282);
-    return y < 118 ? arc : rect;
-  } }
-};
-var DOOR_EVENTS = {
-  plug: [[0.15, "unlock"], [0.35, "vent"], [0.55, "move"], [2, "open"]],
-  blast: [[0.15, "unlock"], [0.35, "unlock"], [0.5, "vent"], [0.9, "move"], [2, "open"]],
-  iris: [[0.2, "unlock"], [0.35, "vent"], [0.6, "move"], [1.8, "open"]],
-  double: [[0.25, "unlock"], [0.5, "vent"], [0.55, "move"], [1.75, "open"]]
-};
-var VENT = { plug: [0.35, 0.9], blast: [0.5, 1.3], iris: [0.35, 0.8], double: [0.5, 0.75] };
-function layer() {
-  const buf = new Array(W * H).fill(null);
-  return { buf, set(x, y, c) {
-    x |= 0;
-    y |= 0;
-    if (x >= 0 && y >= 0 && x < W && y < H) buf[y * W + x] = c;
-  }, get(x, y) {
-    return x >= 0 && y >= 0 && x < W && y < H ? buf[(y | 0) * W + (x | 0)] : null;
-  } };
-}
-function toCanvas(env, L) {
-  const c = env.createCanvas(W, H), cx = c.getContext("2d"), im = cx.getImageData(0, 0, W, H);
-  for (let i = 0; i < W * H; i++) {
-    const v = L.buf[i];
-    if (!v) continue;
-    im.data[i * 4] = v[0];
-    im.data[i * 4 + 1] = v[1];
-    im.data[i * 4 + 2] = v[2];
-    im.data[i * 4 + 3] = 255;
-  }
-  cx.putImageData(im, 0, 0);
-  return c;
-}
-var rivet = (L, x, y, R) => {
-  L.set(x + 1, y, R[0]);
-  L.set(x + 1, y + 1, R[0]);
-  L.set(x, y + 1, R[0]);
-  L.set(x, y, R[3]);
-  L.set(x - 1, y, R[5]);
-  L.set(x, y - 1, R[5]);
-  L.set(x - 1, y - 1, R[6]);
-};
-var hexBolt = (L, x, y, S, D) => {
-  L.set(x - 1, y - 1, S[5]);
-  L.set(x, y - 1, S[4]);
-  L.set(x + 1, y - 1, S[3]);
-  L.set(x - 1, y, S[4]);
-  L.set(x, y, S[2]);
-  L.set(x + 1, y, S[2]);
-  L.set(x - 1, y + 1, S[3]);
-  L.set(x, y + 1, S[2]);
-  L.set(x + 1, y + 1, S[1]);
-  L.set(x + 2, y + 2, D);
-};
-var tw = (s, sc = 1) => (String(s).length * 4 - 1) * sc;
-var stencil = (L, s, x, y, sc, c) => glyphs(String(s), x, y, (px, py) => L.set(px, py, c), sc);
-function ditherMask(env, lv) {
-  const tile = env.createCanvas(4, 4), tx = tile.getContext("2d"), im = tx.createImageData(4, 4);
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (BAYER[y][x] < lv) im.data[(y * 4 + x) * 4 + 3] = 255;
-  tx.putImageData(im, 0, 0);
-  const m = env.createCanvas(W, H), mx = m.getContext("2d");
-  mx.fillStyle = mx.createPattern(tile, "repeat");
-  mx.fillRect(0, 0, W, H);
-  return m;
-}
-function palOf(k) {
-  const K = KIT_STYLE[k] || KIT_STYLE.cockpit6, h = (r) => r.map(hex2);
-  const HH = h(K.H), B = K.body === "M" ? [HH[0], HH[2], HH[3], HH[4], HH[5], HH[6], hex2(K.FR[3])] : h(K[K.body]);
-  return { K, H: HH, FR: h(K.FR), S: h(K.S), B, HAZ: ENTRY[k].haz.map(hex2), paint: hex2(K.paint), light: hex2(ENTRY[k].light) };
-}
-function paintHull(k, O) {
-  const P = palOf(k), L = layer(), D = P.H[0], bolt = P.K.bolt === "rivet" ? (x, y) => rivet(L, x, y, P.FR) : (x, y) => hexBolt(L, x, y, P.S, D);
-  const field = new Float32Array(W * H), nx = new Float32Array(W * H), ny = new Float32Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, d = O.sd(x + 0.5, y + 0.5);
-    field[i] = d;
-    nx[i] = O.sd(x + 1.5, y + 0.5) - O.sd(x - 0.5, y + 0.5);
-    ny[i] = O.sd(x + 0.5, y + 1.5) - O.sd(x + 0.5, y - 0.5);
-  }
-  const step = (v) => v > 0.35 ? 2 : v > -0.35 ? 1 : 0;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, d = field[i];
-    if (d < 0) continue;
-    const l = Math.hypot(nx[i], ny[i]) || 1, lit = -(nx[i] / l * LV3[0] + ny[i] / l * LV3[1]);
-    if (d < 1.2) L.set(x, y, D);
-    else if (d < 3.2) L.set(x, y, [P.S[2], P.S[4], P.S[6]][step(lit)]);
-    else if (d < RIM - 1.5) L.set(x, y, ramp2(P.S.slice(2, 6), 0.55 - lit * 0.25 - y / 900, x, y));
-    else if (d < RIM - 0.4) L.set(x, y, [P.S[1], P.S[3], P.S[5]][step(-lit)]);
-    else if (d < RIM + 0.8) L.set(x, y, D);
-    else if (d < RIM + 6) L.set(x, y, (x + y) % 12 < 6 ? ramp2(P.HAZ.slice(1), 0.7 - y / 600, x, y) : P.HAZ[0]);
-    else if (d < RIM + 7) L.set(x, y, D);
-    else {
-      let c = ramp2(P.FR.slice(1, 6), 0.78 - y / 520 - Math.abs(x - CX) / 1100, x, y);
-      if (y > 196 && y < 207) c = ramp2(P.HAZ, 0.9 - (y - 196) / 14, x, y);
-      if (y === 196) c = P.HAZ[2];
-      L.set(x, y, c);
-    }
-  }
-  const clear = (x, y) => field[y * W + x] > RIM + 9;
-  for (const sy of [22, 114, 222]) for (let x = 0; x < W; x++) if (clear(x, sy)) {
-    L.set(x, sy, P.FR[1]);
-    L.set(x, sy + 1, P.FR[5]);
-    if (x % 16 === 6 && clear(x, sy + 5)) bolt(x, sy + 5);
-  }
-  for (const sx of [54, 346]) for (let y = 0; y < H; y++) if (clear(sx, y)) {
-    L.set(sx, y, P.FR[1]);
-    L.set(sx + 1, y, P.FR[5]);
-    if (y % 16 === 8) bolt(sx + 5, y);
-  }
-  {
-    const placed = [];
-    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-      const d = field[y * W + x];
-      if (Math.abs(d - (RIM - 1.5 + 3.2) / 2) > 0.5) continue;
-      if (placed.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < 300)) continue;
-      placed.push([x, y]);
-      bolt(x, y);
-    }
-  }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const d = field[y * W + x];
-    if (d >= 0 || d < -5) continue;
-    const top = ny[y * W + x] < -0.3 || nx[y * W + x] < -0.3;
-    if (top && dz4(x, y) < 0.55) L.set(x, y, D);
-  }
-  const name = SHIPS[k].name.toUpperCase();
-  stencil(L, name, 16, 36, 2, P.paint);
-  stencil(L, ENTRY[k].bay, 400 - 16 - tw(ENTRY[k].bay), 36, 1, P.paint);
-  for (let y = 120; y < 178; y++) for (let x = 322; x < 356; x++) L.set(x, y, x === 322 || y === 120 ? P.S[5] : x === 355 || y === 177 ? D : ramp2(P.S.slice(1, 5), 0.6 - (y - 120) / 120, x, y));
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) L.set(328 + c * 8 + i, 144 + r * 9 + j, j === 3 || i === 5 ? D : P.S[i === 0 || j === 0 ? 6 : 4]);
-  return { L, field };
-}
-function paintCorridor(k, phase = 0, L = layer(), y0 = 0, y1 = H) {
-  const P = palOf(k), E = ENTRY[k], D = P.H[0], FX = 36, FY = 28, VY = 146, B = P.B, light = P.light, warm = mix(B[5], light, 0.5);
-  for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) {
-    const dx = x + 0.5 - CX, dy = y + 0.5 - VY, sx = Math.abs(dx) / FX, sy = Math.abs(dy) / FY, s = Math.max(sx, sy);
-    if (s <= 1) {
-      const inner = Math.abs(dx) < FX - 6 && Math.abs(dy) < FY - 4;
-      L.set(x, y, inner ? ramp2([D, P.H[1], P.H[2]], 0.5 - dy / 60, x, y) : ramp2(B.slice(1, 5), 0.5, x, y));
-      continue;
-    }
-    const z = Math.log(s) * 3.4 - phase, rib = (z % 1 + 1) % 1, near = Math.min(1, (s - 1) / 4), wall = sx >= sy;
-    let c;
-    if (rib < 0.07 || rib > 0.97) c = rib < 0.035 ? B[5] : D;
-    else if (wall) {
-      const v = dy / (FY * s);
-      c = ramp2(B.slice(1, 6), 0.3 + near * 0.35 - Math.abs(v) * 0.15, x, y);
-      if (Math.abs(Math.abs(v) - 0.72) < 0.02 || Math.abs(rib - 0.1) < 0.02 || Math.abs(rib - 0.94) < 0.02) c = B[1];
-      if (E.lamps === "wall" && Math.abs(v + 0.4) < 0.1 && Math.abs(rib - 0.5) < 0.08) c = light;
-      if (E.lamps === "sconce" && Math.abs(v + 0.25) < 0.1 && Math.abs(rib - 0.5) < 0.05) c = light;
-      if (E.lamps === "sconce" && Math.abs(v + 0.25 + 0.2) < 0.18 && Math.abs(rib - 0.5) < 0.12 && dz4(x, y) < 0.4) c = warm;
-      if (E.lamps === "work" && (Math.abs(v - 0.3) < 0.035 || Math.abs(v - 0.45) < 0.035)) c = ramp2(P.S.slice(2, 6), 0.7 - (v - 0.3) * 4, x, y);
-      if (E.lamps === "strip" && v < -0.55 && dz4(x, y) < 0.3 * (1 + v)) c = warm;
-    } else if (dy < 0) {
-      const h = dx / (FX * s);
-      c = ramp2(B.slice(0, 4), 0.35 + near * 0.3, x, y);
-      if (E.lamps === "strip" && Math.abs(h) < 0.16) c = rib > 0.15 && rib < 0.85 ? light : B[2];
-      if (E.lamps === "work" && Math.abs(Math.abs(h) - 0.75) < 0.1 && Math.abs(rib - 0.5) < 0.1) c = light;
-      if (E.lamps === "wall" && Math.abs(h) < 0.5 && Math.round(h * 10) & 1) c = B[1];
-    } else {
-      const h = dx / (FX * s);
-      c = ramp2(B.slice(0, 4), 0.3 + near * 0.35, x, y);
-      if (E.lamps === "sconce" && Math.abs(h) < 0.6) c = ramp2([[40, 8, 12], [80, 16, 22], [120, 30, 34], [150, 50, 44]], 0.4 + near * 0.4, x, y);
-      else if ((Math.round(h * 12) + 100) % 2 === 0) c = B[0];
-    }
-    const glow = E.lamps === "work" ? 0.18 : 0.1;
-    if (dz4(x, y) < glow) c = mix(c, light, 0.3);
-    L.set(x, y, c);
-  }
-  return L;
-}
-function paintVestibule(k) {
-  const P = palOf(k), E = ENTRY[k], L = layer(), D = P.H[0], B = P.B, light = P.light, warm = mix(B[5], light, 0.5), VY = 146, WT = 62, WB = 232, RIB = 58, RX0 = 200 - RIB * 2.5;
-  const ribAt = (x) => {
-    const r = ((x - RX0) % RIB + RIB) % RIB;
-    return r < 3 ? r : -1;
-  };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let c;
-    if (y >= WT && y < WB) {
-      const v = (y - WT) / (WB - WT), r = ribAt(x);
-      c = ramp2(B.slice(1, 6), 0.62 - v * 0.38, x, y);
-      if (Math.abs(v - 0.3) < 6e-3 || Math.abs(v - 0.74) < 6e-3) c = B[1];
-      if ((x - RX0 + RIB * 10) % RIB === RIB >> 1 && v > 0.3 && v < 0.74) c = B[1];
-      if (E.lamps === "work" && (Math.abs(v - 0.8) < 0.012 || Math.abs(v - 0.86) < 0.012)) c = ramp2(P.S.slice(2, 6), 0.7 - (v - 0.8) * 6, x, y);
-      if (E.lamps === "sconce" && v > 0.74) c = ramp2([[60, 30, 20], [90, 50, 30], [120, 70, 40]], 0.4 + (1 - v) * 1.5, x, y);
-      if (Math.abs(v - 0.62) < 0.012) c = P.S[5];
-      else if (Math.abs(v - 0.62 - 0.018) < 6e-3) c = P.S[2];
-      if (r >= 0) c = r === 0 ? B[5] : r === 1 ? B[3] : D;
-      if (dz4(x, y) < 0.06) c = mix(c, light, 0.25);
-    } else {
-      const up = y < WT, edge = up ? WT : WB, q = (y - VY) / (edge - VY), xw = 200 + (x - 200) / q, near = Math.min(1, Math.abs(y - edge) / 60), r = ribAt(xw);
-      c = up ? ramp2(B.slice(0, 4), 0.55 - near * 0.4, x, y) : ramp2(B.slice(0, 4), 0.5 - near * 0.25, x, y);
-      if (!up && E.lamps === "sconce" && Math.abs(y - WB - 20) < 14) c = ramp2([[40, 8, 12], [80, 16, 22], [120, 30, 34], [150, 50, 44]], 0.6 - near * 0.4, x, y);
-      else if (!up && (Math.round((y - WB) / (1 + near * 4)) & 1) === 0 && near > 0.05) c = mix(c, B[0], 0.5);
-      if (up && E.lamps === "strip" && Math.abs(y - WT + 10) < 4) c = ribAt(xw) < 0 ? light : B[2];
-      if (r >= 0) c = r === 0 ? B[4] : D;
-    }
-    if (y >= WT - 1 && y <= WT) c = D;
-    if (y >= WB && y <= WB + 1) c = D;
-    L.set(x, y, c);
-  }
-  for (let i = -3; i < 4; i++) {
-    const lx = Math.round(RX0 + RIB * (i + 0.5)), ly = E.lamps === "sconce" ? WT + 52 : WT + 30;
-    if (lx < 4 || lx > W - 4) continue;
-    if (E.lamps === "wall" || E.lamps === "sconce") {
-      for (let y = -9; y <= 9; y++) for (let x = -10; x <= 10; x++) {
-        const d = Math.hypot(x, y * 1.3) / 11;
-        if (d < 1 && dz4(lx + x, ly + y) < (1 - d) * 0.5) L.set(lx + x, ly + y, warm);
-      }
-      for (let y = -3; y <= 3; y++) for (let x = -2; x <= 2; x++) L.set(lx + x, ly + y, Math.abs(x) === 2 || Math.abs(y) === 3 ? D : light);
-    }
-    if (E.lamps === "work") {
-      for (let x = -5; x <= 5; x++) {
-        L.set(lx + x, WT + 4, D);
-        L.set(lx + x, WT + 5, light);
-      }
-      for (let y = 6; y < 26; y++) for (let x = -14; x <= 14; x++) if (Math.abs(x) < 6 + y * 0.4 && dz4(lx + x, WT + y) < 0.22 * (1 - y / 26)) L.set(lx + x, WT + y, warm);
-    }
-  }
-  const lk = Math.round(RX0 + RIB * 0.5) - 12;
-  for (let y = WT + 70; y < WB - 6; y++) for (let x = lk; x < lk + 24; x++) L.set(x, y, x === lk || y === WT + 70 ? P.S[5] : x === lk + 23 || y === WB - 7 ? D : ramp2(P.S.slice(1, 5), 0.6 - (y - WT) / 300, x, y));
-  for (let y = WT + 76; y < WT + 96; y += 4) for (let x = lk + 4; x < lk + 20; x++) L.set(x, y, D);
-  const sx = 214, sy = WT + 10, sw = 80, sh = 14;
-  for (let y = sy; y < sy + sh; y++) for (let x = sx; x < sx + sw; x++) L.set(x, y, x === sx || y === sy || x === sx + sw - 1 || y === sy + sh - 1 ? D : P.HAZ[1]);
-  stencil(L, "COCKPIT", sx + 6, sy + 4, 1, P.HAZ[0]);
-  for (let i = 0; i < 5; i++) for (let j = i - 4; j <= 4 - i; j++) L.set(sx + sw - 10 + i, sy + 7 + j, P.HAZ[0]);
-  for (let x = sx + sw - 16; x < sx + sw - 10; x++) {
-    L.set(x, sy + 6, P.HAZ[0]);
-    L.set(x, sy + 7, P.HAZ[0]);
-    L.set(x, sy + 8, P.HAZ[0]);
-  }
-  const ax = 120;
-  stencil(L, "AFT", ax + 8, sy + 4, 1, B[1]);
-  for (let i = 0; i < 5; i++) for (let j = -i; j <= i; j++) L.set(ax + i, sy + 7 + j, B[1]);
-  stencil(L, String(E.bay || "").split(" ").pop(), 200 - 4, WB - 22, 2, B[1]);
-  return L;
-}
-function createDoor(env, k) {
-  const E = ENTRY[k], type = E.door, O = OPENING[type], P = palOf(k), D = P.H[0], hull = paintHull(k, O), field = hull.field;
-  const hullCv = toCanvas(env, hull.L), corrCv = toCanvas(env, paintCorridor(k)), vestCv = toCanvas(env, paintVestibule(k)), inside = (x, y) => field[y * W + x] < 0.5;
-  const leaf = (pick3, paint) => {
-    const L = layer();
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y) && pick3(x, y)) L.set(x, y, paint(x, y));
-    return L;
-  };
-  const plate = (x, y, R2) => ramp2(R2.slice(1, 6), 0.68 - (y - O.box[1]) / 520 - Math.abs(x - CX) / 900, x, y);
-  const parts = {};
-  if (type === "plug") {
-    const L = leaf(() => true, (x, y) => plate(x, y, P.S));
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (!inside(x, y)) continue;
-      const d = field[y * W + x];
-      if (d > -3) L.set(x, y, d > -1.5 ? D : P.S[6]);
-      else if (Math.abs(d + 18) < 0.6) L.set(x, y, P.S[1]);
-      else if (Math.abs(d + 19) < 0.6) L.set(x, y, P.S[5]);
-    }
-    for (let y = 70; y < 120; y++) for (let x = 172; x < 228; x++) {
-      const r = Math.hypot((x - 200) / 26, (y - 95) / 22);
-      if (r < 1) L.set(x, y, r > 0.82 ? y < 95 ? P.S[1] : P.S[5] : ramp2([[8, 14, 28], [20, 36, 60], [44, 72, 104]], 0.6 - (y - 70) / 70, x, y));
-      else if (r < 1.1) L.set(x, y, D);
-    }
-    for (let a = 0; a < 6.28; a += 0.01) {
-      for (const rr of [16, 17]) L.set(Math.round(200 + Math.cos(a) * rr), Math.round(176 + Math.sin(a) * rr), rr === 16 ? P.S[6] : D);
-    }
-    for (let i = -16; i < 17; i++) {
-      L.set(200 + i, 176, P.S[5]);
-      L.set(200, 176 + i, P.S[5]);
-    }
-    parts.slab = toCanvas(env, L);
-  } else if (type === "blast") {
-    const seam = (y) => {
-      const t = ((y - O.box[1]) % 20 + 20) % 20 / 20;
-      return CX + Math.round((t < 0.5 ? t * 2 : 2 - t * 2) * 8 - 4);
-    };
-    const paint = (x, y) => {
-      const sx = seam(y), i = Math.abs(x - sx);
-      if (i < 1) return D;
-      if (i < 10) return (y - O.box[1] + i) % 12 < 6 ? ramp2(P.HAZ.slice(1), 0.75 - i / 24, x, y) : P.HAZ[0];
-      if (i < 11) return D;
-      if ((y - O.box[1]) % 58 === 40) return P.S[5];
-      if ((y - O.box[1]) % 58 === 41) return D;
-      return plate(x, y, P.S);
-    };
-    parts.left = toCanvas(env, leaf((x, y) => x < seam(y), paint));
-    parts.right = toCanvas(env, leaf((x, y) => x >= seam(y), paint));
-    parts.bars = [112, 186];
-  } else if (type === "double") {
-    const paint = (x, y) => {
-      const left = x < CX, ex = left ? x - 118 : 282 - x, d = field[y * W + x];
-      if (Math.abs(x - CX) < 1) return D;
-      if (d > -3) return d > -1.5 ? D : P.S[5];
-      if (d > -9 && d < -6) return ramp2(P.S.slice(3, 7), 0.6 - y / 600, x, y);
-      const px = left ? 159 : 241, r = Math.hypot((x - px) / 18, (y - 120) / 18);
-      if (r < 1) return r > 0.8 ? y < 120 ? P.S[3] : P.S[6] : ramp2([[30, 20, 10], [80, 56, 24], [160, 120, 60]], 0.6 - (y - 102) / 50, x, y);
-      if (y > 150 && y < 240 && ex > 14 && ex < 68 && (y === 151 || y === 239 || ex === 15 || ex === 67)) return P.S[4];
-      return plate(x, y, P.FR);
-    };
-    parts.left = toCanvas(env, leaf((x) => x < CX, paint));
-    parts.right = toCanvas(env, leaf((x) => x >= CX, paint));
-  }
-  const IX = 87, IY = 37, IS = 226, IR = 113, TAU = Math.PI * 2, BL = P.S.slice(1, 6);
-  const iris = type === "iris", IRIS_N = 24, irisFrames = [], irisIm = iris ? env.createCanvas(IS, IS).getContext("2d").createImageData(IS, IS) : null;
-  const polar = [];
-  if (iris) for (let y = IY; y < IY + IS; y++) for (let x = IX; x < IX + IS; x++) {
-    const dx = x + 0.5 - CX, dy = y + 0.5 - CY, d = Math.hypot(dx, dy);
-    if (d < IR) polar.push({ o: ((y - IY) * IS + (x - IX)) * 4, d, a0: Math.atan2(dy, dx) + (1 - d / IR) * 1.3, z: dz4(x, y) });
-  }
-  function paintIris(u) {
-    const d8 = irisIm.data, rr = IR * u, tw0 = u * 1.1;
-    d8.fill(0);
-    for (const q of polar) {
-      if (q.d < rr) continue;
-      const turns = (q.a0 + tw0) / TAU * 8, f = (turns % 1 + 1) % 1, idx = Math.floor((turns % 8 + 8) % 8);
-      let c;
-      if (q.d - rr < 1.5) c = P.S[6];
-      else if (f < 0.05) c = D;
-      else if (f < 0.1) c = P.S[5];
-      else {
-        const t = Math.max(0, Math.min(1, 0.35 + (idx & 1) * 0.25 + (1 - q.d / IR) * 0.2 - f * 0.15)) * (BL.length - 1), lo = Math.floor(t);
-        c = BL[Math.min(BL.length - 1, lo + (q.z < t - lo ? 1 : 0))];
-      }
-      d8[q.o] = c[0];
-      d8[q.o + 1] = c[1];
-      d8[q.o + 2] = c[2];
-      d8[q.o + 3] = 255;
-    }
-    const cv = env.createCanvas(IS, IS);
-    cv.getContext("2d").putImageData(irisIm, 0, 0);
-    return cv;
-  }
-  const irisFrame = (i) => irisFrames[i] || (irisFrames[i] = paintIris(i / IRIS_N));
-  const rim = [];
-  for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) {
-    const d = field[y * W + x];
-    if (d > -1 && d < 1.5) rim.push([x, y]);
-  }
-  let seed = 4711;
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const puffs = Array.from({ length: 30 }, () => {
-    const [x, y] = rim[rnd() * rim.length | 0];
-    return { x, y, tb: VENT[type][0] + rnd() * (VENT[type][1] - VENT[type][0]), vx: (x - CX) * 0.15 + (rnd() - 0.5) * 20, vy: -12 - rnd() * 20, life: 0.9 + rnd() * 0.9 };
-  });
-  const masks = [], mask = (lv) => masks[lv] || (masks[lv] = ditherMask(env, lv));
-  const moveAt = DOOR_EVENTS[type].find((e) => e[1] === "move")[0];
-  const lightsOut = (t) => {
-    const a = t - moveAt - 0.15;
-    if (a < 0) return 13;
-    const F = [[0.08, 4], [0.16, 12], [0.22, 2], [0.32, 9], [0.4, 0], [0.46, 5]];
-    for (const [until, lv] of F) if (a < until) return lv;
-    return 0;
-  };
-  const R = (c, col, x, y, w, h) => {
-    c.fillStyle = col;
-    c.fillRect(x, y, w, h);
-  };
-  const css4 = (c) => "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
-  const walk = [corrCv], job = { i: 1, y: 0, L: null };
-  function prepare(rows = 24) {
-    while (rows > 0 && job.i < WALK) {
-      if (!job.L) job.L = layer();
-      const y1 = Math.min(H, job.y + rows);
-      paintCorridor(k, job.i / WALK, job.L, job.y, y1);
-      rows -= y1 - job.y;
-      job.y = y1;
-      if (job.y >= H) {
-        walk[job.i] = toCanvas(env, job.L);
-        job.i++;
-        job.y = 0;
-        job.L = null;
-      }
-    }
-    return job.i >= WALK;
-  }
-  return {
-    /** Paint up to `rows` rows of the walk; true once every step of it is ready. */
-    prepare,
-    get walkReady() {
-      return job.i >= WALK;
-    },
-    /** Paint one more step of the door's own opening ahead of time (the iris); true when there is nothing left to paint. */
-    warm() {
-      if (!iris) return true;
-      for (let i = 0; i < IRIS_N; i++) if (!irisFrames[i]) {
-        irisFrame(i);
-        return false;
-      }
-      return true;
-    },
-    /** The corridor `ribs` ribs further in (wraps), or null while the walk is still being painted. */
-    walkAt(ribs) {
-      if (job.i < WALK) return null;
-      const f = (ribs % 1 + 1) % 1;
-      return walk[Math.floor(f * WALK) % WALK];
-    },
-    type,
-    events: DOOR_EVENTS[type],
-    length: Math.max(...DOOR_EVENTS[type].map((e) => e[0])),
-    /** The doorway's centre (where the corridor's far end is). */
-    centre: { x: CX, y: CY },
-    box: O.box,
-    hull: hullCv,
-    corridor: corrCv,
-    vestibule: vestCv,
-    /** The door t seconds into opening: behind it the far wall of her corridor (close), the door, hull and frame, steam, the lamp. */
-    draw(c, t) {
-      c.drawImage(vestCv, 0, 0);
-      const lv = lightsOut(t);
-      if (lv) c.drawImage(mask(lv), 0, 0);
-      this.front(c, t);
-    },
-    /** Everything in front of the corridor: the door, the hull and frame, steam, the lamp (the doorway left clear). */
-    front(c, t) {
-      if (type === "plug") {
-        const p = ease((t - 0.5) / 0.3), s = ease((t - 0.85) / 1.15) * 200, k2 = 1 - 8 * p / O.box[3];
-        c.drawImage(parts.slab, 0, 0, W, H, Math.round(CX - CX * k2 - s), Math.round(CY - CY * k2), Math.round(W * k2), Math.round(H * k2));
-      } else if (type === "blast") {
-        const g = t < 0.9 ? 0 : t < 1 ? 3 * ease((t - 0.9) / 0.1) : 3 + 104 * ease((t - 1) / 1), b = ease(t / 0.45);
-        c.drawImage(parts.left, -Math.round(g), 0);
-        c.drawImage(parts.right, Math.round(g), 0);
-        if (g < 1) for (const y of parts.bars) {
-          const x = CX - 26 - Math.round(b * 24);
-          R(c, css4(D), x - 1, y - 5, 46, 11);
-          R(c, css4(P.S[4]), x, y - 4, 44, 9);
-          R(c, css4(P.S[6]), x, y - 4, 44, 1);
-          R(c, css4(P.S[1]), x, y + 3, 44, 1);
-          R(c, css4(P.HAZ[1]), x + 40, y - 1, 3, 3);
-        }
-      } else if (type === "iris") {
-        const i = Math.round(ease((t - 0.6) / 1.2) * IRIS_N);
-        if (i < IRIS_N) c.drawImage(irisFrame(i), IX, IY);
-      } else if (type === "double") {
-        const a = ease((t - 0.55) / 1.2), w = Math.max(6, Math.round(82 * Math.cos(a * 1.35))), dark2 = Math.round(a * 10);
-        c.drawImage(parts.left, 118, 0, 82, H, 118, 0, w, H);
-        c.drawImage(parts.right, 200, 0, 82, H, 282 - w, 0, w, H);
-        if (dark2) for (const x0 of [118, 282 - w]) c.drawImage(mask(dark2), x0, 36, w, 230, x0, 36, w, 230);
-      }
-      c.drawImage(hullCv, 0, 0);
-      for (const p of puffs) {
-        const age = t - p.tb;
-        if (age < 0 || age > p.life) continue;
-        const a = Math.min(1, (1 - age / p.life) * 1.3), r = Math.min(16, 4 + age * 18), x0 = p.x + p.vx * age, y0 = p.y + p.vy * age;
-        for (let y = Math.floor(y0 - r); y <= y0 + r; y++) for (let x = Math.floor(x0 - r); x <= x0 + r; x++) {
-          const q = Math.hypot(x - x0, y - y0) / r;
-          if (q > 1) continue;
-          const v = a * (1 - q * q);
-          if (dz4(x, y) < v) R(c, v > 0.45 ? "#eef4f8" : v > 0.22 ? "#b8c4d0" : "#7a8696", x, y, 1, 1);
-        }
-      }
-      const done = DOOR_EVENTS[type].find((e) => e[1] === "move")[0], lamp = t < 0.05 ? "#a01c10" : t < done ? "#ffb030" : "#5aff7a";
-      R(c, css4(D), 186, 4, 28, 12);
-      R(c, css4(P.S[2]), 187, 5, 26, 10);
-      R(c, lamp, 189, 7, 22, 6);
-      R(c, "#ffffff", 190, 7, 6, 1);
-      R(c, t < done ? "#ff3a28" : "#5aff7a", 330, 128, 18, 8);
-    }
-  };
+  for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) if (dz5(px, py) < a) ctx.fillRect(px, py, 1, 1);
 }
 
 // src/entry.js
 var hex3 = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-var dz5 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
-var ramp3 = (r, t, x, y) => {
+var dz6 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+var ramp4 = (r, t, x, y) => {
   t = Math.max(0, Math.min(1, t)) * (r.length - 1);
   const b = Math.floor(t);
-  return r[Math.min(r.length - 1, b + (dz5(x, y) < t - b ? 1 : 0))];
+  return r[Math.min(r.length - 1, b + (dz6(x, y) < t - b ? 1 : 0))];
 };
 var tw2 = (s, sc = 1) => (String(s).length * 4 - 1) * sc;
 var ease2 = (t) => {
@@ -4957,7 +5692,7 @@ function shape(k) {
   const dx = Math.round(X0 + DOOR_U * LEN), dt = top(dx), db = bot(dx), dh = Math.round((db - dt) * 0.6), door = { x: dx - 13, y: Math.round(dt + (db - dt) * 0.2), w: 26, h: dh };
   return { E, top, bot, door, panes: E.panes.map((p) => p.map(pt)), parts: (E.parts || []).map((q) => ({ ...q, p: q.p.map(pt) })) };
 }
-var inPoly = (P, x, y) => {
+var inPoly2 = (P, x, y) => {
   let c = false;
   for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
     const [xi, yi] = P[i], [xj, yj] = P[j];
@@ -5017,12 +5752,12 @@ var stencil2 = (L, s, x, y, sc, c) => glyphs(String(s), x, y, (px, py) => L.set(
 function paintHangar(L) {
   let seed = 91;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) L.set(x, y, y < FLOOR ? ramp3(DECK.slice(1, 5), 0.25 + y / 520 - Math.abs(x - 200) / 1400, x, y) : ramp3(DECK.slice(0, 5), 0.55 - (y - FLOOR) / 160, x, y));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) L.set(x, y, y < FLOOR ? ramp4(DECK.slice(1, 5), 0.25 + y / 520 - Math.abs(x - 200) / 1400, x, y) : ramp4(DECK.slice(0, 5), 0.55 - (y - FLOOR) / 160, x, y));
   for (let y = 40; y < FLOOR; y += 48) for (let x = 0; x < W; x++) {
     L.set(x, y, DECK[0]);
     L.set(x, y + 1, DECK[4]);
   }
-  for (const gx of [20, 120, 280, 380]) for (let y = 0; y < FLOOR; y++) for (let i = 0; i < 12; i++) L.set(gx - 6 + i, y, i === 0 || i === 11 ? DECK[0] : ramp3(DECK.slice(2, 7), 0.9 - i / 14, gx + i, y));
+  for (const gx of [20, 120, 280, 380]) for (let y = 0; y < FLOOR; y++) for (let i = 0; i < 12; i++) L.set(gx - 6 + i, y, i === 0 || i === 11 ? DECK[0] : ramp4(DECK.slice(2, 7), 0.9 - i / 14, gx + i, y));
   for (const gx of [20, 120, 280, 380]) for (let y = 10; y < FLOOR; y += 22) rivet2(L, gx, y, DECK);
   const WARM = [[58, 52, 44], [92, 82, 64], [140, 124, 92], [210, 190, 140]];
   for (const lx of [70, 200, 330]) {
@@ -5037,7 +5772,7 @@ function paintHangar(L) {
       const w = 12 + (y - 12) * 0.85;
       for (let x = Math.floor(lx - w); x <= lx + w; x++) {
         const e = Math.abs(x - lx) / w, a = 0.34 * (1 - (y - 12) / (FLOOR + 30)) * (1 - e * e * e);
-        if (dz5(x, y) < a) {
+        if (dz6(x, y) < a) {
           const c = L.get(x, y);
           if (c) L.set(x, y, a > 0.27 ? WARM[2] : a > 0.17 ? WARM[1] : WARM[0]);
         }
@@ -5045,7 +5780,7 @@ function paintHangar(L) {
     }
     for (let y = FLOOR + 2; y < H; y++) for (let x = lx - 70; x < lx + 70; x++) {
       const q = ((x - lx) / 70) ** 2 + ((y - FLOOR - 22) / 26) ** 2;
-      if (q < 1 && dz5(x, y) < 0.55 * (1 - q)) L.set(x, y, q < 0.3 ? WARM[1] : WARM[0]);
+      if (q < 1 && dz6(x, y) < 0.55 * (1 - q)) L.set(x, y, q < 0.3 ? WARM[1] : WARM[0]);
     }
   }
   for (let x = 0; x < W; x++) {
@@ -5066,7 +5801,7 @@ function paintShip(L, k) {
   const P = pal(k), S = shape(k), { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM = P.S;
   for (let y = FLOOR + 6; y < FLOOR + 22; y++) for (let x = X0 - 10; x < X0 + LEN + 6; x++) {
     const q = Math.abs((x - (X0 + LEN / 2)) / (LEN * 0.55)) ** 2 + ((y - FLOOR - 12) / 9) ** 2;
-    if (q < 1 && dz5(x, y) < 0.7 - q * 0.5) L.set(x, y, DECK[0]);
+    if (q < 1 && dz6(x, y) < 0.7 - q * 0.5) L.set(x, y, DECK[0]);
   }
   for (const u of [0.22, 0.74]) gear(L, Math.round(X0 + u * LEN), Math.round(bot(Math.round(X0 + u * LEN))), P, u < 0.5 ? -1 : 1);
   umbilical(L, Math.round(X0 + 0.12 * LEN), bot, P);
@@ -5092,10 +5827,10 @@ function paintShip(L, k) {
   const fill = (pn, R, after) => {
     const xs = pn.map((p) => p[0]), ys = pn.map((p) => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
     for (let y = Math.floor(y0) - 1; y <= Math.ceil(y1) + 1; y++) for (let x = Math.floor(Math.min(...xs)) - 1; x <= Math.ceil(Math.max(...xs)) + 1; x++) {
-      if (inPoly(pn, x + 0.5, y + 0.5)) {
-        const lit = !inPoly(pn, x + 0.5, y - 1.5) ? 0.95 : !inPoly(pn, x - 1.5, y + 0.5) ? 0.8 : !inPoly(pn, x + 0.5, y + 2.5) || !inPoly(pn, x + 2.5, y + 0.5) ? 0.12 : 0.62 - (y - y0) / ((y1 - y0 + 1) * 2.2);
-        L.set(x, y, ramp3(R.slice(1, 7), lit, x, y));
-      } else if (!after && (inPoly(pn, x + 1.5, y + 0.5) || inPoly(pn, x - 0.5, y + 0.5) || inPoly(pn, x + 0.5, y + 1.5) || inPoly(pn, x + 0.5, y - 0.5))) L.set(x, y, D);
+      if (inPoly2(pn, x + 0.5, y + 0.5)) {
+        const lit = !inPoly2(pn, x + 0.5, y - 1.5) ? 0.95 : !inPoly2(pn, x - 1.5, y + 0.5) ? 0.8 : !inPoly2(pn, x + 0.5, y + 2.5) || !inPoly2(pn, x + 2.5, y + 0.5) ? 0.12 : 0.62 - (y - y0) / ((y1 - y0 + 1) * 2.2);
+        L.set(x, y, ramp4(R.slice(1, 7), lit, x, y));
+      } else if (!after && (inPoly2(pn, x + 1.5, y + 0.5) || inPoly2(pn, x - 0.5, y + 0.5) || inPoly2(pn, x + 0.5, y + 1.5) || inPoly2(pn, x + 0.5, y - 0.5))) L.set(x, y, D);
     }
   };
   for (const q of S.parts) if (!q.armour) fill(q.p, P[q.c], false);
@@ -5104,9 +5839,9 @@ function paintShip(L, k) {
     for (let y = Math.floor(t0); y <= Math.ceil(b0); y++) {
       if (y < t0 - 0.5 || y > b0 + 0.5) continue;
       const v = (y - t0) / Math.max(1, b0 - t0);
-      let c = ramp3(HULL.slice(1, 7), 0.98 - Math.abs(v - 0.2) * 1.15 - (x - X0) / (LEN * 6), x, y);
-      if (v > 0.84) c = ramp3(TRIM.slice(0, 4), 0.7 - (v - 0.84) * 4, x, y);
-      if (v > 0.55 && v < 0.62) c = ramp3(P.HAZ, 0.85 - (v - 0.55) * 8, x, y);
+      let c = ramp4(HULL.slice(1, 7), 0.98 - Math.abs(v - 0.2) * 1.15 - (x - X0) / (LEN * 6), x, y);
+      if (v > 0.84) c = ramp4(TRIM.slice(0, 4), 0.7 - (v - 0.84) * 4, x, y);
+      if (v > 0.55 && v < 0.62) c = ramp4(P.HAZ, 0.85 - (v - 0.55) * 8, x, y);
       if (v > 0.54 && v <= 0.55) c = P.HAZ[2];
       L.set(x, y, c);
     }
@@ -5117,7 +5852,7 @@ function paintShip(L, k) {
   for (const q of S.parts) if (q.armour) {
     const hb = (xx, yy) => yy >= top(xx) && yy <= bot(xx);
     const xs = q.p.map((p) => p[0]), ys = q.p.map((p) => p[1]);
-    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) if (inPoly(q.p, x + 0.5, y + 0.5) && hb(x, y)) L.set(x, y, x % 22 === 0 ? D : ramp3(P.H.slice(2, 7), 0.75 - (y - Math.min(...ys)) / 40, x, y));
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) if (inPoly2(q.p, x + 0.5, y + 0.5) && hb(x, y)) L.set(x, y, x % 22 === 0 ? D : ramp4(P.H.slice(2, 7), 0.75 - (y - Math.min(...ys)) / 40, x, y));
   }
   for (let x = X0 + 30; x < X0 + LEN - 30; x += 34) for (let y = Math.round(top(x)) + 2; y < Math.round(bot(x)) - 1; y++) {
     if (P.HAZ.includes(L.get(x, y))) continue;
@@ -5131,9 +5866,9 @@ function paintShip(L, k) {
       const f = (X0 - x) / 14, r = Math.round(4 + f * 3);
       for (let i = -r; i <= r; i++) {
         const e = Math.abs(i) === r;
-        let c = e ? D : ramp3(TRIM.slice(1, 6), 0.85 - (i + r) / (r * 2.4), x, y + i);
+        let c = e ? D : ramp4(TRIM.slice(1, 6), 0.85 - (i + r) / (r * 2.4), x, y + i);
         if (!e && (x - X0) % 4 === 0) c = D;
-        if (!e && x > X0 - 4 && dz5(x, y + i) < 0.5) c = mix2(c, [150, 80, 40], 0.45);
+        if (!e && x > X0 - 4 && dz6(x, y + i) < 0.5) c = mix2(c, [150, 80, 40], 0.45);
         L.set(x, y + i, c);
       }
     }
@@ -5145,18 +5880,18 @@ function paintShip(L, k) {
   }
   for (const v of [0.3, 0.7]) {
     const y = Math.round(top(X0) + (bot(X0) - top(X0)) * v);
-    for (let x = X0 - 12; x < X0; x++) for (let i = -5; i <= 5; i++) L.set(x, y + i, Math.abs(i) === 5 ? D : x < X0 - 10 ? [120, 200, 255] : ramp3(TRIM.slice(1, 6), 0.8 - Math.abs(i) / 7, x, y + i));
+    for (let x = X0 - 12; x < X0; x++) for (let i = -5; i <= 5; i++) L.set(x, y + i, Math.abs(i) === 5 ? D : x < X0 - 10 ? [120, 200, 255] : ramp4(TRIM.slice(1, 6), 0.8 - Math.abs(i) / 7, x, y + i));
   }
   for (const pn of S.panes) {
     const xs = pn.map((p) => p[0]), ys = pn.map((p) => p[1]);
     for (let y = Math.floor(Math.min(...ys)) - 1; y <= Math.ceil(Math.max(...ys)) + 1; y++) for (let x = Math.floor(Math.min(...xs)) - 1; x <= Math.ceil(Math.max(...xs)) + 1; x++) {
-      const inn = inPoly(pn, x + 0.5, y + 0.5);
+      const inn = inPoly2(pn, x + 0.5, y + 0.5);
       if (!inn) {
-        if (inPoly(pn, x + 1.5, y + 0.5) || inPoly(pn, x - 0.5, y + 0.5) || inPoly(pn, x + 0.5, y + 1.5) || inPoly(pn, x + 0.5, y - 0.5)) L.set(x, y, D);
+        if (inPoly2(pn, x + 1.5, y + 0.5) || inPoly2(pn, x - 0.5, y + 0.5) || inPoly2(pn, x + 0.5, y + 1.5) || inPoly2(pn, x + 0.5, y - 0.5)) L.set(x, y, D);
         continue;
       }
-      L.set(x, y, ramp3([[6, 10, 20], [14, 24, 44], [30, 52, 84], [70, 110, 150]], 0.25 + (y - Math.min(...ys)) / -60 + 0.3, x, y));
-      if ((x - y) % 9 === 0 && dz5(x, y) < 0.5) L.set(x, y, [170, 210, 240]);
+      L.set(x, y, ramp4([[6, 10, 20], [14, 24, 44], [30, 52, 84], [70, 110, 150]], 0.25 + (y - Math.min(...ys)) / -60 + 0.3, x, y));
+      if ((x - y) % 9 === 0 && dz6(x, y) < 0.5) L.set(x, y, [170, 210, 240]);
     }
   }
   detail(L, k, S, P);
@@ -5182,8 +5917,8 @@ function detail(L, k, S, P) {
       if (!bare(x, y)) continue;
       const v = (y - t0) / Math.max(1, b0 - t0), row = v < 0.3 ? 0 : 1, off = row ? PW >> 1 : 0, col = Math.floor((x - X0 + off) / PW), sx = (x - X0 + off) % PW;
       const shade2 = (hash(col, row + k.length) - 0.5) * 0.14, base = 0.98 - Math.abs(v - 0.2) * 1.15 - (x - X0) / (LEN * 6) + shade2;
-      let c = ramp3(HULL.slice(1, 7), base, x, y);
-      if (v < 0.12 && v > 0.04 && dz5(x, y) < 0.35) c = HULL[6];
+      let c = ramp4(HULL.slice(1, 7), base, x, y);
+      if (v < 0.12 && v > 0.04 && dz6(x, y) < 0.35) c = HULL[6];
       if (sx === 0) c = HULL[1];
       else if (sx === 1) c = HULL[4];
       if (Math.abs(v - 0.3) < 0.5 / (b0 - t0) * 1.2) c = HULL[1];
@@ -5196,7 +5931,7 @@ function detail(L, k, S, P) {
     const t0 = top(x), b0 = bot(x), y0 = Math.round(t0 + (b0 - t0) * 0.64), y1 = Math.round(t0 + (b0 - t0) * 0.82), seg = Math.floor((x - X0 - 18) / 20), sx = (x - X0 - 18) % 20, lift = seg & 1;
     for (let y = y0 - lift; y <= y1; y++) {
       if (nearDoor(x, y, 5) || !bare(x, y) && !(L.get(x, y) && TRIM.includes(L.get(x, y)))) continue;
-      let c = ramp3(HULL.slice(1, 6), 0.62 - (y - y0) / 40 - lift * 0.08, x, y);
+      let c = ramp4(HULL.slice(1, 6), 0.62 - (y - y0) / 40 - lift * 0.08, x, y);
       if (y === y0 - lift) c = HULL[6];
       else if (y === y1) c = D;
       else if (sx === 19) c = HULL[1];
@@ -5249,11 +5984,11 @@ function detail(L, k, S, P) {
   for (const pn of S.panes) {
     const xs = pn.map((p) => p[0]), ys = pn.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) {
-      if (!inPoly(pn, x + 0.5, y + 0.5)) continue;
+      if (!inPoly2(pn, x + 0.5, y + 0.5)) continue;
       const u = (x - x0) / Math.max(1, x1 - x0), w = (y - y0) / Math.max(1, y1 - y0);
-      if (Math.abs(u - w * 0.6 - 0.15) < 0.05 && dz5(x, y) < 0.8) L.set(x, y, [200, 230, 250]);
-      else if (Math.abs(u - w * 0.6 - 0.3) < 0.03 && dz5(x, y) < 0.5) L.set(x, y, [120, 160, 200]);
-      if (w > 0.72 && dz5(x, y) < 0.3) L.set(x, y, mix2(light, [20, 30, 50], 0.6));
+      if (Math.abs(u - w * 0.6 - 0.15) < 0.05 && dz6(x, y) < 0.8) L.set(x, y, [200, 230, 250]);
+      else if (Math.abs(u - w * 0.6 - 0.3) < 0.03 && dz6(x, y) < 0.5) L.set(x, y, [120, 160, 200]);
+      if (w > 0.72 && dz6(x, y) < 0.3) L.set(x, y, mix2(light, [20, 30, 50], 0.6));
     }
   }
 }
@@ -5274,7 +6009,7 @@ function spine(L, k, S, P) {
       const c = L.get(x, t0 + j);
       if (!c || c === D) continue;
       const a = [0.72, 0.52, 0.32, 0.2][j] * f;
-      if (j < 2 || dz5(x, t0 + j) < 0.6 - j * 0.12) L.set(x, t0 + j, shade(c, a));
+      if (j < 2 || dz6(x, t0 + j) < 0.6 - j * 0.12) L.set(x, t0 + j, shade(c, a));
     }
   }
   const vw = sp.vents * 4 + 3, vx0 = Math.round((x0 + x1) / 2 - vw / 2 + (x1 - x0) * 0.08);
@@ -5286,7 +6021,7 @@ function spine(L, k, S, P) {
       if (!free(x, y)) continue;
       const r = y - yt, edgeL = hAt(x - 1) < t0 - y, edgeR = hAt(x + 1) < t0 - y;
       const tf = Math.min(2, hh - 3);
-      let c = ramp3(HULL.slice(1, 6), 0.62 - (r - tf) / hh * 0.75 - (fore ? 0.2 : 0) + (aft ? 0.08 : 0), x, y);
+      let c = ramp4(HULL.slice(1, 6), 0.62 - (r - tf) / hh * 0.75 - (fore ? 0.2 : 0) + (aft ? 0.08 : 0), x, y);
       if (r >= 1 && r <= tf) c = fore ? HULL[4] : r === 1 ? HULL[6] : HULL[5];
       else if (r === tf + 1 && tf > 0) c = HULL[2];
       else if (r === 1) c = fore ? HULL[4] : HULL[6];
@@ -5330,7 +6065,7 @@ function intake(L, k, S, P) {
       const y = yb + j, c = L.get(x, y);
       if (!c || c === D) continue;
       const a = [0.62, 0.42, 0.25][j - 1] * f;
-      if (j < 3 || dz5(x, y) < 0.5) L.set(x, y, shade(c, a));
+      if (j < 3 || dz6(x, y) < 0.5) L.set(x, y, shade(c, a));
     }
   }
   for (let x = xa; x <= xm; x++) {
@@ -5347,7 +6082,7 @@ function intake(L, k, S, P) {
         const d = xm - x;
         c = y === ya + 1 ? D : r > 0.72 ? HULL[2] : d === 2 || d === 4 ? TRIM[2] : shade(D, 0.4);
       } else {
-        c = ramp3(HULL.slice(1, 7), 0.92 - r * 0.85, x, y);
+        c = ramp4(HULL.slice(1, 7), 0.92 - r * 0.85, x, y);
         if (y === ya + 1) c = HULL[6];
         if (x === xm - mw && y > ya + 1 && y < yb) c = HULL[1];
       }
@@ -5367,7 +6102,7 @@ function gear(L, x, y0, P, lean) {
     const n = Math.max(1, Math.abs(yb - ya));
     for (let k = 0; k <= n; k++) {
       const xx = Math.round(xa + (xb - xa) * k / n), yy = Math.round(ya + (yb - ya) * k / n);
-      for (let i = -w; i <= w; i++) L.set(xx + i, yy, i === -w || i === w ? D : chrome ? i === -w + 1 ? [230, 240, 250] : i < 0 ? [170, 185, 200] : [110, 120, 135] : ramp3(T.slice(1, 6), 0.75 - (i + w) / (w * 2.6), xx + i, yy));
+      for (let i = -w; i <= w; i++) L.set(xx + i, yy, i === -w || i === w ? D : chrome ? i === -w + 1 ? [230, 240, 250] : i < 0 ? [170, 185, 200] : [110, 120, 135] : ramp4(T.slice(1, 6), 0.75 - (i + w) / (w * 2.6), xx + i, yy));
     }
   };
   strut(x, y0 + 2, x, KY - 6, 4, false);
@@ -5426,7 +6161,7 @@ function paintDoorSmall(L, k, d, P) {
     else if (inDoor(x, y, 1) && !inDoor(x, y, 0)) c = D;
     else if (inDoor(x, y, 0)) {
       const top = !inDoor(x, y - 3, 0), u = (y - d.y) / d.h, v = (x - d.x) / d.w;
-      c = ramp3(R.slice(1, 7), 0.78 - u * 0.45 - v * 0.15 - (top ? 0.35 : 0), x, y);
+      c = ramp4(R.slice(1, 7), 0.78 - u * 0.45 - v * 0.15 - (top ? 0.35 : 0), x, y);
       if (!inDoor(x - 1, y, 0) || !inDoor(x, y - 1, 0)) c = R[1];
       else if (!inDoor(x + 1, y, 0) || !inDoor(x, y + 1, 0)) c = R[5];
     }
@@ -5846,7 +6581,7 @@ function createEntry(o = {}) {
       c.fillStyle = halo;
       for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
         const r = Math.hypot(i, j);
-        if (r > 1.5 && r < 5.5 && ox + x + i + y + j & 1 && dz5(x + i, y + j) < 1.1 - r / 5) c.fillRect(ox + x + i, y + j, 1, 1);
+        if (r > 1.5 && r < 5.5 && ox + x + i + y + j & 1 && dz6(x + i, y + j) < 1.1 - r / 5) c.fillRect(ox + x + i, y + j, 1, 1);
       }
     };
     lamp(tail, Math.round(S.top(tail)) - 3, "#ff4a30", "#b02414", on2(1.2, 0.5));
@@ -5859,7 +6594,7 @@ function createEntry(o = {}) {
       const y = Math.round(S.top(X0) + (S.bot(X0) - S.top(X0)) * v), f = (Math.sin(t * 23 + v * 9) + 1) / 2;
       for (let i = 0; i < 14; i++) for (let j = -4; j <= 4; j++) {
         const a = (1 - i / (10 + f * 4)) * (1 - Math.abs(j) / 5);
-        if (a > 0 && dz5(X0 - 13 - i, y + j) < a) {
+        if (a > 0 && dz6(X0 - 13 - i, y + j) < a) {
           c.fillStyle = a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a";
           c.fillRect(ox + X0 - 13 - i, y + j, 1, 1);
         }
@@ -5986,6 +6721,7 @@ function createEntry(o = {}) {
   return A;
 }
 export {
+  ANNIHILATIONS,
   CAUTIONS,
   CONDITIONS,
   DOOR_EVENTS,

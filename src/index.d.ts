@@ -111,7 +111,31 @@ export interface CockpitEvents {
   wires: { x: number; y: number };
   /** scuff() marked the glass. */
   scuff: { x: number; y: number };
+  /** annihilate() began; it ends at full black about `seconds` later. */
+  annihilate: { kind: Annihilation; x: number; y: number; seconds: number };
+  /** A blast: outside on her hull (seen ahead, size shrinks with distance) or the cockpit itself going up (outside false). */
+  explosion: { x: number; y: number; size: number; outside: boolean };
+  /** One of her parts torn off and thrown out ahead of us (where it starts on the screen, clamped to it). */
+  eject: { part: "plate" | "slab" | "girder" | "gun" | "nose" | "pod" | "dish" | "bit"; x: number; y: number };
+  /** A piece of her thrown back hit the glass. */
+  pelt: { x: number; y: number; big: boolean };
+  /** The glass has gone (all of it, one side, or pane by pane). */
+  breach: {};
+  /** The hulk: her power has failed. */
+  powerdown: {};
+  /** The cockpit came apart into `pieces` (0 in reduced motion: it dissolves instead). */
+  breakup: { pieces: number };
+  /** The fade to black has begun. */
+  dark: {};
+  /** Full black: show your respawn or game over. The view stays black until reset(). */
+  gone: { kind: Annihilation };
 }
+
+/** The ways the ship can go. core: the power core, a white-out, small bits. chain: blasts walk down her hull, parts tear
+ *  off ahead, the glass goes pane by pane. shear: she snaps and rolls, the cockpit splits into a few big pieces. impact: one
+ *  huge hit from a side. hulk: she dies in one piece, dark and rolling. */
+export type Annihilation = "core" | "chain" | "shear" | "impact" | "hulk";
+export const ANNIHILATIONS: Annihilation[];
 
 export interface Cockpit {
   readonly canvas: HTMLCanvasElement;
@@ -176,7 +200,14 @@ export interface Cockpit {
   /** One repair stage: fires, fluids, panes, crazing, marks and instruments, burns. */
   repair(): void;
   repairAll(): void;
+  /** Clear all damage; after annihilate() it brings the cockpit back. */
   reset(): void;
+  /** The end of the ship: one of five deaths (picked from the seed unless kind is given), starting at (x, y). Plays by itself
+   *  for 2.6 to 4.8 s, her own parts thrown out ahead, and ends at full black ("gone"). A second call while it runs does nothing.
+   *  Returns the kind. Not kept by save(). */
+  annihilate(o?: Annihilation | { kind?: Annihilation; x?: number; y?: number }): Annihilation;
+  /** null, or the end under way. */
+  readonly annihilation: null | { kind: Annihilation; stage: "meltdown" | "breakup" | "dark" | "gone"; seconds: number; parts: number; pieces: number; fade: number };
   /** The lasting damage as plain JSON; in-flight sparks, rings and shake are not kept. */
   save(): CockpitSave;
   /** Restore a save (switches to its ship). Throws on an unknown version. */

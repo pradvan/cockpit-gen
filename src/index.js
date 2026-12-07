@@ -4,3 +4,4 @@ export { createPopout } from "./popout.js";
 export { MODULES, MODULE_LABELS, CONDITIONS, SHIPS, WEAPONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, KIT, CAUTIONS, ENTRY } from "./data.js";
 export { createEntry, ENTRY_BUTTONS, ENTRY_TIMES } from "./entry.js";
 export { DOOR_EVENTS } from "./door.js";
+export { ANNIHILATIONS } from "./annihilate.js";

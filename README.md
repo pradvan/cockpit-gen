@@ -147,6 +147,23 @@ cockpit.setWork([{ module: "engine", t: 2, need: 5, live: true }], { brackets: t
 cockpit.rig({ x, y, spark: 6 });   // the repair rig works at (x, y); rig(null) puts it away
 ```
 
+### The end of the ship
+
+```js
+cockpit.annihilate();                       // one of five deaths, picked from the seed
+cockpit.annihilate({ kind: "chain", x, y }); // or ask: core, chain, shear, impact, hulk
+cockpit.on("explosion", (e) => playSound("boom", e.size)); // explosion, eject, pelt, breach, powerdown, breakup, dark: your sounds
+cockpit.on("gone", () => showRespawn());    // full black; reset() brings the cockpit back
+```
+
+She does not always go the same way. **core**: everything inside fails at once, a white-out, and the cockpit bursts
+into small bits. **chain**: blasts walk down her hull toward you, her parts tear off ahead, debris pelts the glass and
+the panes go one by one before she breaks up. **shear**: she snaps and rolls, big slabs peel away, and the cockpit splits
+into a few big pieces. **impact**: one huge hit from a side. **hulk**: she dies but holds together, the power fails, the
+lights stutter out and a dead cockpit rolls slowly into the dark. In every one her own plates, girders, guns, nose,
+engine pod and dish are thrown out ahead of you in her colours, and it ends in the same dithered fade to black as
+boarding. Reduced motion skips the roll, the flash and the flying pieces and dissolves instead.
+
 ### Boarding and pop-out monitors
 
 ```js

@@ -52,7 +52,8 @@
   <div class="sec"><h3>Modules and fire</h3>
     <div class="row"><button id="engine">Engine (oil)</button><button id="reactor">Reactor (coolant)</button><button id="hydraulics">Hydraulics</button><button id="leak">Leak</button><select id="flook" title="Which look the next burst takes"></select></div>
     <div class="row"><button id="fire">Fire</button><select id="fuel" title="What the next fire burns"></select></div>
-    <div class="row"><button id="blowout">Blow out a window</button></div></div>
+    <div class="row"><button id="blowout">Blow out a window</button></div>
+    <div class="row"><select id="death" title="How she goes"></select><button id="annihilate">Annihilate</button></div></div>
   <div class="sec"><h3>Cockpit</h3>
     <div class="row"><div class="slider"><span>Hull</span><input id="hull" type="range" min="0" max="100" value="100"><b id="hullV">100%</b></div></div>
     <div class="row"><div class="slider"><span>Energy</span><input id="energy" type="range" min="0" max="100" value="100"><span></span></div></div>
@@ -108,6 +109,8 @@ looks();
 for (const k of ["engine", "reactor", "hydraulics", "leak"]) $(k).onclick = () => { const [fk, v] = $("flook").value.split(":"); cp.moduleHit(k, fk === k ? { variant: v } : undefined); };
 $("fire").onclick = () => cp.fire(undefined, undefined, 0.5, $("fuel").value || undefined);
 $("blowout").onclick = () => cp.blowout();
+opt($("death"), [["", "Death: any"], ["core", "Core breach"], ["chain", "Chain reaction"], ["shear", "Hull shears"], ["impact", "One huge hit"], ["hulk", "Dead hulk (stays whole)"]]);
+$("annihilate").onclick = () => cp.annihilate({ kind: $("death").value || undefined }); // Reset brings her back
 $("repair").onclick = () => cp.repair(); $("reset").onclick = () => cp.reset();
 $("save").onclick = () => { try { localStorage.setItem("cockpit-save", JSON.stringify(cp.save())); } catch (e) { console.warn(e); } };
 $("load").onclick = () => { let s = null; try { s = JSON.parse(localStorage.getItem("cockpit-save")); } catch (e) { console.warn(e); }

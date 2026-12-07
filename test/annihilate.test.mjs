@@ -1,0 +1,68 @@
+// The end of the ship: five deaths, her parts thrown out ahead, the cockpit in pieces (or not), and the fade to black.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createCanvas, ImageData, loadImage } from "canvas";
+import { createCockpit, ANNIHILATIONS } from "../src/index.js";
+
+const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
+const EVENTS = ["annihilate", "explosion", "eject", "pelt", "breach", "powerdown", "breakup", "dark", "gone"];
+const make = async (o = {}) => { const c = createCockpit({ env, seed: 11, ship: "cockpit6", ...o }); await c.ready; return c; };
+function play(c, o, frames = 360) {
+  const ev = []; for (const e of EVENTS) c.on(e, (d) => ev.push([e, d, c._internals.frame]));
+  const kind = c.annihilate(o); for (let k = 0; k < frames && c.annihilation.stage !== "gone"; k++) c.step(); c.step();
+  return { kind, ev, names: ev.map((e) => e[0]) };
+}
+const black = (c) => { const d = c.canvas.getContext("2d").getImageData(0, 0, 400, 300).data; for (let i = 0; i < d.length; i += 4) if (d[i] || d[i + 1] || d[i + 2] || d[i + 3] !== 255) return false; return true; };
+
+test("every death plays to full black: annihilate first, gone last, the cockpit in pieces unless she is a hulk", async () => {
+  for (const kind of ANNIHILATIONS) {
+    const c = await make(), { names, ev } = play(c, { kind });
+    assert.equal(names[0], "annihilate", kind); assert.equal(names[names.length - 1], "gone", kind);
+    assert.equal(ev[0][1].kind, kind);
+    assert.ok(names.includes("dark") && names.indexOf("dark") < names.indexOf("gone"), kind + ": dark before gone");
+    assert.ok(names.filter((n) => n === "eject").length >= 3, kind + ": her parts are thrown out ahead");
+    if (kind === "hulk") { assert.ok(!names.includes("breakup"), "a hulk stays whole"); assert.ok(names.includes("powerdown")); assert.equal(c.online, false, "and dark"); }
+    else { const b = ev.find((e) => e[0] === "breakup"); assert.ok(b && b[1].pieces >= 3, kind + ": pieces " + (b && b[1].pieces)); assert.ok(names.includes("breach"), kind + ": the glass goes"); }
+    assert.equal(c.annihilation.stage, "gone"); assert.ok(black(c), kind + ": the view is black");
+    const secs = ev[ev.length - 1][2] - ev[0][2]; assert.ok(secs >= 150 && secs <= 300, kind + " lasted " + secs + " frames");
+  }
+});
+
+test("the pieces fly away from the blast and her parts shrink away ahead", async () => {
+  const c = await make(); c.annihilate({ kind: "impact", x: 60, y: 150 });
+  for (let k = 0; k < 10; k++) c.step();
+  const parts = c._internals.AN_parts(), z0 = parts.map((p) => p.z);
+  for (let k = 0; k < 25; k++) c.step();
+  assert.ok(parts.some((p, i) => p.z > z0[i] + 0.3), "parts thrown out ahead go further away");
+  const P = c._internals.AN_pieces(); assert.ok(P && P.length >= 3, "in pieces");
+  const x0 = P.map((p) => p.x); for (let k = 0; k < 10; k++) c.step();
+  const right = P.filter((p, i) => p.x > x0[i]).length; assert.ok(right > P.length * 0.6, "blown away from a hit on the left: " + right + "/" + P.length);
+});
+
+test("chain: debris thrown back at the glass marks it before the glass goes", async () => {
+  const c = await make({ seed: 5 }), { ev } = play(c, { kind: "chain" });
+  const pelts = ev.filter((e) => e[0] === "pelt"), breach = ev.find((e) => e[0] === "breach");
+  assert.ok(pelts.length >= 1, "pelted"); assert.ok(pelts[0][2] < breach[2], "before the breach");
+});
+
+test("the same seed and the same calls give the same pixels", async () => {
+  const shot = async () => { const c = await make({ seed: 99 }); c.annihilate({ kind: "shear" }); for (let k = 0; k < 110; k++) c.step(); return c.canvas.toBuffer("raw"); };
+  assert.ok((await shot()).equals(await shot()));
+});
+
+test("left to the seed, she does not always go the same way", async () => {
+  const seen = new Set(); for (let s = 1; s <= 16; s++) { const c = await make({ seed: s }); seen.add(c.annihilate()); }
+  assert.ok(seen.size >= 4, [...seen].join(","));
+});
+
+test("reduced motion: no roll and no flying pieces, it dissolves to black", async () => {
+  const c = await make({ motion: "reduced" }), { names, ev } = play(c, { kind: "shear" });
+  assert.equal(ev.find((e) => e[0] === "breakup")[1].pieces, 0); assert.ok(names.includes("gone")); assert.ok(black(c));
+});
+
+test("reset brings the cockpit back; a second annihilate while one runs does nothing", async () => {
+  const c = await make(); assert.equal(c.annihilate("core"), "core"); assert.equal(c.annihilate("hulk"), "core");
+  for (let k = 0; k < 300; k++) c.step(); assert.equal(c.annihilation.stage, "gone");
+  c.reset(); assert.equal(c.annihilation, null); assert.equal(c.online, true);
+  for (let k = 0; k < 5; k++) c.step(); assert.ok(!black(c), "the cockpit is drawn again");
+});

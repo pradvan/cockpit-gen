@@ -26,3 +26,16 @@ test("frame cost stays inside the budget", async () => {
   console.log("ms per frame", Object.fromEntries(Object.entries(got).map(([k, v]) => [k, +v.toFixed(2)])));
   for (const k of Object.keys(BUDGET)) assert.ok(got[k] < BUDGET[k], `${k}: ${got[k].toFixed(2)} ms over ${BUDGET[k]} ms`);
 });
+
+// The end of the ship: one heavy frame where the cockpit is cut into pieces (about 20-30 ms headless), the rest light.
+test("annihilation stays light, its worst frame bounded", async () => {
+  const out = {};
+  for (const kind of ["core", "chain", "shear", "impact", "hulk"]) {
+    const c = createCockpit({ env, seed: 3, ship: "cockpit6" }); await c.ready; for (let k = 0; k < 10; k++) c.step();
+    c.annihilate({ kind }); let sum = 0, worst = 0, n = 0;
+    for (; n < 300 && c.annihilation.stage !== "gone"; n++) { const t0 = performance.now(); c.step(); const d = performance.now() - t0; sum += d; worst = Math.max(worst, d); }
+    out[kind] = [+(sum / n).toFixed(2), +worst.toFixed(1)];
+  }
+  console.log("annihilation ms [avg, worst]", out);
+  for (const [k, [avg, worst]] of Object.entries(out)) { assert.ok(avg < 9, `${k}: ${avg} ms a frame`); assert.ok(worst < 60, `${k}: worst frame ${worst} ms`); }
+});

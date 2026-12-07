@@ -6,6 +6,7 @@ import { MODULES, CONDITIONS, WEAPONS, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_V
 import { SHIP_DATA, ART } from "./assets.js";
 import { createKit } from "./kit.js";
 import { createExtras } from "./extras.js";
+import { createAnnihilation } from "./annihilate.js";
 
 const FRAME_MS = 1000 / 60, GLOW_FRAMES = 150; // laser glow lasts 2.5 s
 const MAX_DROPS = 6; // hanging wire bundles at once
@@ -786,6 +787,11 @@ export function createCockpit(o = {}) {
   const online = () => ext.power && energy() > 0.005 && FITTED.has("power_core") && !INST.some((i) => i.mod === "power_core" && i.dmg >= 2);
   function tick() { // one 60 Hz frame: simulate and draw
     frame++;
+    if (AN.active) { // the end of the ship: once she has broken up, the cockpit is gone and only the wreckage is drawn
+      AN.step();
+      if (AN.gone) { vx.setTransform(1, 0, 0, 1, 0, 0); vx.fillStyle = "#000"; vx.fillRect(0, 0, W, H); return; }
+      if (AN.broken) { vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H); if (background === "space") vx.drawImage(space, 0, 0); AN.drawBroken(); AN.drawTop(); vx.setTransform(1, 0, 0, 1, 0, 0); return; }
+    }
     stepControls();
     const hull = S.hull, venting = S.blown.size > 0, zeroG = !venting && hull <= 0.1;
     // lights: flicker from damage and low power
@@ -824,8 +830,10 @@ export function createCockpit(o = {}) {
 
     // draw: space (or nothing), glass marks and fluids, frame and its damage, then the cabin, the screen
     vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H);
-    const sh = S.shake > 0 && !calm ? S.shake * 0.5 : 0, [kx, ky] = kickOffset(), [jx, jy] = XT.jolt; vx.setTransform(1, 0, 0, 1, Math.round((rnd() - 0.5) * sh + kx) + jx, Math.round((rnd() - 0.5) * sh + ky) + jy); if (S.shake > 0) S.shake--;
+    const sh = S.shake > 0 && !calm ? S.shake * 0.5 : 0, [kx, ky] = kickOffset(), [jx, jy] = XT.jolt; const ox = Math.round((rnd() - 0.5) * sh + kx) + jx, oy = Math.round((rnd() - 0.5) * sh + ky) + jy, roll = AN.roll; if (S.shake > 0) S.shake--;
+    vx.setTransform(1, 0, 0, 1, ox, oy); // a roll (the end of the ship) turns the finished frame once, at the end
     if (background === "space") vx.drawImage(space, 0, 0);
+    if (AN.active) AN.drawOutside(); // her own parts thrown out ahead of us, seen through the glass
     if (L.glass.ink) vx.drawImage(L.glass.c, 0, 0); if (L.fluid.ink) vx.drawImage(L.fluid.c, 0, 0);
     XT.drawGlass(S); // scuffs, our muzzles and the cutter: seen through the glass, behind the frame
     for (const m of S.marks) if (m.glow && !m.onFrame && frame - m.t0 < GLOW_FRAMES && !S.blown.has(m.p)) glowMark(m);
@@ -892,6 +900,12 @@ export function createCockpit(o = {}) {
     }
     drawFlash();
     XT.drawTop(S);
+    if (roll) { // the whole cockpit rolls as she goes: one turned copy of the frame, space (if drawn) filling the corners
+      rollX.setTransform(1, 0, 0, 1, 0, 0); rollX.clearRect(0, 0, W, H); rollX.drawImage(view, 0, 0);
+      vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H); if (background === "space") vx.drawImage(space, 0, 0);
+      const c = Math.cos(roll), s2 = Math.sin(roll); vx.setTransform(c, s2, -s2, c, 200 - (c * 200 - s2 * 150), 150 - (s2 * 200 + c * 150)); vx.drawImage(rollC, 0, 0); vx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    AN.drawTop();
     vx.setTransform(1, 0, 0, 1, 0, 0);
   }
   const LW = 100, LH = 75, warmL = new Float32Array(LW * LH), coolL = new Float32Array(LW * LH), lightImg = imageData(), lightC = canvasOf(), lightX = lightC.getContext("2d");
@@ -954,6 +968,8 @@ export function createCockpit(o = {}) {
 
   // ---------- the instruments for the modules the ship has fitted (no module, no instrument: a blank cover plate) ----------
   // A module's condition drives its instrument: new/refurbished work, malfunctioning flickers (dmg 1), destroyed is dead (dmg 2).
+  let AN = null; // the end of the ship, built at start
+  const rollC = canvasOf(), rollX = rollC.getContext("2d");
   let FITTED = new Set(MODULES), INST = []; const SOLID = new Uint8Array(W * H); // SOLID: 1 = housing, 2 = glowing face (not shaded)
   function lipAt(c) { let y = 0; while (y < 140 && frameAt(c, y)) y++; return y; } // how far the frame hangs down at column c
   // ---- what lives on the instruments ----
@@ -1143,7 +1159,7 @@ export function createCockpit(o = {}) {
 
   function reset() { // a fresh, undamaged cockpit for the current ship
     S = { fireSeq: 0, hull: 1, marks: [], hits: {}, crazed: new Set(), blown: new Set(), failing: [], drips: [], fires: [], damaged: {}, smoke: 0, rings: [], arcs: [], shake: 0, vent: null, drops: [], air: 1, kick: null, flash: null, conFx: [] };
-    KEEP.clear(); P.length = 0; for (const l of Object.values(L)) { l.img.data.fill(0); l.dirty = true; } hazeAt = -1; redrawMarks(); INST = buildKit(ck); BOOT = SHUT = null; XT.reship(); XT.clear();
+    KEEP.clear(); P.length = 0; for (const l of Object.values(L)) { l.img.data.fill(0); l.dirty = true; } hazeAt = -1; redrawMarks(); INST = buildKit(ck); BOOT = SHUT = null; XT.reship(); XT.clear(); if (AN) { AN.clear(); ext.power = true; }
   }
 
   // ---------- save / load: the lasting damage as plain JSON (sparks, rings, shake and the flash are not kept) ----------
@@ -1195,6 +1211,14 @@ export function createCockpit(o = {}) {
   // the parts and effects a game used to draw over the cockpit (src/extras.js)
   const XT = createExtras({ vx, px, line, rnd, imageData, canvasOf, ship: () => ck, glassAt, paneAt, solidAt: (x, y) => consoleAt(x, y), lipAt, insts: () => instList(), online, calm: () => calm,
     emit, frame: () => frame, wear: () => o.wear !== false, sparks, smokePuff });
+  // the end of the ship (src/annihilate.js)
+  AN = createAnnihilation({ envKey: env.createCanvas, vx, rnd, emit, canvasOf, view, ship: () => ck, mounts: () => XT.mounts(), calm: () => calm, glassAt,
+    clearMask: () => { const m = new Uint8Array(W * H); for (let j = 0; j < W * H; j++) m[j] = pane[j] >= 0 && !SOLID[j] ? 1 : 0; return m; }, insts: () => INST.filter((i) => i.t !== "switches"),
+    breakInstrument: (i, by, at, big) => breakInstrument(i, by, at, big), sparks, shake: (n) => { if (!calm) S.shake = Math.max(S.shake, n); },
+    fire: (x, y, i) => { if (ownFires && !S.blown.size) addFire(x, y, i); }, kick: (x, y, a, fl) => kickFrom(x, y, a, fl), hurt: (n) => XT.hurt(n),
+    setHull: (v) => setHull(v), power: (on) => { ext.power = on; }, flicker: () => { flick = 3 + ((rnd() * 5) | 0); },
+    panes: () => paneInfo.map((p, i) => ({ i, cx: p.cx, cy: p.cy })), blown: (p) => S.blown.has(p), failing: (p) => failing(p),
+    blowout: (p) => blowout(p, true), fail: (p) => fail(p), hit: (t, x, y) => hit(t, x, y) });
   if (o.modules) { FITTED = new Set(); for (const [m, c] of Object.entries(o.modules)) if (c != null && c !== false && MODULES.includes(m)) FITTED.add(m); }
   loadShip(o.ship || "cockpit1");
   if (o.modules) setModules(o.modules);
@@ -1270,6 +1294,12 @@ export function createCockpit(o = {}) {
     load(d) { return load(d); },
     /** Clear all damage. */
     reset() { reset(); },
+    /** The end of the ship. o.kind: "core", "chain", "shear", "impact" or "hulk" (otherwise one is picked from the seed); o.x, o.y: where it starts.
+     *  Plays out by itself over 2.6 to 4.8 s and ends at full black: events annihilate, explosion, eject, pelt, breach, powerdown, breakup, dark, gone.
+     *  The view stays black until reset(). Returns the kind. */
+    annihilate(o) { return AN.start(typeof o === "string" ? { kind: o } : o || {}); },
+    /** null, or the end under way: { kind, stage ("meltdown", "breakup", "dark", "gone"), seconds, parts, pieces, fade }. */
+    get annihilation() { return AN.state; },
     /** Hull, energy (0..1) and power (bool). Hull drops past 50% and 25% bring the ceiling down. */
     set(st) { if (st.energy != null) ext.energy = st.energy; if (st.power != null) { QUICK = !!st.quick; ext.power = !!st.power; } if (st.hull != null) setHull(st.hull); },
     /** Instrument readings from the game (0..1 unless noted): engine, weapon, cooling, beam, cargo (array per bay), heading (degrees), roll (radians), pitch (pixels). Missing ones run the demo motion. */
@@ -1297,7 +1327,7 @@ export function createCockpit(o = {}) {
     /** Where is (x, y)? "glass", "frame", "console" or "outside". */
     at(x, y) { return consoleAt(x, y) ? "console" : glassAt(x, y) ? "glass" : frameAt(x, y) ? "frame" : "outside"; },
     /** Lab and test access to the internals; not a stable API. */
-    _internals: { get INST() { return INST; }, get KB() { return KB; }, get CA() { return CA; }, kit, glassOf, podOver, ceilingAnchor, consoleAt, get S() { return S; }, get frame() { return frame; }, get SOLID() { return SOLID; }, get pane() { return pane; }, get P() { return P; }, get flash() { return S.flash; }, get kick() { return S.kick; } },
+    _internals: { get INST() { return INST; }, get KB() { return KB; }, get CA() { return CA; }, kit, glassOf, podOver, ceilingAnchor, consoleAt, get S() { return S; }, get frame() { return frame; }, get SOLID() { return SOLID; }, get pane() { return pane; }, get P() { return P; }, get flash() { return S.flash; }, get kick() { return S.kick; }, AN_parts: () => AN._parts, AN_pieces: () => AN._pieces },
   };
   return api;
 }
