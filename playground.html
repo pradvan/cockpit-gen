@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cockpit damage lab</title>
-<!-- Open this file straight from disk. An art round for the cockpit damage rethink (memory: cockpit-damage-rethink):
+<!-- Open this file straight from disk. The cockpit damage lab:
      hits leave instant marks where they land (on the glass: bullet holes, laser burns, missile and collision cracks;
      on the frame: punched holes with loose live wires, scorches, torn plates, dents), module hits splash their fluid
-     (on the glass, and engine oil also on the screen / HUD), panes craze and blow out, fires burn (pixel flames with
+     (on the glass, and engine oil also on the screen / HUD), panes craze, crack and blow out (with sound: playground-sound.js), fires burn (pixel flames with
      gravity, a fireball in zero-G, snuffed out when a pane blows) and the cabin fills with smoke that streams out of
      a blown pane. Everything is drawn on the 400x300 grid of the cockpit art.
      The cockpit itself is the engine in bundle/cockpit.js (source in src/); this page is only its controls.
@@ -30,11 +30,11 @@
   <div class="grp" id="ships"></div>
   <div class="grp"><span>Hit</span><button data-w="bullet" class="on">Bullet</button><button data-w="laser">Laser</button><button data-w="missile">Missile</button><button data-w="collision">Collision</button><button data-w="chip">Chip</button><button data-w="scrape">Scrape</button><select id="look" title="Which look the next hit takes"></select></div>
   <div class="grp"><span>Module</span><button id="engine">Engine (oil)</button><button id="reactor">Reactor (coolant)</button><button id="hydraulics">Hydraulics</button><button id="leak">Leak</button><select id="flook" title="Which look the next burst takes"></select><button id="fire">Fire</button><select id="fuel" title="What the next fire burns"></select></div>
-  <button id="repair">Repair</button><button id="reset">Reset</button><button id="save">Save</button><button id="load">Load</button>
+  <button id="blowout">Blow out</button><button id="repair">Repair</button><button id="reset">Reset</button><button id="save">Save</button><button id="load">Load</button>
   <label>Hull <input id="hull" type="range" min="0" max="100" value="100"><b id="hullV">100%</b></label>
   <label>Energy <input id="energy" type="range" min="0" max="100" value="100"></label>
   <label><input id="power" type="checkbox" checked> Power</label><label><input id="quick" type="checkbox"> Quick boot</label>
-  <label><input id="hud" type="checkbox"> Mock HUD</label>
+  <label><input id="hud" type="checkbox"> Mock HUD</label><label><input id="sound" type="checkbox" checked> Sound</label>
 </div>
 <div class="bar"><div class="grp" id="layout"></div><div class="grp" id="fitted"></div><div class="grp" id="monstyle"></div></div>
 <div class="bar" id="kitbar"><div class="grp" id="ctl"></div><div class="grp" id="caution"></div></div>
@@ -42,6 +42,7 @@
 <div class="bar"><div class="grp"><span>Crew</span><button id="guns">Fire guns</button><button id="cutter">Cutter</button><button id="pepper">Pepper the glass</button><button id="hurt">Hurt</button><button id="rigmode">Rig: click an instrument</button><label><input id="brackets" type="checkbox"> Brackets on what is broken</label><button id="airlock">Board</button><button id="popout">Monitor</button></div></div>
 <div id="wrap"><canvas id="view" width="400" height="300"></canvas></div>
 <script src="bundle/cockpit.js"></script>
+<script src="playground-sound.js"></script>
 <script>
 "use strict";
 const { createCockpit, createEntry, createPopout, MODULES, MODULE_LABELS, SHIPS, STYLES, MON_STYLES, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS } = window.CockpitGen;
@@ -85,6 +86,13 @@ document.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => { weapon
 looks();
 for (const k of ["engine", "reactor", "hydraulics", "leak"]) $(k).onclick = () => { const [fk, v] = $("flook").value.split(":"); cp.moduleHit(k, fk === k ? { variant: v } : undefined); };
 $("fire").onclick = () => cp.fire(undefined, undefined, 0.5, $("fuel").value || undefined);
+$("blowout").onclick = () => cp.blowout();
+// sound: the engine raises events, the page plays them (a game does the same with its own sounds)
+const SND = window.CockpitSound, panOf = (x) => Math.max(-0.7, Math.min(0.7, (x - 200) / 230));
+addEventListener("pointerdown", () => SND.unlock(), true); addEventListener("keydown", () => SND.unlock(), true);
+$("sound").onchange = () => { SND.muted = !$("sound").checked; };
+cp.on("crack", (e) => SND.play("crack", { pan: panOf(e.x) }));
+cp.on("blowout", (e) => { const pan = panOf(e.x); SND.play("blowout", { force: e.force, pan }); SND.play("roar", { force: e.force, at: 0.05 }); SND.play("tinkle", { at: 0.12, pan: -pan }); });
 $("repair").onclick = () => cp.repair(); $("reset").onclick = () => cp.reset();
 $("save").onclick = () => { try { localStorage.setItem("cockpit-save", JSON.stringify(cp.save())); } catch (e) { console.warn(e); } };
 $("load").onclick = () => { let s = null; try { s = JSON.parse(localStorage.getItem("cockpit-save")); } catch (e) { console.warn(e); }

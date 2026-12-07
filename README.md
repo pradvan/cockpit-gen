@@ -65,6 +65,9 @@ Then open `playground.html` straight from disk, or try it online at https://prad
 of buttons spill fluids, start fires, repair, save and load, fire the guns, send the rig and board a ship from the dock; in the
 kit layout a click throws the switch under it.
 
+The playground plays its own sounds for a pane cracking and blowing out (`playground-sound.js`, made on the spot
+with WebAudio, no files): take it as a start for your game's.
+
 ## Use it in a game
 
 Copy `bundle/cockpit.mjs` (an ES module) or `bundle/cockpit.js` (a classic script that sets `window.CockpitGen`)
@@ -95,6 +98,8 @@ cockpit.moduleHit("engine", { variant: "gob" }); // oil, coolant and hydraulic b
 cockpit.fire({ module: "engine" }); // burns its module's fuel: oil (black smoke), electric (blue arcs), chemical (green)
 cockpit.hitInstrument("weapon");
 cockpit.on("instrument", (e) => console.log(e.module, e.condition));
+cockpit.on("crack", (e) => playSound("creak")); // a pane starts to go: cracks race across it, it blows e.seconds later
+cockpit.on("blowout", (e) => playSound("bang", e.force)); // glass and bigger chunks fly out, the air roars out
 
 // save it with your game: plain JSON
 const saved = cockpit.save(); await cockpit.load(saved);

@@ -25,6 +25,7 @@ jobs:
           mkdir -p site/bundle
           cp playground.html site/index.html
           cp bundle/cockpit.js site/bundle/
+          cp playground-sound.js site/
           cp -r docs site/docs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -101,7 +101,7 @@ export interface Instrument { module: ModuleType; type: string; x: number; y: nu
 export interface KitSlot { id: string; mod: ModuleType | null; kind: string; x: number; y: number; w: number; h: number; mount: string; v?: boolean }
 
 export interface CockpitState {
-  hull: number; air: number; smoke: number; fires: number; blown: number[]; crazed: number[]; marks: number; wires: number;
+  hull: number; air: number; smoke: number; fires: number; blown: number[]; /** Panes cracking now, about to blow. */ cracking: number[]; crazed: number[]; marks: number; wires: number;
   damaged: boolean; fitted: ModuleType[];
   instruments: { module: ModuleType; type: string; level: 0 | 1 | 2 }[];
 }
@@ -110,7 +110,10 @@ export interface CockpitState {
 export interface CockpitSave { v: 1; ship: ShipKey; layout?: Layout; [k: string]: unknown }
 
 export interface CockpitEvents {
-  blowout: { pane: number; force: number };
+  /** A pane has started to give way: cracks race across it from (x, y), and it blows out `seconds` later (a creak, a crackle). */
+  crack: { pane: number; x: number; y: number; seconds: number };
+  /** The pane is gone: glass and bigger pieces fly out, the air goes (a bang, then a roar for about 4 s times force). */
+  blowout: { pane: number; force: number; /** The middle of the pane. */ x: number; y: number };
   instrument: { module: ModuleType; level: 1 | 2; condition: "malfunctioning" | "destroyed" };
   wires: { x: number; y: number };
   /** scuff() marked the glass. */
@@ -173,7 +176,9 @@ export interface Cockpit {
   rig(r: { x: number; y: number; spark?: number; stowed?: boolean } | null): void;
   /** Run n repair stages, stopping early when nothing is left. Returns how many ran. */
   repairStages(n?: number): number;
-  blowout(pane?: number): void;
+  /** Blow out a pane (the biggest whole one if left out). It cracks first and goes about 0.43 s later (the "crack" event);
+   *  { now: true } skips the cracking. */
+  blowout(pane?: number, opts?: { now?: boolean }): void;
   dropWires(x?: number): void;
   /** One repair stage: fires, fluids, panes, crazing, marks and instruments, burns. */
   repair(): void;

@@ -1866,6 +1866,40 @@ var CockpitGen = (() => {
       vx.fillStyle = c;
       vx.fillRect(Math.round(x), Math.round(y), 1, 1);
     };
+    function chunk(p) {
+      const sc = p.s * (1 - 0.8 * (p.life / p.max)), vs = p.shape.map(([a, r]) => [p.x + Math.cos(a + p.a) * r * sc, p.y + Math.sin(a + p.a) * r * sc]);
+      const inside = (x, y) => {
+        let c = false;
+        for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+          const [xi, yi] = vs[i], [xj, yj] = vs[j];
+          if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+        }
+        return c;
+      };
+      const e = Math.ceil(sc) + 1, N = 2 * e + 3, x0 = Math.round(p.x), y0 = Math.round(p.y), flat = Math.abs(Math.cos(p.a * 1.7)), sa = Math.sin(p.a), ca = Math.cos(p.a);
+      const g = new Uint8Array(N * N);
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const di = i - e - 1, dj = j - e - 1;
+        if ((flat >= 0.25 || Math.abs(di * sa - dj * ca) <= 0.8) && inside(x0 + di + 0.5, y0 + dj + 0.5)) g[j * N + i] = 1;
+      }
+      const lit = [], dark2 = [], body = [];
+      for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+        const k = j * N + i;
+        if (!g[k]) continue;
+        (!g[k - 1] || !g[k - N] ? lit : !g[k + 1] || !g[k + N] ? dark2 : body).push(x0 + i - e - 1, y0 + j - e - 1);
+      }
+      const fill = (a, c) => {
+        if (!a.length) return;
+        vx.fillStyle = c;
+        for (let k = 0; k < a.length; k += 2) vx.fillRect(a[k], a[k + 1], 1, 1);
+      };
+      vx.globalAlpha = 0.45 + 0.35 * flat;
+      fill(body, "#a8c0e4");
+      vx.globalAlpha = 1;
+      fill(dark2, "#4a5a7a");
+      fill(lit, "#eef4ff");
+      if ((p.life + p.g) % 24 < 3) px(x0, y0, "#ffffff");
+    }
     function line(x0, y0, x1, y1, c) {
       x0 = Math.round(x0);
       y0 = Math.round(y0);
@@ -2522,6 +2556,7 @@ var CockpitGen = (() => {
         if (m.onFrame) FRAME_MARKS[m.type](m, r);
         else if (!S.blown.has(m.p)) MARKS[m.type](m, r);
       }
+      for (const f of S.failing) for (let i = 0; i < f.drawn; i++) webPx(f.pts[i]);
       for (const p of S.blown) shards(p);
       const hole2 = imageData();
       for (const p of S.blown) for (const j of paneList[p]) hole2.data[j * 4 + 3] = 255;
@@ -3025,7 +3060,10 @@ var CockpitGen = (() => {
         S.marks.push(m2);
         S.hits[p] = (S.hits[p] || 0) + w.w;
         const limit2 = 4 + paneList[p].length / 6e3;
-        if (S.hits[p] >= limit2 * 1.9) return blowout(p);
+        if (S.hits[p] >= limit2 * 1.9) {
+          fail(p, x, y);
+          return redrawMarks();
+        }
         if (S.hits[p] >= limit2) S.crazed.add(p);
         return redrawMarks();
       }
@@ -3061,20 +3099,101 @@ var CockpitGen = (() => {
       S.marks.push(m);
       S.hits[p] = (S.hits[p] || 0) + w.w;
       const limit = 4 + paneList[p].length / 6e3;
-      if (S.hits[p] >= limit * 1.9) return blowout(p);
+      if (S.hits[p] >= limit * 1.9) {
+        fail(p, x, y);
+        return redrawMarks();
+      }
       if (S.hits[p] >= limit) S.crazed.add(p);
       redrawMarks();
     }
-    function blowout(p) {
-      if (p == null) {
-        p = 0;
-        let n = -1;
-        for (let q = 0; q < paneList.length; q++) if (!S.blown.has(q) && paneList[q].length > n) {
-          n = paneList[q].length;
-          p = q;
+    const failing = (p) => S.failing.some((f) => f.p === p);
+    const biggestPane = () => {
+      let p = -1, n = -1;
+      for (let q = 0; q < paneList.length; q++) if (!S.blown.has(q) && !failing(q) && paneList[q].length > n) {
+        n = paneList[q].length;
+        p = q;
+      }
+      return p;
+    };
+    function web(f) {
+      const r = mulberry(f.seed), pts = [], on2 = (x, y) => paneAt(x, y) === f.p, n = 9 + (r() * 6 | 0), ang = [];
+      const walk = (x, y, a, s, len, depth) => {
+        for (let k = 0; k < len; k++) {
+          if (k % 4 === 0) a += (r() - 0.5) * 0.2;
+          x += Math.cos(a);
+          y += Math.sin(a);
+          s++;
+          if (!on2(Math.round(x), Math.round(y))) return;
+          pts.push([Math.round(x), Math.round(y), s, depth ? 1 : 0]);
+          if (depth < 1 && k > 12 && r() < 0.012) walk(x, y, a + (r() < 0.5 ? -1 : 1) * (0.35 + r() * 0.5), s, 15 + r() * 40, depth + 1);
+        }
+      };
+      for (let k = 0; k < n; k++) {
+        const a = k / n * 6.28 + (r() - 0.5) * 0.5;
+        ang.push(a);
+        walk(f.x, f.y, a, 0, 400, 0);
+      }
+      for (let R2 = 6 + r() * 3; R2 < 260; R2 *= 1.45 + r() * 0.25)
+        for (let k = 0; k < n; k++) {
+          if (r() < 0.2) continue;
+          const a0 = ang[k], a1 = k + 1 < n ? ang[k + 1] : ang[0] + 6.28, sag = 0.88 + r() * 0.1;
+          for (let a = a0; a < a1; a += 0.8 / R2) {
+            const u = (a - a0) / (a1 - a0), rr = R2 * (sag + (1 - sag) * Math.abs(u * 2 - 1)), x = Math.round(f.x + Math.cos(a) * rr), y = Math.round(f.y + Math.sin(a) * rr);
+            if (on2(x, y)) pts.push([x, y, R2 * 1.2, 2]);
+          }
+        }
+      pts.sort((a, b) => a[2] - b[2]);
+      f.reach = pts.length ? pts[pts.length - 1][2] : 1;
+      f.pts = pts;
+      f.drawn = 0;
+      return f;
+    }
+    const FAIL_FRAMES = 26;
+    const failTarget = (f) => {
+      const u = Math.min(1, f.t / (FAIL_FRAMES * 0.62)), R2 = f.reach * (1 - (1 - u) ** 2.2);
+      let i = f.drawn;
+      while (i < f.pts.length && f.pts[i][2] <= R2) i++;
+      return i;
+    };
+    const webPx = ([x, y, , k]) => {
+      if (k === 0) {
+        G(x, y, CR);
+        G(x + 1, y + 1, CS);
+      } else if (k === 1) G(x, y, CR);
+      else {
+        G(x, y, [228, 236, 255, 220]);
+        G(x, y + 1, CS);
+      }
+    };
+    function fail(p, x, y) {
+      if (p == null) p = biggestPane();
+      if (p < 0 || S.blown.has(p) || failing(p)) return;
+      if (x == null || paneAt(x, y) !== p) {
+        const m = S.marks.filter((q) => q.p === p && !q.onFrame).pop(), j = paneList[p][rnd() * paneList[p].length | 0];
+        [x, y] = m ? [m.x, m.y] : [j % W, j / W | 0];
+      }
+      const f = web({ p, x: Math.round(x), y: Math.round(y), seed: rnd() * 1e9 | 0, t: 0 });
+      S.failing.push(f);
+      S.shake = Math.max(S.shake, 3);
+      emit("crack", { pane: p, x: f.x, y: f.y, seconds: FAIL_FRAMES / 60 });
+    }
+    function stepFailing() {
+      for (const f of S.failing.slice()) {
+        f.t++;
+        const to = failTarget(f);
+        for (; f.drawn < to; f.drawn++) webPx(f.pts[f.drawn]);
+        if (f.t % 7 === 0) S.shake = Math.max(S.shake, 2);
+        if (f.t >= FAIL_FRAMES) {
+          S.failing.splice(S.failing.indexOf(f), 1);
+          blowout(f.p, true);
         }
       }
-      if (S.blown.has(p)) return;
+    }
+    function blowout(p, now) {
+      if (p == null) p = biggestPane();
+      if (p < 0 || S.blown.has(p)) return;
+      if (!now) return fail(p);
+      S.failing = S.failing.filter((f) => f.p !== p);
       const force = Math.max(0.08, S.air);
       S.blown.add(p);
       S.shake = Math.round(4 + 20 * force);
@@ -3087,6 +3206,15 @@ var CockpitGen = (() => {
           P.push({ k: "shard", x, y, vx: ((paneInfo[p].cx - x) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), vy: ((paneInfo[p].cy - y) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), life: 0, max: (30 + rnd() * 30) / (0.25 + 0.75 * force) });
         }
       }
+      {
+        const n = paneList[p].length, big = Math.min(9, 3 + (n / 3500 | 0)), mid = Math.min(16, 4 + (n / 1600 | 0)), sp = 0.25 + 0.75 * force;
+        for (let k = 0; k < big + mid; k++) {
+          const j = paneList[p][rnd() * n | 0], x = j % W, y = j / W | 0, s = k < big ? 6 + rnd() * 5 : 2 + rnd() * 1.8, nv = 4 + (rnd() * 3 | 0), shape2 = [];
+          for (let v = 0; v < nv; v++) shape2.push([v / nv * 6.28 + (rnd() - 0.5) * 0.8, 0.5 + rnd() * 0.5]);
+          const slow = k < big ? 0.6 : 0.9;
+          P.push({ k: "chunk", x, y, vx: ((paneInfo[p].cx - x) * 0.018 + (rnd() - 0.5) * 1.4) * sp * slow, vy: ((paneInfo[p].cy - y) * 0.018 + (rnd() - 0.5) * 1.4) * sp * slow, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.35, s, shape: shape2, g: rnd() * 40 | 0, life: 0, max: (55 + rnd() * 45) / (0.35 + 0.65 * force) });
+        }
+      }
       for (let k = 0; k < 30 * force; k++) {
         const j = frameList[rnd() * frameList.length | 0];
         P.push({ k: "debris", x: j % W, y: j / W | 0, vx: 0, vy: 0, life: 0, max: 200, c: ["#8a8f99", "#a89c84", "#5a5048", "#6c6258", "#3a3a40"][rnd() * 5 | 0] });
@@ -3095,7 +3223,7 @@ var CockpitGen = (() => {
       L.screen.dirty = true;
       S.drips = S.drips.filter((d) => d.scr || paneAt(d.x, d.y) !== p);
       redrawMarks();
-      emit("blowout", { pane: p, force });
+      emit("blowout", { pane: p, force, x: Math.round(paneInfo[p].cx), y: Math.round(paneInfo[p].cy) });
     }
     function moduleHit(kind, opts) {
       if (!FLUIDS[kind]) return;
@@ -3123,7 +3251,8 @@ var CockpitGen = (() => {
           l.dirty = true;
         }
         S.drips = [];
-      } else if (S.blown.size) {
+      } else if (S.failing.length) S.failing.pop();
+      else if (S.blown.size) {
         const p = [...S.blown].pop();
         S.blown.delete(p);
         S.crazed.delete(p);
@@ -3158,7 +3287,7 @@ var CockpitGen = (() => {
       redrawMarks();
     }
     const inked = (l) => l.ink && (l.ink = l.img.data.some((v, i) => i % 4 === 3 && v));
-    const damaged = () => !!(S.fires.length || S.drips.length || S.blown.size || S.crazed.size || S.marks.length || S.drops.length || S.conFx.length || INST.some((i) => i.dmg) || [L.fluid, L.screen, L.burn].some(inked));
+    const damaged = () => !!(S.fires.length || S.drips.length || S.blown.size || S.failing.length || S.crazed.size || S.marks.length || S.drops.length || S.conFx.length || INST.some((i) => i.dmg) || [L.fluid, L.screen, L.burn].some(inked));
     const space = canvasOf();
     (() => {
       const c = space.getContext("2d"), g = c.createLinearGradient(0, 0, W, H);
@@ -3250,6 +3379,7 @@ var CockpitGen = (() => {
         if (vent.t > 0) vent.t--;
         S.air = Math.max(0, S.air - 6e-3);
       } else S.smoke = Math.max(0, Math.min(1, S.smoke + S.fires.reduce((a, f) => a + f.i, 0) * 9e-4 - 3e-4));
+      stepFailing();
       stepDrips();
       flush();
       haze();
@@ -3271,6 +3401,8 @@ var CockpitGen = (() => {
       }
       S.rings = S.rings.filter((r) => r.t < 6);
       for (const p of P) if (p.k === "shard") px(p.x, p.y, p.life % 4 < 2 ? "#e8f0ff" : "#9fb2d8");
+      else if (p.k === "chunk") chunk(p);
+      for (const f of S.failing) for (let i = Math.max(0, f.drawn - 6); i < f.drawn; i++) if (f.pts[i][3] === 0 && rnd() < 0.5) px(f.pts[i][0], f.pts[i][1], "#ffffff");
       if (imgOff && imgOn && !S.blown.size && (onA > 0.999 || onA < 1e-3)) {
         vx.drawImage(imgOff, 0, 0, W, H);
         if (onA > 0.5) vx.drawImage(imgOn, 0, 0, W, H);
@@ -3313,7 +3445,7 @@ var CockpitGen = (() => {
       for (const f of S.fires) zeroG ? drawFireball(f) : drawFire(f);
       for (const p of P) {
         p.life++;
-        if (S.vent && p.k !== "shard") {
+        if (S.vent && p.k !== "shard" && p.k !== "chunk") {
           const k = S.vent.t > 0 ? 18e-4 * S.vent.force : 2e-4 + 6e-4 * S.air;
           p.vx += (S.vent.x - p.x) * k;
           p.vy += (S.vent.y - p.y) * k;
@@ -3351,6 +3483,10 @@ var CockpitGen = (() => {
           if (!S.vent) p.vy += 0.03;
           px(p.x, p.y, p.c);
           if (p.life % 6 < 3) px(p.x + 1, p.y, p.c);
+        } else if (p.k === "chunk") {
+          p.a += p.va;
+          p.vx *= 0.995;
+          p.vy *= 0.995;
         } else if (p.k === "foam") {
           p.vy += 0.04;
           px(p.x, p.y, "#e8eef4");
@@ -4569,7 +4705,7 @@ var CockpitGen = (() => {
       }
     }
     function reset() {
-      S = { fireSeq: 0, hull: 1, marks: [], hits: {}, crazed: /* @__PURE__ */ new Set(), blown: /* @__PURE__ */ new Set(), drips: [], fires: [], damaged: {}, smoke: 0, rings: [], arcs: [], shake: 0, vent: null, drops: [], air: 1, kick: null, flash: null, conFx: [] };
+      S = { fireSeq: 0, hull: 1, marks: [], hits: {}, crazed: /* @__PURE__ */ new Set(), blown: /* @__PURE__ */ new Set(), failing: [], drips: [], fires: [], damaged: {}, smoke: 0, rings: [], arcs: [], shake: 0, vent: null, drops: [], air: 1, kick: null, flash: null, conFx: [] };
       KEEP.clear();
       P.length = 0;
       for (const l of Object.values(L)) {
@@ -4662,6 +4798,8 @@ var CockpitGen = (() => {
         blown: [...S.blown],
         damaged: S.damaged,
         vent: S.vent,
+        ...S.failing.length && { failing: S.failing.map(({ p, x, y, seed, t }) => ({ p, x, y, seed, t })) },
+        // the cracks come back from the seed
         marks: S.marks.map(({ type, x, y, p, seed, onFrame, a, v }) => ({ type, x, y, p, seed, onFrame: !!onFrame, ...a != null && { a }, ...v != null && { v } })),
         // wires, glow and smoke come back from the seed
         fireSeq: S.fireSeq,
@@ -4693,7 +4831,12 @@ var CockpitGen = (() => {
         drops: d.drops.map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })),
         conFx: d.conFx.slice(),
         fireSeq: d.fireSeq ?? d.fires.length,
-        fires: d.fires.map((f, k) => ({ id: k + 1, mod: null, fuel: f.mod && MODULE_FUEL[f.mod] || "classic", w: 1, ...f, flare: 0, heat: new Uint8Array(FW * FH) }))
+        fires: d.fires.map((f, k) => ({ id: k + 1, mod: null, fuel: f.mod && MODULE_FUEL[f.mod] || "classic", w: 1, ...f, flare: 0, heat: new Uint8Array(FW * FH) })),
+        failing: (d.failing || []).map((f) => {
+          const g = web({ ...f });
+          g.drawn = failTarget(g);
+          return g;
+        })
       });
       for (const k of ["fluid", "screen", "burn"]) unpackLayer(L[k], d.layers[k]);
       redrawMarks();
@@ -4865,8 +5008,8 @@ var CockpitGen = (() => {
         return k;
       },
       /** Blow out a pane (index), or the largest intact one. */
-      blowout(p) {
-        blowout(p);
+      blowout(p, o2) {
+        blowout(p, !!(o2 && o2.now));
       },
       /** Bring wires down from the ceiling (optionally near column x). */
       dropWires(x) {
@@ -4959,9 +5102,9 @@ var CockpitGen = (() => {
       },
       /** A read-only summary of the damage. */
       get state() {
-        return { hull: S.hull, air: S.air, smoke: S.smoke, fires: S.fires.length, blown: [...S.blown], crazed: [...S.crazed], marks: S.marks.length, wires: S.drops.length, damaged: damaged(), fitted: [...FITTED], instruments: INST.filter((i) => i.mod && i.t !== "switches").map((i) => ({ module: i.mod, type: i.t, level: i.dmg })) };
+        return { hull: S.hull, air: S.air, smoke: S.smoke, fires: S.fires.length, blown: [...S.blown], cracking: S.failing.map((f) => f.p), crazed: [...S.crazed], marks: S.marks.length, wires: S.drops.length, damaged: damaged(), fitted: [...FITTED], instruments: INST.filter((i) => i.mod && i.t !== "switches").map((i) => ({ module: i.mod, type: i.t, level: i.dmg })) };
       },
-      /** Listen for "blowout" {pane, force}, "instrument" {module, level, condition}, "wires" {x, y}. Returns an unsubscribe function. */
+      /** Listen for "crack" {pane, x, y, seconds}, "blowout" {pane, force, x, y}, "instrument" {module, level, condition}, "wires" {x, y}. Returns an unsubscribe function. */
       on(ev, fn) {
         (listeners[ev] || (listeners[ev] = [])).push(fn);
         return () => {
