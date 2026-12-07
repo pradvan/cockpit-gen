@@ -1219,7 +1219,7 @@ export function createCockpit(o = {}) {
     fire: (x, y, i) => { if (ownFires && !S.blown.size) addFire(x, y, i); }, kick: (x, y, a, fl) => kickFrom(x, y, a, fl), hurt: (n) => XT.hurt(n),
     setHull: (v) => setHull(v), power: (on) => { ext.power = on; }, flicker: () => { flick = 3 + ((rnd() * 5) | 0); },
     panes: () => paneInfo.map((p, i) => ({ i, cx: p.cx, cy: p.cy })), blown: (p) => S.blown.has(p), failing: (p) => failing(p),
-    blowout: (p) => blowout(p, true), fail: (p) => fail(p), hit: (t, x, y) => hit(t, x, y) });
+    blowout: (p) => blowout(p, true), fail: (p) => fail(p), hit: (t, x, y) => hit(t, x, y), moduleHit: (k) => moduleHit(k) });
   if (o.modules) { FITTED = new Set(); for (const [m, c] of Object.entries(o.modules)) if (c != null && c !== false && MODULES.includes(m)) FITTED.add(m); }
   loadShip(o.ship || "cockpit1");
   if (o.modules) setModules(o.modules);

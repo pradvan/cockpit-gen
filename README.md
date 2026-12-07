@@ -152,7 +152,7 @@ cockpit.rig({ x, y, spark: 6 });   // the repair rig works at (x, y); rig(null) 
 ```js
 cockpit.annihilate();                       // one of five deaths, picked from the seed
 cockpit.annihilate({ kind: "chain", x, y }); // or ask: core, chain, shear, impact, hulk
-cockpit.on("explosion", (e) => playSound("boom", e.size)); // explosion, eject, pelt, breach, powerdown, breakup, dark: your sounds
+cockpit.on("explosion", (e) => playSound("boom", e.size)); // explosion, eject, pelt, burst, breach, powerdown, breakup, dark: your sounds
 cockpit.on("gone", () => showRespawn());    // full black; reset() brings the cockpit back
 ```
 

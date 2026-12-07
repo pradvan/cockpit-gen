@@ -2151,11 +2151,11 @@ var VPY = 128;
 var REAR = ["tank", "tank", "crate", "crate", "crate", "engine", "fins", "fins", "pipe", "pipe", "rib", "rib", "slab", "girder", "plate", "bit", "bit", "core"];
 var S60 = (s) => Math.round(s * 60);
 var PLANS = {
-  core: { cascade: [0, 0.95], fires: 4, flicker: true, booms: [[0.35, 0.9, 2]], ejects: [], ring: 1.2, pelt: null, panes: { all: 1.1 }, rear: [[0.3, 1.1, 6]], wave: 26, breakup: 1.2, grid: [7, 6], speed: 6, grow: 0.045, flash: 0.95, roll: 0, dark: 2.3, darkLen: 0.9 },
-  chain: { cascade: [0.6, 1.8], fires: 2, booms: [[0, 1.9, 9, "walk"]], ejects: [[0.1, 1.9, 9]], ring: null, pelt: [0.5, 1.9, 9], panes: { stagger: [1, 1.85] }, rear: [[0.4, 2, 8]], wave: 20, breakup: 2.2, grid: [6, 6], speed: 4.4, grow: 0.035, flash: 0.85, roll: 0, dark: 3.4, darkLen: 0.9 },
-  shear: { cascade: [0.3, 1.2], fires: 1, booms: [[0, 0.2, 1]], ejects: [[0.05, 1.2, 6, "slab"]], ring: null, pelt: null, panes: { side: [0.5, 0.85] }, rear: [[0.1, 1.3, 6]], wave: 18, breakup: 1.5, grid: [4, 3], speed: 3.4, grow: 0.022, flash: 0.7, roll: 0.012, lurch: 30, dark: 3, darkLen: 1 },
-  impact: { cascade: [0, 0.4], near: true, fires: 1, booms: [[0, 0.3, 3, "side"]], ejects: [[0, 0.4, 7, "side"]], ring: null, pelt: null, panes: { near: 0.05 }, rear: [], wave: 22, breakup: 0.45, grid: [6, 5], speed: 5.6, grow: 0.04, flash: 0.8, roll: 0, lurch: 34, dark: 1.8, darkLen: 0.8 },
-  hulk: { cascade: [0.1, 1.9], fires: 1, power: 0.35, booms: [[0, 0.8, 2, "far"]], ejects: [[0.2, 2.2, 3, "drift"]], ring: null, pelt: null, panes: { one: 0.9 }, rear: [[0.3, 2.8, 6, "drift"]], wave: 0, breakup: null, flash: 0, roll: 18e-4, dark: 3.2, darkLen: 1.6 }
+  core: { cascade: [0, 0.95], bursts: [[0.05, 1.05, 8, "reactor,reactor,engine,hydraulics,leak"]], fires: 4, flicker: true, booms: [[0.35, 0.9, 2]], ejects: [], ring: 1.2, pelt: null, panes: { all: 1.1 }, rear: [[0.3, 1.1, 6]], wave: 26, breakup: 1.2, grid: [7, 6], speed: 6, grow: 0.045, flash: 0.95, roll: 0, dark: 2.3, darkLen: 0.9 },
+  chain: { cascade: [0.6, 1.8], bursts: [[0.45, 2, 6, "engine,hydraulics,reactor,leak"]], fires: 2, booms: [[0, 1.9, 9, "walk"]], ejects: [[0.1, 1.9, 9]], ring: null, pelt: [0.5, 1.9, 9], panes: { stagger: [1, 1.85] }, rear: [[0.4, 2, 8]], wave: 20, breakup: 2.2, grid: [6, 6], speed: 4.4, grow: 0.035, flash: 0.85, roll: 0, dark: 3.4, darkLen: 0.9 },
+  shear: { cascade: [0.3, 1.2], bursts: [[0.2, 1.4, 5, "hydraulics,hydraulics,engine,leak"]], fires: 1, booms: [[0, 0.2, 1]], ejects: [[0.05, 1.2, 6, "slab"]], ring: null, pelt: null, panes: { side: [0.5, 0.85] }, rear: [[0.1, 1.3, 6]], wave: 18, breakup: 1.5, grid: [4, 3], speed: 3.4, grow: 0.022, flash: 0.7, roll: 0.012, lurch: 30, dark: 3, darkLen: 1 },
+  impact: { cascade: [0, 0.4], bursts: [[0, 0.4, 3, "engine,hydraulics,reactor"]], near: true, fires: 1, booms: [[0, 0.3, 3, "side"]], ejects: [[0, 0.4, 7, "side"]], ring: null, pelt: null, panes: { near: 0.05 }, rear: [], wave: 22, breakup: 0.45, grid: [6, 5], speed: 5.6, grow: 0.04, flash: 0.8, roll: 0, lurch: 34, dark: 1.8, darkLen: 0.8 },
+  hulk: { cascade: [0.1, 1.9], bursts: [[0.3, 2.6, 5, "leak,reactor,leak,hydraulics,engine"]], fires: 1, power: 0.35, booms: [[0, 0.8, 2, "far"]], ejects: [[0.2, 2.2, 3, "drift"]], ring: null, pelt: null, panes: { one: 0.9 }, rear: [[0.3, 2.8, 6, "drift"]], wave: 0, breakup: null, flash: 0, roll: 18e-4, dark: 3.2, darkLen: 1.6 }
 };
 var dz4 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
 var ramp3 = (r, t, x, y) => {
@@ -2476,6 +2476,14 @@ function createAnnihilation(K) {
     });
     if (P.pelt) spread(P.pelt, () => pelt());
     for (const e of P.rear) spread(e, (k, n2, how) => rear(how === "drift"));
+    for (const [t0, t1, n2, kinds] of P.bursts) {
+      const ks = kinds.split(",");
+      spread([t0, t1, n2], (k) => {
+        const kind = ks[k % ks.length];
+        K.moduleHit(kind);
+        K.emit("burst", { kind });
+      });
+    }
     if (P.breakup != null) {
       at(Math.max(0, P.breakup - 0.1), () => {
         A2.bloom = 0;
@@ -5411,7 +5419,8 @@ function createCockpit(o = {}) {
     failing: (p) => failing(p),
     blowout: (p) => blowout(p, true),
     fail: (p) => fail(p),
-    hit: (t, x, y) => hit(t, x, y)
+    hit: (t, x, y) => hit(t, x, y),
+    moduleHit: (k) => moduleHit(k)
   });
   if (o.modules) {
     FITTED = /* @__PURE__ */ new Set();

@@ -117,6 +117,8 @@ export interface CockpitEvents {
   explosion: { x: number; y: number; size: number; outside: boolean };
   /** One of her parts torn off and thrown out ahead of us (where it starts on the screen, clamped to it). */
   eject: { part: "plate" | "slab" | "girder" | "gun" | "nose" | "pod" | "dish" | "bit" | "tank" | "crate" | "engine" | "fins" | "pipe" | "rib" | "core"; x: number; y: number };
+  /** One of her lines ruptured behind the console: oil, coolant or hydraulic fluid sprays over the glass ("leak": a slow run). */
+  burst: { kind: "engine" | "reactor" | "hydraulics" | "leak" };
   /** A piece of her thrown back hit the glass. */
   pelt: { x: number; y: number; big: boolean };
   /** The glass has gone (all of it, one side, or pane by pane). */

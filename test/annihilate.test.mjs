@@ -84,3 +84,12 @@ test("as she tumbles the cockpit holds still: only the world outside turns", asy
   const after = frameRow(); let same = 0; for (let i = 0; i < after.length; i += 4) if (Math.abs(after[i] - before[i]) < 40) same++;
   assert.ok(same > (after.length / 4) * 0.6, "the console is where it was: " + same);
 });
+
+test("her lines burst behind the console as she fails: fluid on the glass", async () => {
+  for (const kind of ["core", "chain", "shear", "impact", "hulk"]) {
+    const c = await make({ seed: 8 }), got = []; c.on("burst", (e) => got.push(e.kind));
+    c.annihilate({ kind }); for (let k = 0; k < 300 && c.annihilation.stage !== "gone"; k++) c.step();
+    assert.ok(got.length >= 3, kind + ": " + got.join(","));
+    assert.ok(got.every((k) => ["engine", "reactor", "hydraulics", "leak"].includes(k)));
+  }
+});

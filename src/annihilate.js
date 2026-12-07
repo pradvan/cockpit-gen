@@ -4,6 +4,7 @@
 //   shear    she snaps: a lurch, the world outside starts to roll, big slabs of her peel away, the cockpit splits into a few big pieces that drift apart
 //   impact   one huge hit from a side: that side caves in and blows, and the cockpit is flung apart away from it
 //   hulk     she dies but holds together: the power fails, the lights stutter out, a few parts drift off, the stars turn slowly past a dead cockpit as it goes dark
+// Inside, her lines burst behind the console as she fails: engine oil, reactor coolant and hydraulic fluid sprayed over the glass.
 // Outside the glass her own parts (plates, girders, her guns, her nose, an engine pod, a dish) are thrown out ahead of us
 // and shrink away. Every death ends in the same dithered fade to black as boarding; "gone" is raised at full black.
 // The engine hands in a kernel (its drawing context, its hits and breaks); sound stays with the game (events only).
@@ -18,11 +19,11 @@ const S60 = (s) => Math.round(s * 60);
 
 /** Each death as a timeline in seconds. breakup null = she stays in one piece. */
 const PLANS = {
-  core: { cascade: [0, 0.95], fires: 4, flicker: true, booms: [[0.35, 0.9, 2]], ejects: [], ring: 1.2, pelt: null, panes: { all: 1.1 }, rear: [[0.3, 1.1, 6]], wave: 26, breakup: 1.2, grid: [7, 6], speed: 6, grow: 0.045, flash: 0.95, roll: 0, dark: 2.3, darkLen: 0.9 },
-  chain: { cascade: [0.6, 1.8], fires: 2, booms: [[0, 1.9, 9, "walk"]], ejects: [[0.1, 1.9, 9]], ring: null, pelt: [0.5, 1.9, 9], panes: { stagger: [1.0, 1.85] }, rear: [[0.4, 2.0, 8]], wave: 20, breakup: 2.2, grid: [6, 6], speed: 4.4, grow: 0.035, flash: 0.85, roll: 0, dark: 3.4, darkLen: 0.9 },
-  shear: { cascade: [0.3, 1.2], fires: 1, booms: [[0, 0.2, 1]], ejects: [[0.05, 1.2, 6, "slab"]], ring: null, pelt: null, panes: { side: [0.5, 0.85] }, rear: [[0.1, 1.3, 6]], wave: 18, breakup: 1.5, grid: [4, 3], speed: 3.4, grow: 0.022, flash: 0.7, roll: 0.012, lurch: 30, dark: 3.0, darkLen: 1.0 },
-  impact: { cascade: [0, 0.4], near: true, fires: 1, booms: [[0, 0.3, 3, "side"]], ejects: [[0, 0.4, 7, "side"]], ring: null, pelt: null, panes: { near: 0.05 }, rear: [], wave: 22, breakup: 0.45, grid: [6, 5], speed: 5.6, grow: 0.04, flash: 0.8, roll: 0, lurch: 34, dark: 1.8, darkLen: 0.8 },
-  hulk: { cascade: [0.1, 1.9], fires: 1, power: 0.35, booms: [[0, 0.8, 2, "far"]], ejects: [[0.2, 2.2, 3, "drift"]], ring: null, pelt: null, panes: { one: 0.9 }, rear: [[0.3, 2.8, 6, "drift"]], wave: 0, breakup: null, flash: 0, roll: 0.0018, dark: 3.2, darkLen: 1.6 },
+  core: { cascade: [0, 0.95], bursts: [[0.05, 1.05, 8, "reactor,reactor,engine,hydraulics,leak"]], fires: 4, flicker: true, booms: [[0.35, 0.9, 2]], ejects: [], ring: 1.2, pelt: null, panes: { all: 1.1 }, rear: [[0.3, 1.1, 6]], wave: 26, breakup: 1.2, grid: [7, 6], speed: 6, grow: 0.045, flash: 0.95, roll: 0, dark: 2.3, darkLen: 0.9 },
+  chain: { cascade: [0.6, 1.8], bursts: [[0.45, 2.0, 6, "engine,hydraulics,reactor,leak"]], fires: 2, booms: [[0, 1.9, 9, "walk"]], ejects: [[0.1, 1.9, 9]], ring: null, pelt: [0.5, 1.9, 9], panes: { stagger: [1.0, 1.85] }, rear: [[0.4, 2.0, 8]], wave: 20, breakup: 2.2, grid: [6, 6], speed: 4.4, grow: 0.035, flash: 0.85, roll: 0, dark: 3.4, darkLen: 0.9 },
+  shear: { cascade: [0.3, 1.2], bursts: [[0.2, 1.4, 5, "hydraulics,hydraulics,engine,leak"]], fires: 1, booms: [[0, 0.2, 1]], ejects: [[0.05, 1.2, 6, "slab"]], ring: null, pelt: null, panes: { side: [0.5, 0.85] }, rear: [[0.1, 1.3, 6]], wave: 18, breakup: 1.5, grid: [4, 3], speed: 3.4, grow: 0.022, flash: 0.7, roll: 0.012, lurch: 30, dark: 3.0, darkLen: 1.0 },
+  impact: { cascade: [0, 0.4], bursts: [[0, 0.4, 3, "engine,hydraulics,reactor"]], near: true, fires: 1, booms: [[0, 0.3, 3, "side"]], ejects: [[0, 0.4, 7, "side"]], ring: null, pelt: null, panes: { near: 0.05 }, rear: [], wave: 22, breakup: 0.45, grid: [6, 5], speed: 5.6, grow: 0.04, flash: 0.8, roll: 0, lurch: 34, dark: 1.8, darkLen: 0.8 },
+  hulk: { cascade: [0.1, 1.9], bursts: [[0.3, 2.6, 5, "leak,reactor,leak,hydraulics,engine"]], fires: 1, power: 0.35, booms: [[0, 0.8, 2, "far"]], ejects: [[0.2, 2.2, 3, "drift"]], ring: null, pelt: null, panes: { one: 0.9 }, rear: [[0.3, 2.8, 6, "drift"]], wave: 0, breakup: null, flash: 0, roll: 0.0018, dark: 3.2, darkLen: 1.6 },
 };
 
 // ---------- pixel helpers ----------
@@ -182,6 +183,7 @@ export function createAnnihilation(K) {
     if (P.ring != null) at(P.ring, () => { for (let k = 0; k < 10; k++) eject("ring", k / 10); });
     if (P.pelt) spread(P.pelt, () => pelt());
     for (const e of P.rear) spread(e, (k, n, how) => rear(how === "drift"));
+    for (const [t0, t1, n, kinds] of P.bursts) { const ks = kinds.split(","); spread([t0, t1, n], (k) => { const kind = ks[k % ks.length]; K.moduleHit(kind); K.emit("burst", { kind }); }); } // her lines rupture behind the console: oil, coolant, hydraulic fluid sprayed over the glass
     if (P.breakup != null) {
       at(Math.max(0, P.breakup - 0.1), () => { A.bloom = 0; A.pre = true; }); // she ignites a beat before she comes apart: the pieces burst out of the fire
       at(P.breakup + 0.02, () => { for (let k = 0; k < P.wave; k++) rear(false, true); }); // and all of her behind us comes past
