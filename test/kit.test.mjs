@@ -107,6 +107,19 @@ test("conditions drive kit instruments; a destroyed one is dead; repairs mend th
   c.repairAll(); assert.equal(lv("ownship"), 0); assert.equal(c.state.damaged, false);
 });
 
+test("a broken instrument keeps the cracks it took before: destroying it draws over them, a save keeps both", async () => {
+  const c = await make({ ship: "cockpit6" }), t = () => c._internals.INST.find((i) => i.slot === "target"), mod = t().mod;
+  c.hitInstrument(mod, t().t); assert.equal(t().dmg, 1);
+  const cracked = t().fx.slice(); assert.ok(cracked.length > 0, "malfunctioning shows cracks");
+  c.hitInstrument(mod, t().t); assert.equal(t().dmg, 2);
+  assert.ok(t().fx.length > cracked.length, "destroyed adds its own damage");
+  assert.deepEqual(t().fx.slice(0, cracked.length), cracked, "the earlier cracks are still there, under the new damage");
+  const saved = JSON.parse(JSON.stringify(c.save())), b = createCockpit({ env, seed: 1 }); await b.ready; await b.load(saved);
+  assert.deepEqual(b._internals.INST.find((i) => i.slot === "target").fx, t().fx, "both steps come back from the save");
+  c.setModules({ [mod]: "malfunctioning" }); assert.deepEqual(t().fx, cracked, "mended to malfunctioning: back to the first cracks");
+  c.repairAll(); assert.equal(t().hist, null);
+});
+
 test("power on runs the boot sequence; quick is shorter; power off goes dark", async () => {
   const c = await make({ ship: "cockpit4" }); steps(c, 5);
   assert.equal(c.booting, false);

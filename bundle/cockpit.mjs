@@ -3103,6 +3103,7 @@ function createCockpit(o = {}) {
       S.damaged = {};
       for (const i of INST) {
         i.dmg = 0;
+        i.hist = null;
         i.stuck = null;
         i.fx = null;
         i.again = null;
@@ -3550,10 +3551,25 @@ function createCockpit(o = {}) {
       else if (d < Rr + 4 && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - (d - Rr) / 4) * 0.5) out.push([X, Y, "#0a0808"]);
     }
   }
+  const histOf = (i) => i.hist || (i.dmg ? [[i.at ? i.at[0] : null, i.at ? i.at[1] : null, i.dmg]] : []);
   function makeFx(i) {
-    const out = [], r = mulberry(i.ph * 1e6 | 0), inside = glassOf(i), st = i.dmg;
+    const base = i.ph * 1e6 | 0, steps = histOf(i).map(([x, y, st], k) => {
+      const px2 = [];
+      return { px: px2, hole: stepFx(i, px2, x == null ? null : [x, y], st, mulberry(k ? base + k * 7919 | 0 : base)) };
+    });
+    const out = steps.flatMap((s) => s.px);
+    steps.forEach((s, k) => {
+      const later = steps.slice(k + 1).map((q) => q.hole).filter(Boolean);
+      if (later.length) {
+        for (const p of s.px) if (!later.some((h) => Math.hypot(p[0] - h[0], p[1] - h[1]) < h[2] * 1.4 + 1)) out.push(p);
+      }
+    });
+    return out;
+  }
+  function stepFx(i, out, hitAt, st, r) {
+    const inside = glassOf(i);
     const at = () => {
-      if (i.at && inside(i.at[0], i.at[1])) return [i.at[0] | 0, i.at[1] | 0];
+      if (hitAt && inside(hitAt[0], hitAt[1])) return [hitAt[0] | 0, hitAt[1] | 0];
       for (let k = 0; k < 200; k++) {
         const x = i.cx + (r() - 0.5) * i.rad * 1.4, y = i.cy + (r() - 0.5) * i.rad * 0.9;
         if (inside(x, y)) return [x | 0, y | 0];
@@ -3563,7 +3579,7 @@ function createCockpit(o = {}) {
     if (i.kit) {
       if (!i.kg(i.cx, i.cy) && !i.kg(i.cx - 1, i.cy)) {
         if (st === 2) sootFx(out, i.cx | 0, i.cy | 0, 9, r);
-        return out;
+        return;
       }
       const [x, y] = at();
       if (st === 1) crackFx(out, x, y, Math.max(10, i.rad * 1.1), 5, inside, r);
@@ -3571,10 +3587,9 @@ function createCockpit(o = {}) {
         sootFx(out, x, y, Math.max(8, i.rad * 0.8), r);
         holeFx(out, x, y, Math.max(3, i.rad * 0.3), inside, r);
         crackFx(out, x, y, Math.max(10, i.rad * 1.4), 6, inside, r, Math.max(3, i.rad * 0.3) + 1 | 0);
+        return [x, y, Math.max(3, i.rad * 0.3)];
       }
-      return out;
     }
-    return out;
   }
   function hitAgain(i, at, big) {
     const [x, y] = at.map((v) => v | 0), a = [x, y, big ? 1 : 0, rnd() * 1e9 | 0];
@@ -3598,9 +3613,11 @@ function createCockpit(o = {}) {
       if (at) hitAgain(i, at, big);
       return;
     }
+    const hist = histOf(i);
     i.at = at;
     i.dmg = Math.min(2, i.dmg + by);
     if (i.dmg === was) return;
+    i.hist = hist.concat([[at ? at[0] | 0 : null, at ? at[1] | 0 : null, i.dmg]]);
     i.fx = makeFx(i);
     if (i.dmg === 2) {
       sparks(i.cx, i.cy, 22, true);
@@ -3654,12 +3671,12 @@ function createCockpit(o = {}) {
     applyKeep(reshaped);
     XT.reship();
   }
-  const instSave = (i) => ({ dmg: i.dmg, at: i.at ?? null, ph: i.ph, stuck: i.stuck ?? null, v: i.v, again: i.again ?? null, fx: i.fx ?? null });
+  const instSave = (i) => ({ dmg: i.dmg, at: i.at ?? null, ph: i.ph, stuck: i.stuck ?? null, v: i.v, again: i.again ?? null, ...i.hist && { hist: i.hist }, fx: i.fx ?? null });
   function applyKeep(reshaped) {
     for (const i of INST) {
       const oi = KEEP.get(instKey(i));
       if (!oi) continue;
-      Object.assign(i, { ph: oi.ph, at: oi.at, stuck: oi.stuck, v: oi.v, dmg: oi.dmg, again: oi.again && oi.again.slice() });
+      Object.assign(i, { ph: oi.ph, at: oi.at, stuck: oi.stuck, v: oi.v, dmg: oi.dmg, again: oi.again && oi.again.slice(), hist: oi.hist ? oi.hist.map((h) => h.slice()) : null });
       i.fx = oi.dmg ? oi.fx && !(reshaped && i.t === "monitor") ? oi.fx : fullFx(i) : null;
     }
   }
@@ -3669,7 +3686,9 @@ function createCockpit(o = {}) {
       breakInstrument(i, lvl - i.dmg);
       quiet = false;
     } else if (lvl < i.dmg) {
+      const kept = histOf(i).filter((h) => h[2] <= lvl);
       i.dmg = lvl;
+      i.hist = lvl ? kept.length ? kept : [[null, null, lvl]] : null;
       i.stuck = null;
       i.again = null;
       i.fx = lvl ? makeFx(i) : null;
@@ -3700,7 +3719,7 @@ function createCockpit(o = {}) {
       const s2 = KB.sol[j] & 7;
       if (s2) SOLID[j] = s2;
     }
-    return KB.inst.map((i) => Object.assign(i, { dmg: 0, v: 0, stuck: null, ph: rnd() * 6.28 }));
+    return KB.inst.map((i) => Object.assign(i, { dmg: 0, hist: null, v: 0, stuck: null, ph: rnd() * 6.28 }));
   }
   const CT = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, refitLamp: null, repairLamp: null };
   const CA = { ...CT };

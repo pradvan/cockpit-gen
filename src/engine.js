@@ -762,7 +762,7 @@ export function createCockpit(o = {}) {
     else if (S.failing.length) S.failing.pop(); // caught in time: the pane holds, cracked
     else if (S.blown.size) { const p = [...S.blown].pop(); S.blown.delete(p); S.crazed.delete(p); S.hits[p] = 0; S.marks = S.marks.filter((m) => m.onFrame || m.p !== p); if (!S.blown.size) { S.vent = null; S.air = 1; } }
     else if (S.crazed.size) { const p = [...S.crazed].pop(); S.crazed.delete(p); S.hits[p] = Math.floor(S.hits[p] / 2); }
-    else if (S.marks.length || S.drops.length || INST.some((i) => i.dmg) || S.conFx.length) { S.marks.splice(0, 6); S.drops = []; S.damaged = {}; for (const i of INST) { i.dmg = 0; i.stuck = null; i.fx = null; i.again = null; i.smokeT = 0; } S.conFx = []; KEEP.clear(); }
+    else if (S.marks.length || S.drops.length || INST.some((i) => i.dmg) || S.conFx.length) { S.marks.splice(0, 6); S.drops = []; S.damaged = {}; for (const i of INST) { i.dmg = 0; i.hist = null; i.stuck = null; i.fx = null; i.again = null; i.smokeT = 0; } S.conFx = []; KEEP.clear(); }
     else { L.burn.img.data.fill(0); L.burn.dirty = true; } // burn marks are scrubbed last
     if (ownHull) setHull(S.hull + 0.12); redrawMarks();
   }
@@ -1000,17 +1000,25 @@ export function createCockpit(o = {}) {
       else if (d < Rr + 4 && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - (d - Rr) / 4) * 0.5) out.push([X, Y, "#0a0808"]);
     }
   }
+  // An instrument keeps every step of its damage (hist: [x, y, level] per break), so a destroyed one still shows
+  // the cracks it took while it was malfunctioning: each step is drawn over the ones before, from its own seed.
+  const histOf = (i) => i.hist || (i.dmg ? [[i.at ? i.at[0] : null, i.at ? i.at[1] : null, i.dmg]] : []);
   function makeFx(i) {
-    const out = [], r = mulberry((i.ph * 1e6) | 0), inside = glassOf(i), st = i.dmg;
-    const at = () => { if (i.at && inside(i.at[0], i.at[1])) return [i.at[0] | 0, i.at[1] | 0]; for (let k = 0; k < 200; k++) { const x = i.cx + (r() - 0.5) * i.rad * 1.4, y = i.cy + (r() - 0.5) * i.rad * 0.9; if (inside(x, y)) return [x | 0, y | 0]; } return [i.cx | 0, i.cy | 0]; };
+    const base = (i.ph * 1e6) | 0, steps = histOf(i).map(([x, y, st], k) => { const px = []; return { px, hole: stepFx(i, px, x == null ? null : [x, y], st, mulberry(k ? (base + k * 7919) | 0 : base)) }; });
+    const out = steps.flatMap((s) => s.px);
+    // the soot of a later break would bury the older cracks: they stay on top, except where a later hole punched the glass out
+    steps.forEach((s, k) => { const later = steps.slice(k + 1).map((q) => q.hole).filter(Boolean); if (later.length) for (const p of s.px) if (!later.some((h) => Math.hypot(p[0] - h[0], p[1] - h[1]) < h[2] * 1.4 + 1)) out.push(p); });
+    return out;
+  }
+  function stepFx(i, out, hitAt, st, r) {
+    const inside = glassOf(i);
+    const at = () => { if (hitAt && inside(hitAt[0], hitAt[1])) return [hitAt[0] | 0, hitAt[1] | 0]; for (let k = 0; k < 200; k++) { const x = i.cx + (r() - 0.5) * i.rad * 1.4, y = i.cy + (r() - 0.5) * i.rad * 0.9; if (inside(x, y)) return [x | 0, y | 0]; } return [i.cx | 0, i.cy | 0]; };
     if (i.kit) { // kit instruments: cracks from the hit across its own glass; destroyed = blown in and sooted
-      if (!i.kg(i.cx, i.cy) && !i.kg(i.cx - 1, i.cy)) { if (st === 2) sootFx(out, i.cx | 0, i.cy | 0, 9, r); return out; } // no glass (stick, switch bank)
+      if (!i.kg(i.cx, i.cy) && !i.kg(i.cx - 1, i.cy)) { if (st === 2) sootFx(out, i.cx | 0, i.cy | 0, 9, r); return; } // no glass (stick, switch bank)
       const [x, y] = at();
       if (st === 1) crackFx(out, x, y, Math.max(10, i.rad * 1.1), 5, inside, r);
-      else { sootFx(out, x, y, Math.max(8, i.rad * 0.8), r); holeFx(out, x, y, Math.max(3, i.rad * 0.3), inside, r); crackFx(out, x, y, Math.max(10, i.rad * 1.4), 6, inside, r, Math.max(3, i.rad * 0.3) + 1 | 0); }
-      return out;
+      else { sootFx(out, x, y, Math.max(8, i.rad * 0.8), r); holeFx(out, x, y, Math.max(3, i.rad * 0.3), inside, r); crackFx(out, x, y, Math.max(10, i.rad * 1.4), 6, inside, r, Math.max(3, i.rad * 0.3) + 1 | 0); return [x, y, Math.max(3, i.rad * 0.3)]; }
     }
-    return out;
   }
   function hitAgain(i, at, big) { // a destroyed instrument still takes punishment: every hit leaves its own mark
     const [x, y] = at.map((v) => v | 0), a = [x, y, big ? 1 : 0, (rnd() * 1e9) | 0];
@@ -1023,8 +1031,8 @@ export function createCockpit(o = {}) {
   function breakInstrument(i, by, at, big) {
     if (!i) return; const was = i.dmg;
     if (was === 2) { if (at) hitAgain(i, at, big); return; }
-    i.at = at; i.dmg = Math.min(2, i.dmg + by); if (i.dmg === was) return;
-    i.fx = makeFx(i);
+    const hist = histOf(i); i.at = at; i.dmg = Math.min(2, i.dmg + by); if (i.dmg === was) return;
+    i.hist = hist.concat([[at ? at[0] | 0 : null, at ? at[1] | 0 : null, i.dmg]]); i.fx = makeFx(i);
     if (i.dmg === 2) { sparks(i.cx, i.cy, 22, true); S.rings.push({ x: i.cx, y: i.cy, t: 0, big: false }); i.smokeT = 420;
       if (i.t === "tube" || i.t === "cooling") for (let k = 0; k < 3; k++) drip(i.x + (k % 2), i.y + i.h * (0.3 + k * 0.2), 10 + rnd() * 20, 0.2 + rnd() * 0.2, [74, 176, 255, 220], k === 0, true); } // coolant runs down the console
     if (i.mod && !quiet && (i.t !== "switches")) emit("instrument", { module: i.mod, level: i.dmg, condition: i.dmg === 2 ? "destroyed" : "malfunctioning" });
@@ -1051,14 +1059,14 @@ export function createCockpit(o = {}) {
     for (const oi of INST) KEEP.set(instKey(oi), instSave(oi));
     INST = buildKit(ck); applyKeep(reshaped); XT.reship();
   }
-  const instSave = (i) => ({ dmg: i.dmg, at: i.at ?? null, ph: i.ph, stuck: i.stuck ?? null, v: i.v, again: i.again ?? null, fx: i.fx ?? null });
+  const instSave = (i) => ({ dmg: i.dmg, at: i.at ?? null, ph: i.ph, stuck: i.stuck ?? null, v: i.v, again: i.again ?? null, ...(i.hist && { hist: i.hist }), fx: i.fx ?? null });
   function applyKeep(reshaped) { // kept damage onto the freshly built instruments; its pixels come back from the seeds when they are not at hand
-    for (const i of INST) { const oi = KEEP.get(instKey(i)); if (!oi) continue; Object.assign(i, { ph: oi.ph, at: oi.at, stuck: oi.stuck, v: oi.v, dmg: oi.dmg, again: oi.again && oi.again.slice() });
+    for (const i of INST) { const oi = KEEP.get(instKey(i)); if (!oi) continue; Object.assign(i, { ph: oi.ph, at: oi.at, stuck: oi.stuck, v: oi.v, dmg: oi.dmg, again: oi.again && oi.again.slice(), hist: oi.hist ? oi.hist.map((h) => h.slice()) : null });
       i.fx = oi.dmg ? (oi.fx && !(reshaped && i.t === "monitor") ? oi.fx : fullFx(i)) : null; }
   }
   function setLevel(i, lvl) { // the host says how the module is: raise to break it, lower to mend it
     if (lvl > i.dmg) { quiet = true; breakInstrument(i, lvl - i.dmg); quiet = false; }
-    else if (lvl < i.dmg) { i.dmg = lvl; i.stuck = null; i.again = null; i.fx = lvl ? makeFx(i) : null; i.smokeT = 0; }
+    else if (lvl < i.dmg) { const kept = histOf(i).filter((h) => h[2] <= lvl); i.dmg = lvl; i.hist = lvl ? (kept.length ? kept : [[null, null, lvl]]) : null; i.stuck = null; i.again = null; i.fx = lvl ? makeFx(i) : null; i.smokeT = 0; }
   }
   function setModules(map, replace) { // map: type -> condition ("new" | "refurbished" | "malfunctioning" | "destroyed"), null/false = not fitted
     const want = new Set(replace ? [] : FITTED), levels = {};
@@ -1073,7 +1081,7 @@ export function createCockpit(o = {}) {
     SOLID.fill(0);
     KB = kit.build(k, FITTED, glassAt);
     for (let j = 0; j < W * H; j++) { const s2 = KB.sol[j] & 7; if (s2) SOLID[j] = s2; }
-    return KB.inst.map((i) => Object.assign(i, { dmg: 0, v: 0, stuck: null, ph: rnd() * 6.28 })); // the kit's parts keep a hold of these very objects
+    return KB.inst.map((i) => Object.assign(i, { dmg: 0, hist: null, v: 0, stuck: null, ph: rnd() * 6.28 })); // the kit's parts keep a hold of these very objects
   }
   // controls: CT is what the host asked for, CA where the parts are on their way there (mechanical: they move without power)
   const CT = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, refitLamp: null, repairLamp: null };
