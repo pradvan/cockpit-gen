@@ -52,16 +52,20 @@ export function createCockpit(o = {}) {
   const kit = createKit(env, o.labels || {}, { foot: o.foot !== false });
   // every live effect is plotted on the same whole-pixel grid as the art
   const px = (x, y, c) => { vx.fillStyle = c; vx.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  const chunkG = new Uint8Array(40 * 40), chunkX = new Float64Array(8), chunkY = new Float64Array(8);
   function chunk(p) { // a piece of a blown pane tumbling out into space: a flat plate of glass, lit on the edge facing the light, smaller as it goes
-    const sc = p.s * (1 - 0.8 * (p.life / p.max)), vs = p.shape.map(([a, r]) => [p.x + Math.cos(a + p.a) * r * sc, p.y + Math.sin(a + p.a) * r * sc]);
-    const inside = (x, y) => { let c = false; for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) { const [xi, yi] = vs[i], [xj, yj] = vs[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+    const sc = p.s * (1 - 0.8 * (p.life / p.max)), nv = p.shape.length, vxs = nv <= 8 ? chunkX : new Float64Array(nv), vys = nv <= 8 ? chunkY : new Float64Array(nv);
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity; // the plate's box: outside it nothing is glass, so no test
+    for (let v = 0; v < nv; v++) { const a = p.shape[v][0], r = p.shape[v][1], X = vxs[v] = p.x + Math.cos(a + p.a) * r * sc, Y = vys[v] = p.y + Math.sin(a + p.a) * r * sc; if (X < bx0) bx0 = X; if (X > bx1) bx1 = X; if (Y < by0) by0 = Y; if (Y > by1) by1 = Y; }
     const e = Math.ceil(sc) + 1, N = 2 * e + 3, x0 = Math.round(p.x), y0 = Math.round(p.y), flat = Math.abs(Math.cos(p.a * 1.7)), sa = Math.sin(p.a), ca = Math.cos(p.a); // turning edge on, a plate is a sliver
-    const g = new Uint8Array(N * N);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const di = i - e - 1, dj = j - e - 1; if ((flat >= 0.25 || Math.abs(di * sa - dj * ca) <= 0.8) && inside(x0 + di + 0.5, y0 + dj + 0.5)) g[j * N + i] = 1; }
-    const lit = [], dark = [], body = [];
-    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (!g[k]) continue; (!g[k - 1] || !g[k - N] ? lit : !g[k + 1] || !g[k + N] ? dark : body).push(x0 + i - e - 1, y0 + j - e - 1); }
-    const fill = (a, c) => { if (!a.length) return; vx.fillStyle = c; for (let k = 0; k < a.length; k += 2) vx.fillRect(a[k], a[k + 1], 1, 1); };
-    vx.globalAlpha = 0.45 + 0.35 * flat; fill(body, "#a8c0e4"); vx.globalAlpha = 1; fill(dark, "#4a5a7a"); fill(lit, "#eef4ff");
+    const g = N * N <= chunkG.length ? chunkG : new Uint8Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const di = i - e - 1, dj = j - e - 1; let c = false;
+      const x = x0 + di + 0.5, y = y0 + dj + 0.5;
+      if (x >= bx0 && x <= bx1 && y >= by0 && y <= by1 && (flat >= 0.25 || Math.abs(di * sa - dj * ca) <= 0.8)) { for (let a = 0, b = nv - 1; a < nv; b = a++) { const xi = vxs[a], yi = vys[a], xj = vxs[b], yj = vys[b]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } }
+      g[j * N + i] = c ? 1 : 0; }
+    // the body under its own alpha, then the dark edge, then the lit one: three passes, as each has its colour
+    const pass = (which, col) => { let set = false; for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (!g[k]) continue; const w = !g[k - 1] || !g[k - N] ? 2 : !g[k + 1] || !g[k + N] ? 1 : 0; if (w !== which) continue; if (!set) { vx.fillStyle = col; set = true; } vx.fillRect(x0 + i - e - 1, y0 + j - e - 1, 1, 1); } };
+    vx.globalAlpha = 0.45 + 0.35 * flat; pass(0, "#a8c0e4"); vx.globalAlpha = 1; pass(1, "#4a5a7a"); pass(2, "#eef4ff");
     if ((p.life + p.g) % 24 < 3) px(x0, y0, "#ffffff"); // it catches the light as it turns
   }
 
@@ -81,7 +85,7 @@ export function createCockpit(o = {}) {
     pane = new Int8Array(W * H); let i = 0;
     for (const run of d.rle.split(",")) { const [v, n] = run.split(":").map(Number); pane.fill(v, i, i + n); i += n; }
     paneInfo = d.panes;
-    paneList = paneInfo.map(() => []); frameList = [];
+    paneList = paneInfo.map(() => []); frameList = []; shardsOf = []; shardAhead = null;
     for (let j = 0; j < W * H; j++) (pane[j] >= 0 ? paneList[pane[j]] : frameList).push(j);
     // multi-source BFS: how deep each pixel sits from the glass/frame boundary (capped)
     din = new Uint8Array(W * H).fill(255); const q = [];
@@ -102,6 +106,7 @@ export function createCockpit(o = {}) {
   // dirty: the whole layer goes up to its canvas; part: only the rectangle x0..x1, y0..y1 that put() wrote since the last time
   const layer = () => { const c = canvasOf(); return { img: imageData(), c, x: c.getContext("2d"), dirty: false, ink: false, part: false, x0: W, y0: H, x1: -1, y1: -1 }; };
   const L = { glass: layer(), fluid: layer(), frame: layer(), burn: layer(), screen: layer() };
+  const px32 = (l) => l.u32 || (l.u32 = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, W * H)); // a layer's pixels, four bytes at a time
   function put(lay, x, y, c) { // alpha-over one pixel, c = [r,g,b,a]
     x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return;
     lay.ink = true;
@@ -277,15 +282,35 @@ export function createCockpit(o = {}) {
     for (const j of paneList[p]) { const x = j % W, y = (j / W) | 0; if ((x * 7 + y * 3) % 5 === 0) G(x, y, [215, 225, 240, 70]); }
     for (let k = 0; k < Math.max(12, paneList[p].length / 900); k++) { const j = paneList[p][(r() * paneList[p].length) | 0]; crack(j % W, (j / W) | 0, r() * 6.28, 10 + r() * 25, true, r); }
   }
-  function shards(p) { // a blown pane: jagged glass left in the frame
-    const r = mulberry(p * 131 + 7), ph = [r() * 6, r() * 6, r() * 6], c = paneInfo[p];
-    let deep = 0; for (const j of paneList[p]) deep = Math.max(deep, din[j]); const k = Math.min(1, deep / 30); // narrow panes keep thinner edges
-    for (const j of paneList[p]) {
+  const SHARD = [[40, 48, 60, 170], [245, 250, 255, 220], [190, 208, 232, 120]];
+  let shardsOf = []; // by pane: [pixel, colour, pixel, colour, ..]; the same for a pane every time, so worked out once a ship
+  function shardJob(p) { const r = mulberry(p * 131 + 7), ph = [r() * 6, r() * 6, r() * 6]; let deep = 0; for (const j of paneList[p]) deep = Math.max(deep, din[j]); return { p, ph, k: Math.min(1, deep / 30), i: 0, list: [] }; } // k: narrow panes keep thinner edges
+  function shardWork(job, n) { // up to n more of the pane's pixels; true once its list is whole
+    const { ph, k, list } = job, c = paneInfo[job.p], px = paneList[job.p], far = 12 * k, end = Math.min(px.length, job.i + n);
+    for (; job.i < end; job.i++) {
+      const j = px[job.i], d = din[j]; if (d > far) continue; // deeper in than the longest shard reaches: no sums
       const x = j % W, y = (j / W) | 0, a = Math.atan2(y - c.cy, x - c.cx);
       const len = 2 * k + 9 * k * Math.abs(Math.sin(a * 5 + ph[0]) * 0.6 + Math.sin(a * 13 + ph[1]) * 0.3 + Math.sin(a * 29 + ph[2]) * 0.2);
-      const d = din[j]; if (d > len) continue;
-      put(L.glass, x, y, d <= 1 ? [40, 48, 60, 170] : d >= len - 1 ? [245, 250, 255, 220] : [190, 208, 232, 120]);
+      if (d > len) continue;
+      list.push(j, d <= 1 ? 0 : d >= len - 1 ? 1 : 2);
     }
+    return job.i >= px.length;
+  }
+  let shardAhead = null;
+  /** While a pane is giving way or she is ending, the panes still whole have their shards worked out a little a frame. */
+  function warmShards(n) {
+    if (!PF.cache) return;
+    if (!shardAhead) { let p = 0; while (p < paneList.length && (shardsOf[p] || S.blown.has(p))) p++; if (p >= paneList.length) return; shardAhead = shardJob(p); }
+    if (shardWork(shardAhead, n)) { shardsOf[shardAhead.p] = shardAhead.list; shardAhead = null; }
+  }
+  function shards(p) { // a blown pane: jagged glass left in the frame
+    let list = PF.cache ? shardsOf[p] : null;
+    if (!list) {
+      const job = shardAhead && shardAhead.p === p ? shardAhead : shardJob(p); if (job === shardAhead) shardAhead = null;
+      shardWork(job, 1e9); list = job.list;
+      if (PF.cache) shardsOf[p] = list;
+    }
+    for (let i = 0; i < list.length; i += 2) { const j = list[i]; put(L.glass, j % W, (j / W) | 0, SHARD[list[i + 1]]); }
   }
 
   // ---------- marks on the frame (the inside of the ship) ----------
@@ -392,29 +417,38 @@ export function createCockpit(o = {}) {
       streak(m, r, 6 + r() * 6, M, STEEL[4], STEEL[4], STEEL[0], frameAt);
     },
   };
-  const artC = canvasOf(), holeC = canvasOf(), artX = artC.getContext("2d"), holeX = holeC.getContext("2d");
+  const artC = canvasOf(), holeC = canvasOf(), artX = artC.getContext("2d"), holeX = holeC.getContext("2d"); let holeImg = null;
   /** The last mark was just added. The marks are drawn in order, so with no pane giving way, none blown and no pane newly
    *  crazed (was: how many were crazed before this hit) the new one goes on top of what is there; otherwise all of them again. */
   function markAdded(was) {
-    if (!PF.cache || S.failing.length || S.blown.size || S.crazed.size !== was) return redrawMarks();
+    if (marksStale || !PF.cache || S.failing.length || S.blown.size || S.crazed.size !== was) return redrawMarks();
     const m = S.marks[S.marks.length - 1], r = mulberry(m.seed);
     if (m.onFrame) FRAME_MARKS[m.type](m, r); else MARKS[m.type](m, r);
     flush();
   }
+  let marksStale = false; // a pane blew out this frame: the marks are drawn again once, before they are next shown
   function redrawMarks() {
+    marksStale = false;
     for (const l of [L.glass, L.frame]) { l.img.data.fill(0); l.dirty = true; l.ink = false; }
     for (const p of S.crazed) if (!S.blown.has(p)) craze(p);
     for (const m of S.marks) { const r = mulberry(m.seed); if (m.onFrame) FRAME_MARKS[m.type](m, r); else if (!S.blown.has(m.p)) MARKS[m.type](m, r); }
     for (const f of S.failing) for (let i = 0; i < f.drawn; i++) webPx(f.pts[i]);
     for (const p of S.blown) shards(p);
-    const hole = imageData(); // the shape of the blown panes, to cut out of the art
+    const hole = holeImg || (holeImg = imageData()); hole.data.fill(0); // the shape of the blown panes, to cut out of the art
     for (const p of S.blown) for (const j of paneList[p]) hole.data[j * 4 + 3] = 255;
     holeX.putImageData(hole, 0, 0);
     flush();
   }
 
   // ---------- fluids ----------
-  function blob(w, x0, y0, rad, inner, edge, rough = 0) { for (let y = -rad - 1; y <= rad + 1; y++) for (let x = -rad - 1; x <= rad + 1; x++) { const e = 1 + rough * Math.sin(Math.atan2(y, x) * 5 + x0), d = Math.hypot(x, y) / (rad * e); if (d <= 1) w(x0 + x, y0 + y, d > 0.7 ? edge : inner); } }
+  function blob(w, x0, y0, rad, inner, edge, rough = 0) {
+    const out = rad * (1 + rough) * 1.000001, core = 0.7 * rad * (1 - rough) * 0.999999; // past out it is outside whatever the edge does, within core it is inner: no sums for either
+    for (let y = -rad - 1; y <= rad + 1; y++) for (let x = -rad - 1; x <= rad + 1; x++) {
+      const h = hyp(x, y); if (h > out) continue;
+      if (h <= core) { w(x0 + x, y0 + y, inner); continue; }
+      const e = rough ? 1 + rough * Math.sin(Math.atan2(y, x) * 5 + x0) : 1, d = h / (rad * e); if (d <= 1) w(x0 + x, y0 + y, d > 0.7 ? edge : inner);
+    }
+  }
   function film(w, x0, y0, rx, ry, c, amt) { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const d = Math.hypot(x / rx, y / ry); if (d < 1 && (BAYER[(y0 + y) & 3][(x0 + x) & 3] + 0.5) / 16 < amt * (1 - d)) w(x0 + x, y0 + y, c); } }
   // k: "oil" a thick run that wanders and ends in a bulb, "thin" a quick 1-px streak (coolant); none: the first kind. hi: the glint at its foot
   const drip = (x, y, len, speed, c, wide, scr, k, hi) => S.drips.push({ x, y, len, cur: 0, speed, c, wide, scr: !!scr, ...(k && { k }), ...(hi && { hi }) });
@@ -775,7 +809,8 @@ export function createCockpit(o = {}) {
     S.failing = S.failing.filter((f) => f.p !== p);
     const force = Math.max(0.08, S.air); // already decompressed? then the pane just pops and drifts out
     S.blown.add(p); S.shake = Math.round(4 + 20 * force); S.vent = { x: paneInfo[p].cx, y: paneInfo[p].cy, t: Math.round(240 * force), force };
-    for (const j of paneList[p]) { L.fluid.img.data.fill(0, j * 4, j * 4 + 4); L.screen.img.data.fill(0, j * 4, j * 4 + 4); if (rnd() < 0.02) { const x = j % W, y = (j / W) | 0; P.push({ k: "shard", x, y, vx: ((paneInfo[p].cx - x) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), vy: ((paneInfo[p].cy - y) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), life: 0, max: (30 + rnd() * 30) / (0.25 + 0.75 * force) }); } }
+    const fl32 = px32(L.fluid), sc32 = px32(L.screen);
+    for (const j of paneList[p]) { fl32[j] = 0; sc32[j] = 0; if (rnd() < 0.02) { const x = j % W, y = (j / W) | 0; P.push({ k: "shard", x, y, vx: ((paneInfo[p].cx - x) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), vy: ((paneInfo[p].cy - y) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), life: 0, max: (30 + rnd() * 30) / (0.25 + 0.75 * force) }); } }
     { // and bigger pieces among the grit: a few plates of glass and a scatter of mid-sized ones, tumbling away as they go
       const n = paneList[p].length, big = Math.min(9, 3 + ((n / 3500) | 0)), mid = Math.min(16, 4 + ((n / 1600) | 0)), sp = 0.25 + 0.75 * force;
       for (let k = 0; k < big + mid; k++) {
@@ -787,7 +822,8 @@ export function createCockpit(o = {}) {
     }
     for (let k = 0; k < 30 * force; k++) { const j = frameList[(rnd() * frameList.length) | 0]; P.push({ k: "debris", x: j % W, y: (j / W) | 0, vx: 0, vy: 0, life: 0, max: 200, c: ["#8a8f99", "#a89c84", "#5a5048", "#6c6258", "#3a3a40"][(rnd() * 5) | 0] }); }
     L.fluid.dirty = true; L.screen.dirty = true; S.drips = S.drips.filter((d) => d.scr || paneAt(d.x, d.y) !== p);
-    redrawMarks(); emit("blowout", { pane: p, force, x: Math.round(paneInfo[p].cx), y: Math.round(paneInfo[p].cy) });
+    if (PF.cache) marksStale = true; else redrawMarks();
+    emit("blowout", { pane: p, force, x: Math.round(paneInfo[p].cx), y: Math.round(paneInfo[p].cy) });
   }
   function moduleHit(kind, opts) { // something burst below the console: engine oil, reactor coolant, hydraulic fluid, or a slow leak
     if (!FLUIDS[kind]) return; wantV = (opts && opts.variant) || null; FLUIDS[kind](); wantV = null;
@@ -818,10 +854,10 @@ export function createCockpit(o = {}) {
       const r = mulberry(7); for (let i = 0; i < 590; i++) { c.fillStyle = r() < 0.8 ? "#8f9bd0" : "#fff"; c.fillRect(r() * 520 | 0, r() * 520 | 0, 1, 1); } }
     vx.save(); vx.translate(200, 150); vx.rotate(-roll); vx.drawImage(bigSpace, -260, -260); vx.restore();
   }
-  const hazeC = canvasOf(), hazeX = hazeC.getContext("2d"); let hazeAt = -1;
+  const hazeC = canvasOf(), hazeX = hazeC.getContext("2d"); let hazeAt = -1, hazeImg = null;
   function haze() { // ceiling smoke, dithered on the pixel grid; past half full it fills the cabin
     if (Math.abs(S.smoke - hazeAt) < 0.004) return; hazeAt = S.smoke;
-    const img = imageData(), depth = S.smoke * H * 0.75, fill = S.smoke > 0.55 ? (S.smoke - 0.55) * 0.9 : 0;
+    const img = hazeImg || (hazeImg = imageData()), depth = S.smoke * H * 0.75; img.data.fill(0); const fill = S.smoke > 0.55 ? (S.smoke - 0.55) * 0.9 : 0;
     for (let y = 0; y < H; y++) { const dens = (y < depth ? 0.75 * S.smoke * (1 - y / depth) : 0) + fill; if (dens <= 0) continue;
       for (let x = 0; x < W; x++) if ((BAYER[y & 3][x & 3] + 0.5) / 16 < dens) { const i = (y * W + x) * 4; img.data[i] = 58; img.data[i + 1] = 58; img.data[i + 2] = 64; img.data[i + 3] = 215; } }
     hazeX.putImageData(img, 0, 0);
@@ -873,7 +909,9 @@ export function createCockpit(o = {}) {
       if (vent.t > 0) vent.t--;
       S.air = Math.max(0, S.air - 0.006); // empties in about 3 s
     } else S.smoke = Math.max(0, Math.min(1, S.smoke + S.fires.reduce((a, f) => a + f.i, 0) * 0.0009 - 0.0003));
-    stepFailing(); stepDrips(); flush(); haze(); XT.step(S); lap("step");
+    stepFailing(); stepDrips(); if (marksStale) redrawMarks(); flush(); haze(); XT.step(S); if (marksStale) redrawMarks();
+    if (S.failing.length || AN.active) warmShards(800);
+    lap("step");
 
     // draw: space (or nothing), glass marks and fluids, frame and its damage, then the cabin, the screen
     vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H);
@@ -961,9 +999,10 @@ export function createCockpit(o = {}) {
       const d = hyp(i - cx, j - cy) / cr; if (d < 1) map[j * LW + i] += I * (1 - d) * (1 - d); }
   }
   function lightKinds(dim) { // where the light and the shade may land: not on the view through the glass, not on a lit housing's own picture
+    const open = new Uint8Array(paneInfo.length), col = KB ? KB.col : null, clear = background !== "space"; for (const p of S.blown) open[p] = 1;
     for (let j = 0; j < W * H; j++) {
       const glass = pane[j] >= 0 && !SOLID[j];
-      kindOf[j] = (SOLID[j] === 2 && dim) || (glass && !S.blown.has(pane[j])) || (background !== "space" && glass) ? 0 : KB && KB.col[j] >= 0 ? 1 : 2;
+      kindOf[j] = (SOLID[j] === 2 && dim) || (glass && (clear || !open[pane[j]])) ? 0 : col && col[j] >= 0 ? 1 : 2;
     }
   }
   function lighting(dark) { // dark = how far the cabin lights are down (0 on .. 1 off)

@@ -288,6 +288,8 @@ export interface Entry {
   /** Back to the dock. */
   reset(): void;
   setMotion(m: "full" | "reduced"): void;
+  /** { cache: false } draws boarding without its kept pictures (the same pixels, slower): for a comparison. */
+  setPerf(p: { cache?: boolean }): void;
   /** A tap at (x, y): "prev", "next" or "board" at the dock (a tap on her door boards too), "skip" while boarding. */
   press(x: number, y: number): "prev" | "next" | "board" | "skip" | null;
   move(x: number, y: number): void;

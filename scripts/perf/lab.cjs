@@ -5,6 +5,9 @@
 //       a CPU profile by function, and what ran in each long frame
 //   node scripts/perf/lab.cjs bench [scenes=clean,damaged,...|all] [cpu=4] [runs=5]
 //       ms a tick with no display in the loop, best of the runs: the steady number for before and after
+//   node scripts/perf/lab.cjs once <scenario> [cpu=4] [runs=5] [frames=400]
+//       a scene that plays once (core, chain, shear, impact, hulk, boarding, blowout): every frame's ms on a fresh
+//       page, the least of the runs, and which frames were the worst
 //   node scripts/perf/lab.cjs alloc <scenario> [cpu=1] [seconds=6]
 //       garbage a frame and the functions that make it
 //   node scripts/perf/lab.cjs load [cpu=4] [net=4g|none] [runs=3]
@@ -109,6 +112,43 @@ async function bench(base, [scns = "clean,damaged,dark,fire,heavy,zerog,fight", 
   await browser.close();
 }
 
+// A scene that plays once (the ship's end, boarding, a blowout): every run is a fresh page, so nothing is painted ahead by
+// the run before. The same seed gives the same work in every run, so each frame's number is the least of the runs.
+async function once(base, [scn = "core", cpu = "4", runs = "5", ticks = "400"]) {
+  const all = []; let stage = [], last = null;
+  for (let r = 0; r < +runs; r++) {
+    const { browser, page, cdp } = await open(844, 390, 3);
+    await page.goto(base + "/scripts/perf/lab.html?bench=1&" + query(scn), { waitUntil: "load" });
+    await page.waitForFunction(() => window.__lab && window.__lab.ready, null, { timeout: 60000 });
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: +cpu });
+    const prof = process.env.AT && r === +runs - 1;
+    if (prof) { await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 250 }); await cdp.send("Profiler.start"); }
+    const res = await page.evaluate((t) => window.__once(t), +ticks);
+    if (prof) last = { profile: (await cdp.send("Profiler.stop")).profile, res };
+    all.push(res.ms); stage = res.stage; await browser.close();
+  }
+  const ms = all[0].map((_, i) => Math.min(...all.map((a) => a[i]))), over = (v) => ms.filter((x) => x > v).length;
+  const worst = ms.map((v, i) => [i, v]).sort((a, b) => b[1] - a[1]).slice(0, +(process.env.TOP || 8));
+  console.log(scn.padEnd(9) + " x" + cpu + "  ms a frame: p50 " + String(q(ms, 0.5)).padStart(6) + "  p95 " + String(q(ms, 0.95)).padStart(6) + "  worst " + String(q(ms, 1)).padStart(7) + "  | frames over 16.7 ms: " + over(16.7) + ", over 33 ms: " + over(33) + " of " + ms.length);
+  console.log("   worst frames [frame, ms, stage]: " + worst.map(([i, v]) => "[" + i + ", " + v.toFixed(1) + (stage[i] ? ", " + stage[i] : "") + "]").join(" "));
+  if (!last) return;
+  // AT=125,131 (or AT=worst): what ran in those frames, from a CPU profile of the last run
+  const { profile, res } = last, byId = new Map(profile.nodes.map((n) => [n.id, n])), parent = new Map(); for (const n of profile.nodes) for (const ch of n.children || []) parent.set(ch, n.id);
+  const ts = []; let t = profile.startTime, markAt = null;
+  for (let i = 0; i < profile.samples.length; i++) { t += profile.timeDeltas[i] || 0; ts.push(t); if (markAt == null && byId.get(profile.samples[i]).callFrame.functionName === "__marker__") markAt = t; }
+  if (markAt == null) return console.log("   (the profile has no marker: no frames to show)");
+  const off = markAt / 1000 - res.mark, frames = process.env.AT === "worst" ? worst.slice(0, 4).map((w) => w[0]) : process.env.AT.split(",").map(Number);
+  for (const f of frames) {
+    const a = (res.at[f] + off) * 1000, b = a + res.ms[f] * 1000, incl = new Map(), self = new Map(); let total = 0;
+    for (let i = 0; i < ts.length; i++) { if (ts[i] < a || ts[i] > b) continue; const d = profile.timeDeltas[i] || 0; total += d; const k0 = keyOf(byId.get(profile.samples[i]).callFrame); self.set(k0, (self.get(k0) || 0) + d);
+      const seen = new Set(); for (let id = profile.samples[i]; id != null; id = parent.get(id)) { const k = keyOf(byId.get(id).callFrame); if (!seen.has(k)) { seen.add(k); incl.set(k, (incl.get(k) || 0) + d); } } }
+    const rows = (m) => [...m.entries()].filter(([k]) => !/^\(root\)|^\(anon\) lab\.html|__once|^\(program\)/.test(k)).sort((x, y) => y[1] - x[1]).slice(0, +(process.env.TOPI || 9)).map(([k, v]) => k.replace(/ cockpit\.js/, "") + " " + (v / 1000).toFixed(1)).join(" | ");
+    console.log("   frame " + f + " (" + res.ms[f].toFixed(1) + " ms in this run" + (stage[f] ? ", " + stage[f] : "") + ")");
+    console.log("      inclusive ms: " + rows(incl));
+    console.log("      self ms: " + rows(self));
+  }
+}
+
 async function alloc(base, [scn = "damaged", cpu = "1", secs = "6"]) {
   const { browser, page, cdp } = await open(844, 390, 3);
   await page.goto(base + "/scripts/perf/lab.html?" + query(scn), { waitUntil: "load" });
@@ -158,5 +198,5 @@ async function load(base, [cpu = "4", net = "4g", runs = "3"]) {
 
 (async () => {
   const [mode, ...rest] = process.argv.slice(2), srv = await serve(), base = "http://127.0.0.1:" + srv.address().port;
-  try { const modes = { frame, bench, alloc, load }; await (modes[mode] || frame)(base, mode in modes ? rest : [mode, ...rest]); } finally { srv.close(); }
+  try { const modes = { frame, bench, once, alloc, load }; await (modes[mode] || frame)(base, mode in modes ? rest : [mode, ...rest]); } finally { srv.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -11,7 +11,7 @@
 // draws none of her parts, the things from behind us, the blasts on her hull or the debris flying at the glass, and she
 // does not roll, but every event still comes (explosion outside true, eject with the part, pelt with its mark on the glass).
 // The engine hands in a kernel (its drawing context, its hits and breaks); sound stays with the game (events only).
-import { W, H, BAYER, mulberry } from "./util.js";
+import { W, H, BAYER, mulberry, hyp } from "./util.js";
 import { palOf } from "./door.js";
 
 export const ANNIHILATIONS = ["core", "chain", "shear", "impact", "hulk"];
@@ -115,32 +115,49 @@ const PARTS = {
 /** Fireball frames for every blast: white heart, yellow, orange, red, then a ragged grey smoke ring. */
 const BOOM_PAL = [[255, 255, 240], [255, 236, 150], [255, 190, 70], [240, 120, 40], [190, 60, 30], [110, 40, 30], [70, 64, 66], [44, 42, 46]];
 /** Frame f of N of a fireball of radius R. Big ones get lumps (billows) round a ragged edge. */
-function boomFrame(K, R, N, f, seed) {
+function boomFrame(K, R, N, f, seed) { const p = boomPainter(K, R, N, f, seed); p.rows(2 * R + 1); return p.canvas; }
+/** The same frame, painted a few rows at a time: rows(n) paints n more and is true once the picture is whole. */
+function boomPainter(K, R, N, f, seed) {
   const r = mulberry(seed), n = R > 40 ? 48 : 24, rag = Array.from({ length: n }, () => 0.72 + r() * 0.28), lumps = Array.from({ length: R > 40 ? 9 : 0 }, () => [r() * 6.28, 0.3 + r() * 0.45, 0.18 + r() * 0.16]);
   const t = f / (N - 1), rad = R * (0.35 + 0.65 * Math.sqrt(t)), heat = 1 - t;
-  const reach = (rad * 1.25) ** 2;
-  return sprite(K, 2 * R + 1, 2 * R + 1, (x, y) => {
-    const dx = x - R, dy = y - R; if (dx * dx + dy * dy > reach) return null; // nothing out here: skip the sums
-    const a = Math.atan2(dy, dx), k = ((a + Math.PI) / 6.2832) * n, u = k - Math.floor(k), e0 = rag[Math.floor(k) % n], e1 = rag[(Math.floor(k) + 1) % n];
-    let d = Math.hypot(dx, dy) / (rad * (e0 + (e1 - e0) * u));
-    for (const [la, lr, ls] of lumps) { const lx = Math.cos(la) * lr * rad, ly = Math.sin(la) * lr * rad, ld = Math.hypot(dx - lx, dy - ly) / (ls * rad * 1.6); d = Math.min(d, 0.55 + ld * 0.5); } // billows: hotter knots
-    if (d > 1) return null;
-    if (t > 0.55 && d < (t - 0.55) * 1.8 && dz(x, y) < 0.9) return null; // burnt out from the middle
-    const v = d * 0.7 + (1 - heat) * 0.9 + (dz(x, y) - 0.5) * 0.3; if (t > 0.6 && dz(x, y) > 1.4 - t) return null; // thinning smoke
-    return BOOM_PAL[Math.max(0, Math.min(BOOM_PAL.length - 1, Math.floor(v * BOOM_PAL.length * 0.62)))];
-  });
+  const reach = (rad * 1.25) ** 2, S = 2 * R + 1, nl = lumps.length, lx = new Float64Array(nl), ly = new Float64Array(nl), lw = new Float64Array(nl);
+  lumps.forEach(([la, lr, ls], k) => { lx[k] = Math.cos(la) * lr * rad; ly[k] = Math.sin(la) * lr * rad; lw[k] = ls * rad * 1.6; }); // billows: hotter knots
+  const canvas = K.canvasOf(S, S), cx = canvas.getContext("2d"), im = cx.createImageData(S, S), px = im.data, burnt = (t - 0.55) * 1.8, last = BOOM_PAL.length - 1;
+  let y = 0;
+  return { canvas, rows(count) {
+    for (const y1 = Math.min(S, y + count); y < y1; y++) for (let x = 0; x < S; x++) {
+      const dx = x - R, dy = y - R; if (dx * dx + dy * dy > reach) continue; // nothing out here: skip the sums
+      const a = Math.atan2(dy, dx), k = ((a + Math.PI) / 6.2832) * n, k0 = Math.floor(k), u = k - k0, e0 = rag[k0 % n], e1 = rag[(k0 + 1) % n];
+      let d = hyp(dx, dy) / (rad * (e0 + (e1 - e0) * u));
+      for (let q = 0; q < nl; q++) { const ld = hyp(dx - lx[q], dy - ly[q]) / lw[q]; d = Math.min(d, 0.55 + ld * 0.5); }
+      if (d > 1) continue;
+      const z = dz(x, y);
+      if (t > 0.55 && d < burnt && z < 0.9) continue; // burnt out from the middle
+      const v = d * 0.7 + (1 - heat) * 0.9 + (z - 0.5) * 0.3; if (t > 0.6 && z > 1.4 - t) continue; // thinning smoke
+      const c = BOOM_PAL[Math.max(0, Math.min(last, Math.floor(v * BOOM_PAL.length * 0.62)))], o = (y * S + x) * 4;
+      px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
+    }
+    if (y >= S && count > 0) cx.putImageData(im, 0, 0);
+    return y >= S;
+  } };
 }
-const boomFrames = (K) => Array.from({ length: 14 }, (_, f) => boomFrame(K, 22, 14, f, 91));
-const BIG_R = 72, BIG_N = 16; // the fireball the cockpit goes up in, painted a frame per tick while she fails
+const BOOM_N = 14; // frames of a blast on her hull: each is painted the first time a blast reaches it
+// The fireball the cockpit goes up in. It is painted a quarter of a frame a tick from the moment she starts to fail: frame k
+// is whole 4(k + 1) ticks in and is first shown 4k ticks after she ignites, so no tick has to paint a whole one.
+const BIG_R = 72, BIG_N = 16, BIG_ROWS = Math.ceil((2 * BIG_R + 1) / 4);
 
 /** Bayer dither tiles: level 0 (none) to 16 (solid black). */
 function fadeTiles(K) { return Array.from({ length: 17 }, (_, lv) => sprite(K, 4, 4, (x, y) => (BAYER[y][x] < lv ? [0, 0, 0] : null))); }
 
 const CACHE = new WeakMap(); // pictures shared by every cockpit made with the same canvas maker
 export function createAnnihilation(K) {
-  let A = null; const C = CACHE.get(K.envKey) || { booms: null, tiles: null, big: [] }; if (K.envKey) CACHE.set(K.envKey, C);
-  const big = C.big; let booms = C.booms, tiles = C.tiles;
-  const bigOne = () => { if (big.length < BIG_N) big.push(boomFrame(K, BIG_R, BIG_N, big.length, 517)); };
+  let A = null; const C = CACHE.get(K.envKey) || { booms: [], tiles: null, big: [], job: null }; if (K.envKey) CACHE.set(K.envKey, C);
+  const big = C.big, booms = C.booms, boomAt = (f) => booms[f] || (booms[f] = boomFrame(K, 22, BOOM_N, f, 91)); let tiles = C.tiles;
+  const bigRows = (rows) => { // up to this many more rows of the big fireball's frames
+    while (rows > 0 && big.length < BIG_N) { const j = C.job || (C.job = { p: boomPainter(K, BIG_R, BIG_N, big.length, 517), y: 0 }), n = Math.min(rows, 2 * BIG_R + 1 - j.y);
+      j.y += n; rows -= n; if (j.p.rows(n)) { big.push(j.p.canvas); C.job = null; } }
+  };
+  const bigFrame = (f) => { while (big.length <= f) bigRows(2 * BIG_R + 1); return big[f]; }; // a frame asked for before it is whole (a quick death) is finished now
   const rnd = K.rnd, vx = K.vx;
   const toScreen = (o) => [VPX + o.X / o.z, VPY + o.Y / o.z];
 
@@ -152,7 +169,7 @@ export function createAnnihilation(K) {
     const pal = palOf(K.ship()), sr = mulberry((rnd() * 1e9) | 0);
     A = { kind, P, x: Math.round(x), y: Math.round(y), f: 0, stage: "meltdown", pal, sr, parts: [], bits: [], blasts: [], pieces: null, plan: [], roll: 0, vroll: 0, flash: 0, fadeLv: 0, done: false, sides: Math.sign(x - 200) || 1,
       own: o.outside !== false }; // outside false: the game makes her outside happen in its own world (events only, no roll)
-    booms = C.booms ||= boomFrames(K); tiles = C.tiles ||= fadeTiles(K);
+    tiles = C.tiles ||= fadeTiles(K);
     if (P.breakup != null) A.cut = cutPlan();
     schedule(A);
     K.setHull(0);
@@ -259,7 +276,7 @@ export function createAnnihilation(K) {
     for (const b of A.bits) { b.life++; b.X += b.vX; b.Y += b.vY; b.z = Math.max(0.4, b.z + b.vz); b.vX *= 0.97; b.vY *= 0.97; }
     A.bits = A.bits.filter((b) => b.life < b.max);
     for (const b of A.blasts) b.t++;
-    A.blasts = A.blasts.filter((b) => b.t < booms.length * 3);
+    A.blasts = A.blasts.filter((b) => b.t < BOOM_N * 3);
   }
   const NEAR = 0.8; // nearer than this, a part flies in front of the breaking cockpit
   function drawOutside(pass = "all") {
@@ -270,7 +287,7 @@ export function createAnnihilation(K) {
   }
   function drawOutside_(pass) {
     const far = A.parts.filter((p) => pass === "all" || (pass === "front") === (p.z < NEAR)).sort((a, b) => b.z - a.z);
-    if (pass !== "front") for (const b of A.blasts) { const fr = booms[Math.min(booms.length - 1, (b.t / 3) | 0)], s = (b.size / b.z) * 1.6, [sx, sy] = toScreen(b); const w = Math.max(2, Math.round(fr.width * s)); vx.drawImage(fr, Math.round(sx - w / 2), Math.round(sy - w / 2), w, w); }
+    if (pass !== "front") for (const b of A.blasts) { const fr = boomAt(Math.min(BOOM_N - 1, (b.t / 3) | 0)), s = (b.size / b.z) * 1.6, [sx, sy] = toScreen(b); const w = Math.max(2, Math.round(fr.width * s)); vx.drawImage(fr, Math.round(sx - w / 2), Math.round(sy - w / 2), w, w); }
     for (const p of far) {
       const [sx, sy] = toScreen(p), s = Math.min(3, 1 / p.z) * (p.type === "bit" ? 2.5 : 2);
       vx.save(); vx.translate(Math.round(sx), Math.round(sy)); vx.rotate(Math.round(p.a * 8) / 8); vx.scale(s, s); vx.drawImage(p.spr, -(p.spr.width >> 1), -(p.spr.height >> 1)); vx.restore();
@@ -313,16 +330,16 @@ export function createAnnihilation(K) {
     const box = new Int16Array(N * 4); for (let k = 0; k < N; k++) { box[k * 4] = W; box[k * 4 + 1] = H; box[k * 4 + 2] = -1; box[k * 4 + 3] = -1; }
     for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { const k = own[j]; if (k < 0 || src[j * 4 + 3] < 8) continue; const b = k * 4; if (x < box[b]) box[b] = x; if (y < box[b + 1]) box[b + 1] = y; if (x > box[b + 2]) box[b + 2] = x; if (y > box[b + 3]) box[b + 3] = y; }
     A.pieces = [];
-    const sp = A.P.speed;
+    const sp = A.P.speed, made = new Array(N).fill(null);
+    for (let k = 0; k < N; k++) { if (box[k * 4 + 2] < 0) continue; const w = box[k * 4 + 2] - box[k * 4] + 1, h = box[k * 4 + 3] - box[k * 4 + 1] + 1, c = K.canvasOf(w, h), cx = c.getContext("2d"), im = cx.createImageData(w, h); made[k] = { c, cx, im, d: im.data, n: 0 }; }
+    for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { // one pass over the picture lifts every piece
+      const k = own[j]; if (k < 0 || src[j * 4 + 3] < 8) continue; const m = made[k], d = m.d; m.n++;
+      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own[j - 1] !== k || own[j + 1] !== k || own[j - W] !== k || own[j + W] !== k;
+      const t = edge ? 0.8 : own[j - 2] !== k || own[j + 2] !== k || own[j - 2 * W] !== k || own[j + 2 * W] !== k ? 0.3 : 0, hc = edge ? HOT : EMBER; // the torn edge glows, the metal behind it hot
+      d[o] = src[j * 4] + (hc[0] - src[j * 4]) * t; d[o + 1] = src[j * 4 + 1] + (hc[1] - src[j * 4 + 1]) * t; d[o + 2] = src[j * 4 + 2] + (hc[2] - src[j * 4 + 2]) * t; d[o + 3] = 255;
+    }
     for (let k = 0; k < N; k++) {
-      const x0 = box[k * 4], y0 = box[k * 4 + 1], x1 = box[k * 4 + 2], y1 = box[k * 4 + 3]; if (x1 < 0) continue; const w = x1 - x0 + 1, h = y1 - y0 + 1;
-      const c = K.canvasOf(w, h), cx = c.getContext("2d"), im = cx.createImageData(w, h), d = im.data; let n = 0;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const j = y * W + x; if (own[j] !== k || src[j * 4 + 3] < 8) continue; n++;
-        const o = ((y - y0) * w + (x - x0)) * 4, edge = own[j - 1] !== k || own[j + 1] !== k || own[j - W] !== k || own[j + W] !== k;
-        const t = edge ? 0.8 : own[j - 2] !== k || own[j + 2] !== k || own[j - 2 * W] !== k || own[j + 2 * W] !== k ? 0.3 : 0, hc = edge ? HOT : EMBER; // the torn edge glows, the metal behind it hot
-        d[o] = src[j * 4] + (hc[0] - src[j * 4]) * t; d[o + 1] = src[j * 4 + 1] + (hc[1] - src[j * 4 + 1]) * t; d[o + 2] = src[j * 4 + 2] + (hc[2] - src[j * 4 + 2]) * t; d[o + 3] = 255;
-      }
+      const m = made[k]; if (!m) continue; const x0 = box[k * 4], y0 = box[k * 4 + 1], w = box[k * 4 + 2] - x0 + 1, h = box[k * 4 + 3] - y0 + 1, { c, cx, im, n } = m;
       if (n < 12) continue; cx.putImageData(im, 0, 0);
       // the blast throws every piece out from where it went up and keeps pushing: they speed up and are all off screen before the fade
       const pcx = x0 + w / 2, pcy = y0 + h / 2; let dx = pcx - A.x, dy = pcy - A.y, l = Math.hypot(dx, dy);
@@ -331,7 +348,6 @@ export function createAnnihilation(K) {
       A.pieces.push({ c, x: pcx, y: pcy, w, h, ux: ux / ul, uy: uy / ul, vx: (ux / ul) * v, vy: (uy / ul) * v, push, a: 0, va: (r() - 0.5) * (0.1 + sp * 0.04), s: 1, vs: A.P.grow * (0.6 + r() * 0.8) });
     }
     for (let k = 0; k < 220; k++) { const gx = 20 + r() * 360, gy = 10 + r() * 250; if (!K.glassAt(gx, gy)) continue; const dx = gx - A.x, dy = gy - A.y, l = Math.hypot(dx, dy) || 1; A.glass ||= []; A.glass.push({ x: gx, y: gy, vx: (dx / l) * (1 + r() * 3), vy: (dy / l) * (1 + r() * 3), life: 0, max: 30 + r() * 50 }); }
-    while (big.length < BIG_N) bigOne(); // not all painted yet (a quick death): finish now
     for (let k = 0; k < 170; k++) { const a = r() * 6.28, v = 3 + r() * 8; A.bits.push({ X: (A.x - VPX) * 0.9, Y: (A.y - VPY) * 0.9, z: 0.9, vX: Math.cos(a) * v, vY: Math.sin(a) * v, vz: 0, life: 0, max: 18 + r() * 30, hot: true, streak: true }); } // a spray of white-hot metal
     A.stage = "breakup"; A.white = A.kind === "core" ? 8 : 6; A.flash = 0; A.bloom ??= 0; A.ring = 0; A.quake = 16;
     K.emit("breakup", { pieces: A.pieces.length });
@@ -339,7 +355,7 @@ export function createAnnihilation(K) {
   }
   function drawBloom() { // the fireball she goes up in: big at once, the pieces burst out of it
     if (A.bloom == null || A.bloom >= BIG_N * 4) return;
-    const fr = big[Math.min(BIG_N - 1, (A.bloom / 4) | 0)], s = Math.min(2.8, 1.2 + A.bloom * 0.06), w = Math.round(fr.width * s); vx.drawImage(fr, Math.round(A.x - w / 2), Math.round(A.y - w / 2), w, w); A.bloom++;
+    const fr = bigFrame(Math.min(BIG_N - 1, (A.bloom / 4) | 0)), s = Math.min(2.8, 1.2 + A.bloom * 0.06), w = Math.round(fr.width * s); vx.drawImage(fr, Math.round(A.x - w / 2), Math.round(A.y - w / 2), w, w); A.bloom++;
   }
   function drawRing() { // the shock front
     if (A.ring == null || A.ring > 18 || K.calm()) return; const R = 8 + A.ring * 16, c = A.ring < 5 ? "#fffbe8" : A.ring < 11 ? "#ffc060" : "#c05020";
@@ -402,7 +418,7 @@ export function createAnnihilation(K) {
       if (!A) return;
       if (A.stage === "gone") return;
       A.f++;
-      if (A.P.breakup != null && !A.pieces) { bigOne(); cutRows(24); }
+      if (A.P.breakup != null) { bigRows(BIG_ROWS); if (!A.pieces) cutRows(24); }
       while (A.plan.length && A.plan[0][0] <= A.f) A.plan.shift()[1]();
       if (A.P.roll && A.own) { A.vroll += A.P.roll * (A.kind === "hulk" ? 0.02 : 0.06) * A.sides; A.vroll = Math.max(-A.P.roll * 3, Math.min(A.P.roll * 3, A.vroll)); A.roll += A.vroll; }
       if (A.stage === "meltdown" && A.f % 9 === 0) K.shake(A.kind === "hulk" ? 2 : Math.min(14, 3 + A.f / 12));
@@ -412,7 +428,7 @@ export function createAnnihilation(K) {
     /** After the break-up the cockpit is gone: space (or nothing), her parts, the fireball and the flying pieces. */
     drawBroken() { if (!A) return; drawBroken(); },
     /** Over the whole cockpit: the fire she ignites in (a beat before the break-up), the flash, the fade. */
-    drawTop() { if (!A) return; if (A.pre && !A.pieces) { if (!A.snap) A.snap = K.canvasOf(W, H); const c = A.snap.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.drawImage(K.view, 0, 0); vx.setTransform(1, 0, 0, 1, 0, 0); while (big.length < BIG_N) bigOne(); drawBloom(); } drawFlash(); drawFade(); },
+    drawTop() { if (!A) return; if (A.pre && !A.pieces) { if (!A.snap) A.snap = K.canvasOf(W, H); const c = A.snap.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.drawImage(K.view, 0, 0); vx.setTransform(1, 0, 0, 1, 0, 0); drawBloom(); } drawFlash(); drawFade(); },
     get state() { return A && { kind: A.kind, outside: A.own, stage: A.stage, seconds: +(A.f / 60).toFixed(2), parts: A.parts.length, pieces: A.pieces ? A.pieces.length : 0, fade: A.fadeLv / 16 }; },
     clear() { A = null; },
     /** Test access. */

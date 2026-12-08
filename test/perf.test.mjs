@@ -59,3 +59,31 @@ test("annihilation stays light, its worst frame bounded", async () => {
   console.log("annihilation ms [avg, worst]", out);
   for (const [k, [avg, worst]] of Object.entries(out)) { assert.ok(avg < 9, `${k}: ${avg} ms a frame`); assert.ok(worst < 60, `${k}: worst frame ${worst} ms`); }
 });
+
+// The moments that happen once. What they cost in ms depends on the machine; how the work is spread does not.
+// (scripts/perf/lab.cjs once <scene> times every frame of them in a real browser.)
+test("the fireball she goes up in is painted a piece a frame, not a frame at once", async () => {
+  const made = [], fresh = { ...env, createCanvas: (w, h) => { if (w === 145 && h === 145) made.push(n); return createCanvas(w, h); } }; let n = 0; // its own canvas maker: nothing painted by an earlier cockpit
+  const c = createCockpit({ env: fresh, seed: 3, ship: "cockpit6" }); await c.ready; for (let k = 0; k < 10; k++) c.step();
+  c.annihilate({ kind: "chain" });
+  for (; n < 300 && c.annihilation.stage !== "gone"; n++) c.step();
+  assert.equal(made.length, 16, "all sixteen frames of it");
+  for (let k = 1; k < made.length; k++) assert.ok(made[k] - made[k - 1] >= 3, `frames ${k - 1} and ${k} were begun ${made[k] - made[k - 1]} frames apart`);
+  assert.ok(made[15] < 126, "and the last is begun before she ignites");
+});
+test("the end of the ship makes no full-size picture a frame", async () => {
+  let full = 0; const counted = { ...env, createImageData: (w, h) => { if (w === 400 && h === 300) full++; return new ImageData(w, h); } };
+  const c = createCockpit({ env: counted, seed: 3, ship: "cockpit6" }); await c.ready; for (let k = 0; k < 10; k++) c.step();
+  c.annihilate({ kind: "core" }); full = 0; // every pane blows and the cabin fills with smoke
+  for (let n = 0; n < 300 && c.annihilation.stage !== "gone"; n++) c.step();
+  assert.ok(full <= 2, `${full} pictures of 400x300 made while she ended (one for the holes in the glass, one for the smoke)`);
+});
+test("her door is painted over many frames, whenever we board", async () => {
+  const { createEntry } = await import("../src/index.js");
+  for (const at of [0, 20, 90]) for (const ship of ["cockpit1", "cockpit6", "cockpit4", "cockpit5"]) {
+    let made = 0; const counted = { createCanvas: (w, h) => { if (w === 400 && h === 300) made++; return createCanvas(w, h); } };
+    const e = createEntry({ env: counted, ship }), x = createCanvas(400, 300).getContext("2d"); let worst = 0;
+    for (let n = 0; n < 200; n++) { if (n === at) e.board(); const was = made; e.step(1 / 60); e.draw(x); if (n > 0) worst = Math.max(worst, made - was); }
+    assert.ok(worst <= 3, `${ship}, boarding at frame ${at}: ${worst} pictures of 400x300 made in one frame`);
+  }
+});

@@ -265,8 +265,9 @@ export function createEntry(o = {}) {
   const hangar = (() => { let c = null; return () => c || (c = (() => { const L = layer(); paintHangar(L); return toCanvas(env, L); })()); })();
   /** The ship at the dock on a clear canvas (her own layer, so she can slide over the hangar). */
   const shipArt = (k) => art[k] || (art[k] = (() => { const L = layer(); paintShip(L, k); return toCanvas(env, L); })());
+  let keep = true; // setPerf({ cache: false }) turns the kept pictures off
   let darkFrom = { stage: "dock", T: 0 }, frontCv = null, frontOf = null, closeCv = null, mixCv = null, closeOf = null, glintCv = null, idle = 0;
-  const dockView = env.createCanvas(W, H), dv = dockView.getContext("2d"), doors = {}, doorOf = (k) => doors[k] || (doors[k] = createDoor(env, k));
+  const dockView = env.createCanvas(W, H), dv = dockView.getContext("2d"), doors = {}, doorOf = (k) => doors[k] || (doors[k] = createDoor(env, k, { keep }));
   const A = {
     get ship() { return ship; },
     /** "dock", "approach", "doors", "inside", "dark", "awake" or "done". */
@@ -283,6 +284,8 @@ export function createEntry(o = {}) {
     /** Back to the dock (a new game). */
     reset() { stage = "dock"; T = 0; slideT = 1; from = null; },
     setMotion(m) { motion = m; },
+    /** { cache: false } draws without the kept pictures (the same pixels, slower): for a comparison. */
+    setPerf(p) { if (p && p.cache != null) { keep = !!p.cache; for (const d of Object.values(doors)) d.setKeep(keep); } },
     /** A tap: at the dock it picks or boards ("prev", "next", "board"); while boarding it skips to the fade ("skip"). */
     press(x, y) {
       if (stage === "dock") { if (on(ENTRY_BUTTONS.prev, x, y)) { A.prev(); return "prev"; } if (on(ENTRY_BUTTONS.next, x, y)) { A.next(); return "next"; }
@@ -299,7 +302,8 @@ export function createEntry(o = {}) {
       if (stage === "dock" && idle > 0.5 && motion !== "reduced") { if (!doors[ship]) doorOf(ship); else doors[ship].warm(); } // build her door close up while she sits at the dock, not mid-approach
       if (stage === "dock" || stage === "done") return null;
       const T0 = T; T += dt; let out = null;
-      if (stage === "approach" || stage === "doors" || stage === "inside") { doorOf(ship).warm(); } // her opening, painted ahead
+      if (stage === "approach" || stage === "doors" || stage === "inside") { const D = doorOf(ship); D.warm(); if (!D.whole) D.warm(); } // her door (two steps a frame if we boarded before it was painted), then her opening, painted ahead
+      if (stage === "dark" && motion !== "reduced") { for (const lv of [13, 10, 7, 4, 9, 8, 6, 5, 3, 2, 1]) if (!masks[lv]) { mask(lv); break; } } // what waking is drawn with, made one a frame in the dark
       if (stage === "inside") { const s0 = Math.floor(T0 * STEPS), s1 = Math.floor(T * STEPS); if (s1 > s0) emit("step"); }
       if (stage === "approach" && T >= ENTRY_TIMES.approach) { stage = "doors"; T = 0; emit("doors"); }
       else if (stage === "doors") { for (const [at, ev] of doorOf(ship).events) if (T0 < at && T >= at) emit(ev); if (T >= ENTRY_TIMES.doors) { T = ENTRY_TIMES.doors; emit("inside"); toDark(); } } // the door is open: we step in and it goes dark (no walk down her corridor)

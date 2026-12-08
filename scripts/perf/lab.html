@@ -106,6 +106,23 @@
     const best = (k) => +Math.min(...all.map((x) => x[k])).toFixed(2);
     return { mean: best("mean"), p50: best("p50"), p95: best("p95"), max: best("max") };
   };
+  // once: one fresh cockpit on a fresh page (nothing painted ahead by an earlier run), every frame's ms and what stage it was in
+  window.__once = async (ticks = 400) => {
+    const b = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0" }); await b.ready;
+    if (q.get("perf") && b.setPerf) b.setPerf(JSON.parse(q.get("perf")));
+    if (S.setup) S.setup(b);
+    const e = S.entry ? G.createEntry({ ship }) : null, ex = e ? document.createElement("canvas").getContext("2d") : null; if (ex) { ex.canvas.width = 400; ex.canvas.height = 300; }
+    const ms = [], stage = [], at = [];
+    const mark = performance.now(); (function __marker__() { const end = mark + 12; while (performance.now() < end) { } })(); // found in a CPU profile, it ties the profile's clock to this one
+    for (let n = 0; n < ticks; n++) {
+      const a = performance.now(); // the scene's own calls (a hit, a blowout, boarding) are part of the frame they land in
+      if (S.at) S.at(n, b);
+      if (e) { if (n === 30) e.board(); e.step(1 / 60); e.draw(ex); }
+      b.step();
+      ms.push(performance.now() - a); at.push(a); stage.push(e ? e.stage : b.annihilation ? b.annihilation.stage : "");
+    }
+    return { ms, stage, at, mark };
+  };
   if (q.get("bench")) { L.ready = true; return; }
   c.ready.then(() => {
     T.ready = performance.now();

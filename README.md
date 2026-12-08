@@ -208,13 +208,18 @@ The cockpit is 400x300 and is meant to stay that size. What a host does with it 
   call returns 0 and the canvas has not changed: skip your own drawing of it then.
 - **A slow frame does not snowball.** When the host falls behind, `update(dt)` catches up to 4 frames, and only the
   last one is drawn.
+- **The moments that happen once are spread over frames.** The fireball she goes up in is painted a quarter of a
+  frame a tick while she fails, the glass left in a blown pane is worked out while the pane is still giving way, and
+  her door for boarding is painted in about forty small steps while she sits at the dock (or during the approach, if
+  the player boards at once). Nothing for a host to do, except to keep calling `entry.step()` at the dock.
 - **See its share of your frame.** `cockpit.setPerf({ stats: true })`, then read `cockpit.stats` after `update()`:
   the ms of the last frame and of each part (`step`, `cabin`, `instruments`, `light`, `effects`).
   `setPerf({ cache: false })` turns the kept pictures off to compare (the pixels are the same either way), and
   `setPerf({ lighting: false })` leaves out the cabin light.
 
 `scripts/perf/lab.cjs` measures the bundle in real Chromium as a slowed phone: frame times, canvas calls a frame, a
-CPU profile, garbage a frame and the start. It needs Playwright, which is not a dependency of this repo: point
+CPU profile, garbage a frame, the start, and (`once`) every frame of a scene that plays once, such as the end of the
+ship or boarding, with what ran in its worst frames. It needs Playwright, which is not a dependency of this repo: point
 `PLAYWRIGHT` at one (`PLAYWRIGHT=/path/to/node_modules/playwright node scripts/perf/lab.cjs bench all 4`). On that
 profile (a 4 times slower processor) a clean cockpit costs about 2 ms a frame and a badly damaged, burning one about
 8 ms. `test/picture.test.mjs` holds every pixel while the engine is made cheaper: scenes are played for a few hundred
