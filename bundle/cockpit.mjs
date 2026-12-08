@@ -12,6 +12,16 @@ var mulberry = (a) => () => {
 };
 var BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 var clamp01 = (v) => Math.max(0, Math.min(1, v));
+var hyp = (x, y) => {
+  if (x < 0) x = -x;
+  if (y < 0) y = -y;
+  const max = x > y ? x : y;
+  if (max === 0) return 0;
+  let n = x / max, sum = n * n, comp = sum - 0 - sum;
+  n = y / max;
+  const add = n * n - comp, pre = sum + add;
+  return Math.sqrt(pre) * max;
+};
 
 // src/data.js
 var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
@@ -1084,7 +1094,39 @@ function createKit(env, labels = {}, opts = {}) {
     put(cx - 1, cy - 1, PH[4]);
     sc.ctx.putImageData(sc.img, 0, 0);
   }
+  const words = /* @__PURE__ */ new Map();
+  let keepWords = true;
+  function wordPic(s, c, sc) {
+    const pts = [];
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, whole = true;
+    glyphs(s, 0, 0, (a, b) => {
+      if (a !== (a | 0) || b !== (b | 0)) whole = false;
+      pts.push(a, b);
+      if (a < x0) x0 = a;
+      if (a > x1) x1 = a;
+      if (b < y0) y0 = b;
+      if (b > y1) y1 = b;
+    }, sc);
+    if (!whole || !pts.length) return null;
+    const cv = env.createCanvas(x1 - x0 + 1, y1 - y0 + 1), x = cv.getContext("2d");
+    x.fillStyle = c;
+    for (let k = 0; k < pts.length; k += 2) x.fillRect(pts[k] - x0, pts[k + 1] - y0, 1, 1);
+    return { cv, x0, y0 };
+  }
   const txt = (x2, s, x, y, c, sc = 1) => {
+    if (keepWords && x === (x | 0) && y === (y | 0)) {
+      const key = sc + "|" + c + "|" + s;
+      let w = words.get(key);
+      if (w === void 0) {
+        if (words.size > 400) words.clear();
+        w = wordPic(s, c, sc);
+        words.set(key, w);
+      }
+      if (w) {
+        x2.drawImage(w.cv, x + w.x0, y + w.y0);
+        return;
+      }
+    }
     x2.fillStyle = c;
     glyphs(s, x, y, (a, b) => x2.fillRect(a, b, 1, 1), sc);
   };
@@ -1136,6 +1178,7 @@ function createKit(env, labels = {}, opts = {}) {
   function draw(vx, C) {
     if (!built) return;
     const dark2 = C.dark, A = C.A;
+    keepWords = C.keep !== false;
     for (const sc of built.screens) {
       const i = sc.inst, s = i ? C.st(i) : 0;
       if (!C.pw || s >= 2) continue;
@@ -1248,6 +1291,7 @@ function createKit(env, labels = {}, opts = {}) {
       } else if (p.k === "ball") drawBall(vx, C, p, i, s, live);
     }
   }
+  const BALL_SKY = [2776232, 3962052, 5934808], BALL_GND = [6964258, 8410154, 4861462], BALL_GND_UP = BALL_GND.slice().reverse();
   function drawBall(vx, C, p, i, s, live) {
     if (!p.c) {
       p.c = env.createCanvas(p.r * 2, p.r * 2);
@@ -1265,15 +1309,15 @@ function createKit(env, labels = {}, opts = {}) {
       p.drawn = true;
       p.wasDark = C.dark;
       const a = p.a + (s === 1 && on2 ? (C.rnd() - 0.5) * 0.25 : 0), ca = Math.cos(a), sa = Math.sin(a), d = p.img.data, r = p.r, off = C.dark;
-      const SKY = [2776232, 3962052, 5934808], GND = [6964258, 8410154, 4861462], LINE = 15266047;
+      const SKY = BALL_SKY, GND = BALL_GND, LINE = 15266047;
       for (let y = 0; y < r * 2; y++) for (let x = 0; x < r * 2; x++) {
-        const px = x + 0.5 - r, py = y + 0.5 - r, dd = Math.hypot(px, py), o = (y * r * 2 + x) * 4;
+        const px = x + 0.5 - r, py = y + 0.5 - r, dd = hyp(px, py), o = (y * r * 2 + x) * 4;
         if (dd > r) {
           d[o + 3] = 0;
           continue;
         }
         const sv = (py - p.pp) * ca - px * sa, lit = (px * LV[0] + py * LV[1]) / r;
-        let c = Math.abs(sv) < 0.6 ? LINE : sv > 0 ? pick(GND.slice().reverse(), 0.5 + lit * 0.5, x, y) : pick([SKY[0], SKY[1], SKY[2]], 0.5 + lit * 0.5, x, y);
+        let c = Math.abs(sv) < 0.6 ? LINE : sv > 0 ? pick(BALL_GND_UP, 0.5 + lit * 0.5, x, y) : pick(SKY, 0.5 + lit * 0.5, x, y);
         if (sv < 0 && Math.abs(sv) % 4 < 0.6) c = SKY[2];
         if (sv > 0 && Math.abs(sv) % 4 < 0.6) c = GND[1];
         if (dd > r - 1) c = mixc(c, 0, 0.5);
@@ -3043,6 +3087,7 @@ function createCockpit(o = {}) {
   const ownFires = o.ownFires !== false;
   let calm = o.motion === "reduced";
   let screens = o.screens || {}, R = {};
+  const PF = { cache: true, lighting: true, stats: false };
   const ext = { energy: 1, power: true };
   let KB = null;
   const kit = createKit(env, o.labels || {}, { foot: o.foot !== false });
@@ -3093,6 +3138,24 @@ function createCockpit(o = {}) {
     for (let k = 0; k <= n; k++) px(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, c);
   }
   let ck, pane, din, paneInfo, paneList, frameList, imgOn = null, imgOff = null, ready = Promise.resolve();
+  let artOn = null, artOff = null;
+  const sized = (img) => {
+    if (img.width === W && img.height === H) return img;
+    const c = canvasOf(), x = c.getContext("2d");
+    x.imageSmoothingEnabled = false;
+    x.drawImage(img, 0, 0, W, H);
+    return c;
+  };
+  const setArt = (on2, off) => {
+    imgOn = on2;
+    imgOff = off;
+    artOn = on2 && sized(on2);
+    artOff = off && sized(off);
+  };
+  const art = (x, on2) => {
+    if (PF.cache) x.drawImage(on2 ? artOn : artOff, 0, 0);
+    else x.drawImage(on2 ? imgOn : imgOff, 0, 0, W, H);
+  };
   let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
     if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
@@ -3125,16 +3188,12 @@ function createCockpit(o = {}) {
     }
     const given = o.images && o.images[k];
     if (given) {
-      imgOn = given.on;
-      imgOff = given.off;
+      setArt(given.on, given.off);
       ready = Promise.resolve();
     } else {
-      imgOn = imgOff = null;
+      setArt(null, null);
       ready = Promise.all([env.loadImage(ART[k].on), env.loadImage(ART[k].off)]).then(([a, b]) => {
-        if (ck === k) {
-          imgOn = a;
-          imgOff = b;
-        }
+        if (ck === k) setArt(a, b);
       });
     }
     reset();
@@ -3153,7 +3212,7 @@ function createCockpit(o = {}) {
   const paneAt = (x, y) => glassAt(x, y) ? pane[(y | 0) * W + (x | 0)] : -1;
   const layer3 = () => {
     const c = canvasOf();
-    return { img: imageData(), c, x: c.getContext("2d"), dirty: false, ink: false };
+    return { img: imageData(), c, x: c.getContext("2d"), dirty: false, ink: false, part: false, x0: W, y0: H, x1: -1, y1: -1 };
   };
   const L = { glass: layer3(), fluid: layer3(), frame: layer3(), burn: layer3(), screen: layer3() };
   function put(lay, x, y, c) {
@@ -3165,14 +3224,24 @@ function createCockpit(o = {}) {
     if (oo <= 0) return;
     for (let k = 0; k < 3; k++) d[i + k] = (c[k] * A + d[i + k] * B * (1 - A)) / oo;
     d[i + 3] = oo * 255;
-    lay.dirty = true;
+    lay.part = true;
+    if (x < lay.x0) lay.x0 = x;
+    if (x > lay.x1) lay.x1 = x;
+    if (y < lay.y0) lay.y0 = y;
+    if (y > lay.y1) lay.y1 = y;
   }
-  const flush = () => {
-    for (const l of Object.values(L)) if (l.dirty) {
-      l.x.putImageData(l.img, 0, 0);
-      l.dirty = false;
+  function flush() {
+    for (const k in L) {
+      const l = L[k];
+      if (!l.dirty && !l.part) continue;
+      if (l.dirty || !PF.cache) l.x.putImageData(l.img, 0, 0);
+      else l.x.putImageData(l.img, 0, 0, l.x0, l.y0, l.x1 - l.x0 + 1, l.y1 - l.y0 + 1);
+      l.dirty = l.part = false;
+      l.x0 = W;
+      l.y0 = H;
+      l.x1 = l.y1 = -1;
     }
-  };
+  }
   let S;
   const G = (x, y, c) => {
     const p = paneAt(x, y);
@@ -3728,6 +3797,13 @@ function createCockpit(o = {}) {
     }
   };
   const artC = canvasOf(), holeC = canvasOf(), artX = artC.getContext("2d"), holeX = holeC.getContext("2d");
+  function markAdded(was) {
+    if (!PF.cache || S.failing.length || S.blown.size || S.crazed.size !== was) return redrawMarks();
+    const m = S.marks[S.marks.length - 1], r = mulberry(m.seed);
+    if (m.onFrame) FRAME_MARKS[m.type](m, r);
+    else MARKS[m.type](m, r);
+    flush();
+  }
   function redrawMarks() {
     for (const l of [L.glass, L.frame]) {
       l.img.data.fill(0);
@@ -4110,27 +4186,70 @@ function createCockpit(o = {}) {
       if (base && rnd() < 0.08) put(L.burn, x, y, [60, 22, 10, 200]);
     }
   }
+  const PLOT = 64, plotImg = imageData(PLOT, PLOT), plotC = canvasOf(PLOT, PLOT), plotX = plotC.getContext("2d"), plot32 = new Uint32Array(plotImg.data.buffer, plotImg.data.byteOffset, PLOT * PLOT), hexes = /* @__PURE__ */ new Map();
+  let plotAt = null, plotW = 0, plotH = 0;
+  const hex32 = (c) => {
+    let v = hexes.get(c);
+    if (v === void 0) {
+      v = 0;
+      if (/^#[0-9a-f]{6}$/i.test(c)) {
+        rgb8[0] = parseInt(c.slice(1, 3), 16);
+        rgb8[1] = parseInt(c.slice(3, 5), 16);
+        rgb8[2] = parseInt(c.slice(5, 7), 16);
+        rgb8[3] = 255;
+        v = rgb32[0];
+      }
+      hexes.set(c, v);
+    }
+    return v;
+  };
+  function plotBegin(x0, y0, w, h) {
+    if (!PF.cache || w > PLOT || h > PLOT) {
+      plotAt = null;
+      return;
+    }
+    plotAt = [x0, y0];
+    plotW = w;
+    plotH = h;
+    plot32.fill(0);
+  }
+  function plot(x, y, c) {
+    if (!plotAt) return px(x, y, c);
+    const i = Math.round(x) - plotAt[0], j = Math.round(y) - plotAt[1], v = hex32(c);
+    if (!v || i < 0 || j < 0 || i >= plotW || j >= plotH) return px(x, y, c);
+    plot32[j * PLOT + i] = v;
+  }
+  function plotEnd() {
+    if (!plotAt) return;
+    plotX.putImageData(plotImg, 0, 0, 0, 0, plotW, plotH);
+    vx.drawImage(plotC, 0, 0, plotW, plotH, plotAt[0], plotAt[1], plotW, plotH);
+    plotAt = null;
+  }
   function drawFire(f) {
     const pal2 = fuelOf(f).pal, lift = (x) => Math.round(Math.pow(Math.abs(x - FW / 2 + 0.5) / (FW / 2), 1.6) * 7 + 1.2 * Math.sin(x * 1.7 + f.ph));
+    plotBegin(f.x - FW / 2, f.y - FH - 10, FW, FH + 16);
     if (f.air > 0) for (let x = 2; x < FW - 2; x++) {
       const e = 1 - Math.abs(x - FW / 2 + 0.5) / (FW / 2), h = Math.round(e * 2.5 + (rnd() < 0.3 ? 1 : 0));
-      for (let y = 0; y <= h; y++) px(f.x - FW / 2 + x, f.y + 2 - y - lift(x) * 0.4, y === h ? rnd() < 0.3 ? "#ffb33c" : "#c8501a" : rnd() < 0.15 ? "#e8721c" : "#5a1c0c");
+      for (let y = 0; y <= h; y++) plot(f.x - FW / 2 + x, f.y + 2 - y - lift(x) * 0.4, y === h ? rnd() < 0.3 ? "#ffb33c" : "#c8501a" : rnd() < 0.15 ? "#e8721c" : "#5a1c0c");
     }
     for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
       const v = f.heat[y * FW + x];
       if (!v) continue;
       if (y >= FH - 3 && rnd() < (y - (FH - 4)) * 0.25) continue;
-      px(f.x - FW / 2 + x, f.y - FH + 1 + y - lift(x), pal2[v]);
+      plot(f.x - FW / 2 + x, f.y - FH + 1 + y - lift(x), pal2[v]);
     }
+    plotEnd();
   }
   function drawFireball(f) {
-    const Rr = 4 + 7 * f.i, cx = f.x, cy = f.y - 8, t = frame, pal2 = fuelOf(f).pal;
+    const Rr = 4 + 7 * f.i, cx = f.x, cy = f.y - 8, t = frame, pal2 = fuelOf(f).pal, span = Math.ceil(Rr * 2.8) + 3;
+    plotBegin(Math.round(cx - Rr * 1.4) - 1, Math.round(cy - Rr * 1.4) - 1, span, span);
     for (let y = -Rr * 1.4; y <= Rr * 1.4; y++) for (let x = -Rr * 1.4; x <= Rr * 1.4; x++) {
-      const a = Math.atan2(y, x), e = 1 + 0.2 * Math.sin(a * 3 + t * 0.11 + f.ph) + 0.1 * Math.sin(a * 7 - t * 0.19), d = Math.hypot(x, y) / (Rr * e);
+      const a = Math.atan2(y, x), e = 1 + 0.2 * Math.sin(a * 3 + t * 0.11 + f.ph) + 0.1 * Math.sin(a * 7 - t * 0.19), d = hyp(x, y) / (Rr * e);
       if (d > 1) continue;
       const c = d < 0.3 ? pal2[18] : d < 0.55 ? pal2[15] : d < 0.78 ? pal2[11] : d < 0.92 ? pal2[7] : BAYER[cy + y & 3][cx + x & 3] < 8 ? "#5a6cff" : "#3a2a6e";
-      px(cx + x, cy + y, c);
+      plot(cx + x, cy + y, c);
     }
+    plotEnd();
     if (rnd() < 0.15 * f.i) {
       const a = rnd() * 6.28;
       P.push({ k: "glob", x: cx + Math.cos(a) * Rr, y: cy + Math.sin(a) * Rr, vx: Math.cos(a) * 0.25, vy: Math.sin(a) * 0.25, life: 0, max: 50 + rnd() * 40 });
@@ -4238,18 +4357,18 @@ function createCockpit(o = {}) {
       if (frameAt(x, y)) {
         m2.onFrame = true;
         S.marks.push(m2);
-        return redrawMarks();
+        return markAdded(S.crazed.size);
       }
       if (p < 0 || S.blown.has(p)) return;
       S.marks.push(m2);
       S.hits[p] = (S.hits[p] || 0) + w.w;
-      const limit2 = 4 + paneList[p].length / 6e3;
+      const limit2 = 4 + paneList[p].length / 6e3, was2 = S.crazed.size;
       if (S.hits[p] >= limit2 * 1.9) {
         fail(p, x, y);
         return redrawMarks();
       }
       if (S.hits[p] >= limit2) S.crazed.add(p);
-      return redrawMarks();
+      return markAdded(was2);
     }
     if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3 }[type]) dropWires();
     S.rings.push({ x, y, t: 0, big: type === "missile" });
@@ -4275,20 +4394,20 @@ function createCockpit(o = {}) {
           P.push({ k: "debris", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, life: 0, max: 60 + rnd() * 30, c: ["#5a5a64", "#3a3a40", "#8a8f99", "#2a2622"][rnd() * 4 | 0] });
         }
       }
-      return redrawMarks();
+      return markAdded(S.crazed.size);
     }
     const [fx, fy] = nearestFrame(x, y);
     sparks(fx, fy, type === "missile" ? 26 : type === "laser" ? 7 : 10, false, sk);
     if (S.blown.has(p)) return;
     S.marks.push(m);
     S.hits[p] = (S.hits[p] || 0) + w.w;
-    const limit = 4 + paneList[p].length / 6e3;
+    const limit = 4 + paneList[p].length / 6e3, was = S.crazed.size;
     if (S.hits[p] >= limit * 1.9) {
       fail(p, x, y);
       return redrawMarks();
     }
     if (S.hits[p] >= limit) S.crazed.add(p);
-    redrawMarks();
+    markAdded(was);
   }
   const failing = (p) => S.failing.some((f) => f.p === p);
   const biggestPane = () => {
@@ -4529,8 +4648,25 @@ function createCockpit(o = {}) {
   }
   const energy = () => clamp01(ext.energy);
   const online = () => ext.power && energy() > 5e-3 && FITTED.has("power_core") && !INST.some((i) => i.mod === "power_core" && i.dmg >= 2);
+  const ST = { ms: 0, step: 0, cabin: 0, instruments: 0, light: 0, effects: 0 }, clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
   function tick() {
+    if (!PF.stats) return tick1();
+    const t0 = clock();
+    ST.t = t0;
+    tick1();
+    ST.ms = clock() - t0;
+    ST.effects = clock() - ST.t;
+  }
+  const lap = (k) => {
+    if (PF.stats) {
+      const t = clock();
+      ST[k] = t - ST.t;
+      ST.t = t;
+    }
+  };
+  function tick1() {
     frame++;
+    ST.step = ST.cabin = ST.instruments = ST.light = ST.effects = 0;
     if (AN.active) {
       AN.step();
       if (AN.gone) {
@@ -4609,6 +4745,7 @@ function createCockpit(o = {}) {
     flush();
     haze();
     XT.step(S);
+    lap("step");
     vx.setTransform(1, 0, 0, 1, 0, 0);
     vx.clearRect(0, 0, W, H);
     const sh = S.shake > 0 && !calm ? S.shake * 0.5 : 0, [kx, ky] = kickOffset(), [jx, jy] = XT.jolt;
@@ -4631,15 +4768,15 @@ function createCockpit(o = {}) {
     else if (p.k === "chunk") chunk(p);
     for (const f of S.failing) for (let i = Math.max(0, f.drawn - 6); i < f.drawn; i++) if (f.pts[i][3] === 0 && rnd() < 0.5) px(f.pts[i][0], f.pts[i][1], "#ffffff");
     if (imgOff && imgOn && !S.blown.size && (onA > 0.999 || onA < 1e-3)) {
-      vx.drawImage(imgOff, 0, 0, W, H);
-      if (onA > 0.5) vx.drawImage(imgOn, 0, 0, W, H);
+      art(vx, false);
+      if (onA > 0.5) art(vx, true);
     } else if (imgOff && imgOn) {
       const a = artX;
       a.clearRect(0, 0, W, H);
       a.imageSmoothingEnabled = false;
-      a.drawImage(imgOff, 0, 0, W, H);
+      art(a, false);
       a.globalAlpha = clamp01(onA);
-      a.drawImage(imgOn, 0, 0, W, H);
+      art(a, true);
       a.globalAlpha = 1;
       if (S.blown.size) {
         a.globalCompositeOperation = "destination-out";
@@ -4651,10 +4788,12 @@ function createCockpit(o = {}) {
     if (L.burn.ink) vx.drawImage(L.burn.c, 0, 0);
     if (L.frame.ink) vx.drawImage(L.frame.c, 0, 0);
     vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0);
+    lap("cabin");
     drawKit();
-    for (const [x, y, c] of S.conFx) px(x, y, c);
     if (L.screen.ink) vx.drawImage(L.screen.c, 0, 0);
+    lap("instruments");
     lighting(1 - clamp01(onA));
+    lap("light");
     for (const m of S.marks) if (m.onFrame) {
       if (m.glow && frame - m.t0 < GLOW_FRAMES) glowMark(m);
       if (m.wires) for (const w of m.wires) {
@@ -4774,11 +4913,20 @@ function createCockpit(o = {}) {
   }
   const LW = 100, LH = 75, warmL = new Float32Array(LW * LH), coolL = new Float32Array(LW * LH), lightImg = imageData(), lightC = canvasOf(), lightX = lightC.getContext("2d");
   const cellOn = new Uint8Array(LW * LH);
+  const wasW = new Float32Array(LW * LH), wasC = new Float32Array(LW * LH), kindOf = new Uint8Array(W * H), light32 = new Uint32Array(lightImg.data.buffer, lightImg.data.byteOffset, W * H);
+  const B16 = BAYER.flat().map((v) => v / 16), rgb8 = new Uint8ClampedArray(4), rgb32 = new Uint32Array(rgb8.buffer), litPx = new Uint32Array(5), litA = new Uint8Array(5);
+  let cellsOn = 0, lightKey = null, lightShade = -1, lightLit = -1;
   function addLight(map, x, y, r, I) {
     const cx = x / 4, cy = y / 4, cr = r / 4;
     for (let j = Math.max(0, cy - cr | 0); j <= Math.min(LH - 1, cy + cr | 0); j++) for (let i = Math.max(0, cx - cr | 0); i <= Math.min(LW - 1, cx + cr | 0); i++) {
-      const d = Math.hypot(i - cx, j - cy) / cr;
+      const d = hyp(i - cx, j - cy) / cr;
       if (d < 1) map[j * LW + i] += I * (1 - d) * (1 - d);
+    }
+  }
+  function lightKinds(dim) {
+    for (let j = 0; j < W * H; j++) {
+      const glass = pane[j] >= 0 && !SOLID[j];
+      kindOf[j] = SOLID[j] === 2 && dim || glass && !S.blown.has(pane[j]) || background !== "space" && glass ? 0 : KB && KB.col[j] >= 0 ? 1 : 2;
     }
   }
   function lighting(dark2) {
@@ -4795,56 +4943,77 @@ function createCockpit(o = {}) {
     for (const m of S.marks) if (m.glow && frame - m.t0 < GLOW_FRAMES) addLight(warmL, m.x, m.y, 26, 0.6 * (1 - (frame - m.t0) / GLOW_FRAMES));
     kitLights(1 - dark2);
     XT.lights(addLight, warmL, coolL);
-    const d = lightImg.data, shadeA = Math.round(110 * dark2), lit = 0.2 + 0.45 * dark2;
-    let bx0 = LW, by0 = LH, bx1 = -1, by1 = -1, any = false;
-    for (let cy = 0; cy < LH; cy++) for (let cx = 0; cx < LW; cx++) {
-      const k = cy * LW + cx, w = warmL[k], c = coolL[k], Lq = Math.min(1, w + c);
+    if (!PF.lighting) return;
+    const shadeA = Math.round(110 * dark2), lit = 0.2 + 0.45 * dark2, dim = dark2 < 0.5;
+    for (let q = 1; q <= 4; q++) litA[q] = Math.round(255 * Math.min(0.85, q / 4 * lit));
+    const key = (dim ? "d" : "l") + (S.blown.size ? [...S.blown].join() : ""), lits = litA[1] | litA[2] << 8 | litA[3] << 16 | litA[4] << 24;
+    let all = !PF.cache || shadeA !== lightShade || lits !== lightLit;
+    if (key !== lightKey || KB !== lightKB || pane !== lightPane) {
+      lightKinds(dim);
+      lightKey = key;
+      lightKB = KB;
+      lightPane = pane;
+      all = true;
+    }
+    lightShade = shadeA;
+    lightLit = lits;
+    rgb8[0] = 3;
+    rgb8[1] = 3;
+    rgb8[2] = 9;
+    rgb8[3] = shadeA;
+    const shadePx = rgb32[0];
+    let bx0 = LW, by0 = LH, bx1 = -1, by1 = -1;
+    for (let cy = 0, k = 0; cy < LH; cy++) for (let cx = 0; cx < LW; cx++, k++) {
+      const w = warmL[k], c = coolL[k];
+      if (!all && w === wasW[k] && c === wasC[k]) continue;
+      wasW[k] = w;
+      wasC[k] = c;
+      const Lq = Math.min(1, w + c), j0 = cy * 4 * W + cx * 4;
       if (!shadeA && Lq < 1 / 64) {
         if (cellOn[k]) {
           cellOn[k] = 0;
-          for (let y = cy * 4; y < cy * 4 + 4; y++) for (let x = cx * 4; x < cx * 4 + 4; x++) d[(y * W + x) * 4 + 3] = 0;
-          bx0 = Math.min(bx0, cx);
-          by0 = Math.min(by0, cy);
-          bx1 = Math.max(bx1, cx);
-          by1 = Math.max(by1, cy);
+          cellsOn--;
+          for (let y = 0; y < 4; y++) {
+            const j = j0 + y * W;
+            light32[j] = light32[j + 1] = light32[j + 2] = light32[j + 3] = 0;
+          }
+          if (cx < bx0) bx0 = cx;
+          if (cy < by0) by0 = cy;
+          if (cx > bx1) bx1 = cx;
+          if (cy > by1) by1 = cy;
         }
         continue;
       }
-      cellOn[k] = 1;
-      any = true;
-      bx0 = Math.min(bx0, cx);
-      by0 = Math.min(by0, cy);
-      bx1 = Math.max(bx1, cx);
-      by1 = Math.max(by1, cy);
-      const t = c / (w + c + 1e-6);
-      for (let y = cy * 4; y < cy * 4 + 4; y++) for (let x = cx * 4; x < cx * 4 + 4; x++) {
-        const j = y * W + x, oo = j * 4;
-        if (SOLID[j] === 2 && dark2 < 0.5 || pane[j] >= 0 && !S.blown.has(pane[j]) && !SOLID[j]) {
-          d[oo + 3] = 0;
+      if (!cellOn[k]) {
+        cellOn[k] = 1;
+        cellsOn++;
+      }
+      if (cx < bx0) bx0 = cx;
+      if (cy < by0) by0 = cy;
+      if (cx > bx1) bx1 = cx;
+      if (cy > by1) by1 = cy;
+      const t = c / (w + c + 1e-6), base = Lq * 4;
+      rgb8[0] = 255 - 105 * t;
+      rgb8[1] = 150 + 40 * t;
+      rgb8[2] = 60 + 195 * t;
+      for (let q = 1; q <= 4; q++) {
+        rgb8[3] = litA[q];
+        litPx[q] = rgb32[0];
+      }
+      for (let y = 0, b = 0; y < 4; y++) for (let x = 0, j = j0 + y * W; x < 4; x++, j++, b++) {
+        const kind = kindOf[j];
+        if (!kind) {
+          light32[j] = 0;
           continue;
         }
-        if (background !== "space" && pane[j] >= 0 && !SOLID[j]) {
-          d[oo + 3] = 0;
-          continue;
-        }
-        const q = Math.floor(Lq * 4 + BAYER[y & 3][x & 3] / 16) / 4;
-        if (q > 0) {
-          d[oo] = 255 - 105 * t;
-          d[oo + 1] = 150 + 40 * t;
-          d[oo + 2] = 60 + 195 * t;
-          d[oo + 3] = Math.round(255 * Math.min(0.85, q * lit));
-        } else if (KB && KB.col[j] >= 0) d[oo + 3] = 0;
-        else {
-          d[oo] = 3;
-          d[oo + 1] = 3;
-          d[oo + 2] = 9;
-          d[oo + 3] = shadeA;
-        }
+        const q = Math.floor(base + B16[b]);
+        light32[j] = q > 0 ? litPx[q] : kind === 1 ? 0 : shadePx;
       }
     }
     if (bx1 >= 0) lightX.putImageData(lightImg, 0, 0, bx0 * 4, by0 * 4, (bx1 - bx0 + 1) * 4, (by1 - by0 + 1) * 4);
-    if (any) vx.drawImage(lightC, 0, 0);
+    if (cellsOn > 0) vx.drawImage(lightC, 0, 0);
   }
+  let lightKB = null, lightPane = null;
   const flashImg = imageData(), flashC = canvasOf(), flashX = flashC.getContext("2d");
   function kickFrom(x, y, A, flashLen) {
     const dx = x - 200, dy = (y - 150) * 4 / 3, l = Math.hypot(dx, dy) || 1;
@@ -4859,20 +5028,47 @@ function createCockpit(o = {}) {
     k.t++;
     return [k.ux * a, k.uy * a];
   }
+  let flashOf = null, flashJ = new Uint32Array(0), flashW = new Float64Array(0), flashN = 0, flashBox = null;
+  function flashReach(fl) {
+    if (flashJ.length < W * H) {
+      flashJ = new Uint32Array(W * H);
+      flashW = new Float64Array(W * H);
+    }
+    flashImg.data.fill(0);
+    flashN = 0;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const proj = (x - 200) / 200 * fl.ux + (y - 150) / 150 * fl.uy, w = clamp01((proj - 0.5) / 0.5);
+      if (w > 0) {
+        flashJ[flashN] = y * W + x;
+        flashW[flashN++] = w;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+    flashOf = fl;
+    flashBox = null;
+    return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+  }
   function drawFlash() {
     const fl = S.flash;
     if (!fl || fl.t >= fl.max) return;
     const I = 1 - fl.t / fl.max, d = flashImg.data, hot = fl.t < 3;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const proj = (x - 200) / 200 * fl.ux + (y - 150) / 150 * fl.uy, w = clamp01((proj - 0.5) / 0.5), oo = (y * W + x) * 4;
-      if (w > 0 && (BAYER[y & 3][x & 3] + 0.5) / 16 < w * I * 0.75) {
+    const fresh = flashOf !== fl, box = fresh ? flashReach(fl) : flashBox;
+    for (let n = 0; n < flashN; n++) {
+      const j = flashJ[n], oo = j * 4, x = j % W, y = j / W | 0;
+      if ((BAYER[y & 3][x & 3] + 0.5) / 16 < flashW[n] * I * 0.75) {
         d[oo] = hot ? 255 : 210;
         d[oo + 1] = hot ? 236 : 40;
         d[oo + 2] = hot ? 210 : 24;
         d[oo + 3] = 200;
       } else d[oo + 3] = 0;
     }
-    flashX.putImageData(flashImg, 0, 0);
+    if (fresh || !box) flashX.putImageData(flashImg, 0, 0);
+    else flashX.putImageData(flashImg, 0, 0, box[0], box[1], box[2], box[3]);
+    flashBox = box;
     vx.drawImage(flashC, 0, 0);
     fl.t++;
   }
@@ -5166,6 +5362,9 @@ function createCockpit(o = {}) {
     get f() {
       return frame;
     },
+    get keep() {
+      return PF.cache;
+    },
     get dark() {
       return onA <= 0.5;
     },
@@ -5214,16 +5413,45 @@ function createCockpit(o = {}) {
     },
     modLevel: (m) => FITTED.has(m) ? kitLevel(m) : -1
   };
+  const fxC = canvasOf(), fxX = fxC.getContext("2d"), fxSeen = [];
+  let fxCon = null, fxConN = -1, fxInk = false;
+  function fxPicture() {
+    let same = fxCon === S.conFx && fxConN === S.conFx.length && fxSeen.length === INST.length;
+    for (let k = 0; same && k < INST.length; k++) same = fxSeen[k] === (INST[k].dmg && INST[k].fx || null);
+    if (same) return fxInk;
+    fxX.clearRect(0, 0, W, H);
+    fxInk = false;
+    fxSeen.length = INST.length;
+    fxCon = S.conFx;
+    fxConN = S.conFx.length;
+    const dots = (list) => {
+      for (const d of list) {
+        fxX.fillStyle = d[2];
+        fxX.fillRect(Math.round(d[0]), Math.round(d[1]), 1, 1);
+        fxInk = true;
+      }
+    };
+    for (let k = 0; k < INST.length; k++) {
+      const fx = INST[k].dmg && INST[k].fx || null;
+      fxSeen[k] = fx;
+      if (fx) dots(fx);
+    }
+    dots(S.conFx);
+    return fxInk;
+  }
   function drawKit() {
     kit.draw(vx, KC);
+    const kept = PF.cache;
     for (const i of INST) {
-      if (i.dmg && i.fx) for (const [x, y, c] of i.fx) px(x, y, c);
+      if (!kept && i.dmg && i.fx) for (const [x, y, c] of i.fx) px(x, y, c);
       if (i.smokeT > 0) {
         i.smokeT--;
         if (rnd() < 0.07) smokePuff(i.cx + (rnd() - 0.5) * 6, i.cy - 3, (rnd() - 0.5) * 0.3, -0.3, 150);
       }
       if (modState(i) >= 2 && i.mod && FITTED.has(i.mod) && online() && rnd() < 0.01) sparks(i.cx, i.cy, 5, true);
     }
+    if (!kept) for (const [x, y, c] of S.conFx) px(x, y, c);
+    else if (fxPicture()) vx.drawImage(fxC, 0, 0);
   }
   function kitLights(on2) {
     if (on2 < 0.05) return;
@@ -5485,10 +5713,27 @@ function createCockpit(o = {}) {
       let n = 0;
       while (acc >= FRAME_MS - 1e-6) {
         acc -= FRAME_MS;
-        tick();
         n++;
+        if (acc >= FRAME_MS - 1e-6 && PF.cache && !AN.active) {
+          vx.save();
+          vx.beginPath();
+          vx.rect(0, 0, 0, 0);
+          vx.clip();
+          tick();
+          vx.restore();
+        } else tick();
       }
       return n;
+    },
+    /** Switches for measuring: { cache: false } redraws everything every frame (the picture is the same, the cost is not),
+     *  { lighting: false } leaves out the cabin light and shade, { stats: true } times each frame for the stats reading. */
+    setPerf(p) {
+      for (const k of Object.keys(PF)) if (p && p[k] != null) PF[k] = !!p[k];
+    },
+    /** The cost of the last frame run, in ms, once setPerf({ stats: true }) is on: { ms, step (the rules and the damage layers),
+     *  cabin (space, glass, the art), instruments, light, effects (fire, sparks, smoke, wires, flashes) }. Zeros until then. */
+    get stats() {
+      return { ms: ST.ms, step: ST.step, cabin: ST.cabin, instruments: ST.instruments, light: ST.light, effects: ST.effects };
     },
     /** Run exactly one frame. */
     step() {

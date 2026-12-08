@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>cockpit-gen perf lab</title>
+<!-- The page scripts/perf/lab.cjs drives. It can be opened by hand too:
+     lab.html?scn=damaged&host=css&ship=cockpit6&bg=transparent&seed=42&readout=1
+     scn: a key of SCN below. host: how the 400x300 cockpit reaches the screen:
+       css   the cockpit's own canvas in the page, stretched by CSS (image-rendering: pixelated)
+       world a 400x300 game canvas stretched by CSS; the game paints its world, then the cockpit 1:1 over it
+       blit  a canvas of the screen's device pixels; the cockpit is scaled onto it with drawImage every frame
+       none  the cockpit canvas is not in the page (the kit's cost alone) -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; position: absolute; left: 0; top: 0; }
+  .px { image-rendering: pixelated; }
+  #readout { position: absolute; left: 4px; top: 4px; font: 11px monospace; color: #9f9; background: rgba(0,0,0,.6); padding: 2px 4px; z-index: 2; white-space: pre; }
+</style>
+<body>
+<script>window.__t = { nav: performance.now() };</script>
+<script>document.write('<script src="' + (new URLSearchParams(location.search).get("bundle") || "../../bundle/cockpit.js") + '"><\/script>'); // bundle=: another build, to compare</script>
+<script>
+(() => {
+  const T = window.__t; T.script = performance.now();
+  const q = new URLSearchParams(location.search), G = window.CockpitGen;
+  const scn = q.get("scn") || "clean", host = q.get("host") || "css", ship = q.get("ship") || "cockpit6", seed = +(q.get("seed") || 42);
+  const beat = (c) => { for (const [t, x, y] of [["bullet", 200, 120], ["laser", 120, 90], ["missile", 260, 140], ["collision", 300, 60], ["bullet", 40, 200]]) c.hit(t, x, y); c.moduleHit("engine"); c.fire(); c.set({ hull: 0.4 }); };
+  const hurt = (c) => { beat(c); c.setModules({ scanner: "malfunctioning", cpu: "destroyed", weapon: "malfunctioning" }); c.hitInstrument("ownship"); };
+  const KINDS = ["bullet", "laser", "missile", "collision", "chip", "scrape"];
+  // setup(c) runs once the art is ready; at(n, c) runs before tick n (n counts 60 Hz frames from 0)
+  const SCN = {
+    clean: {},
+    damaged: { setup: hurt },
+    dark: { setup: (c) => c.set({ power: false }) },
+    fire: { setup: (c) => { c.set({ hull: 0.6 }); c.fire(90, 280, 0.9); c.fire(200, 285, 0.9, "oil"); c.fire(310, 280, 0.9, "electric"); } },
+    heavy: { setup: (c) => { hurt(c); for (let k = 0; k < 12; k++) c.hit(KINDS[k % 4], 30 + k * 30, 60 + (k % 5) * 30); for (const k of ["reactor", "hydraulics", "leak"]) c.moduleHit(k); for (let k = 0; k < 6; k++) c.dropWires(40 + k * 60); c.fire(90, 280, 0.9); c.fire(310, 280, 0.9, "oil"); c.set({ hull: 0.2 }); } },
+    zerog: { setup: (c) => { hurt(c); c.fire(90, 280, 0.9); c.fire(310, 280, 0.9, "oil"); c.set({ hull: 0.08 }); } },
+    fight: { at: (n, c) => { if (n % 20 === 0) c.hitFrom(KINDS[(n / 20) % 6], (n / 20) * 1.3); if (n % 300 === 150) c.repairAll(); } }, // a hit every third of a second, mended every five
+    blowout: { setup: beat, at: (n, c) => { if (n === 120) c.blowout(undefined, { now: true }); if (n === 360) c.blowout(); } },
+    core: { at: (n, c) => { if (n === 60) c.annihilate("core"); } },
+    chain: { at: (n, c) => { if (n === 60) c.annihilate("chain"); } },
+    shear: { at: (n, c) => { if (n === 60) c.annihilate("shear"); } },
+    impact: { at: (n, c) => { if (n === 60) c.annihilate("impact"); } },
+    hulk: { at: (n, c) => { if (n === 60) c.annihilate("hulk"); } },
+    boarding: { entry: true }, // the dock for two seconds, then board; the cockpit wakes under it
+  };
+  const S = SCN[scn] || SCN.clean;
+  const L = (window.__lab = { on: false, upd: [], host: [], gap: [], ticks: [], long: [], calls: {}, n: 0, ready: false, scn, hostMode: host, boot: T, note: "" });
+
+  const t0 = performance.now();
+  const c = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0", ...(q.get("wear") === "0" && { wear: false }) });
+  T.create = performance.now() - t0;
+  if (q.get("perf") && c.setPerf) c.setPerf(JSON.parse(q.get("perf"))); // the kit's switches, e.g. perf={"cache":false}
+  const entry = S.entry ? G.createEntry({ ship }) : null;
+
+  // the host: how the cockpit reaches the screen
+  const dpr = window.devicePixelRatio || 1, vw = innerWidth, vh = innerHeight, k = Math.min(vw / 400, vh / 300), cw = Math.round(400 * k), ch = Math.round(300 * k);
+  const place = (cv, cls) => { cv.style.width = cw + "px"; cv.style.height = ch + "px"; cv.style.left = ((vw - cw) >> 1) + "px"; cv.style.top = ((vh - ch) >> 1) + "px"; if (cls) cv.className = cls; document.body.appendChild(cv); };
+  let present = () => {};
+  if (host === "css" && !entry) place(c.canvas, "px");
+  else if (host === "world" || (host === "css" && entry)) {
+    const v = document.createElement("canvas"); v.width = 400; v.height = 300; const x = v.getContext("2d"); x.imageSmoothingEnabled = false; place(v, "px");
+    present = () => { x.fillStyle = "#16306a"; x.fillRect(0, 0, 400, 300); x.fillStyle = "#2c5a3a"; x.fillRect(0, 170, 400, 130); if (!entry || !entry.covers) x.drawImage(c.canvas, 0, 0); if (entry && entry.stage !== "done") entry.draw(x); };
+  } else if (host === "blit") {
+    const v = document.createElement("canvas"); v.width = Math.round(cw * dpr); v.height = Math.round(ch * dpr); const x = v.getContext("2d"); x.imageSmoothingEnabled = false; place(v, "");
+    present = () => { x.clearRect(0, 0, v.width, v.height); x.drawImage(c.canvas, 0, 0, v.width, v.height); if (entry && entry.stage !== "done") { x.save(); x.scale(v.width / 400, v.height / 300); entry.draw(x); x.restore(); } };
+  }
+  L.view = { css: [cw, ch], dpr, device: [Math.round(cw * dpr), Math.round(ch * dpr)] };
+
+  const ro = q.get("readout") ? document.body.appendChild(Object.assign(document.createElement("div"), { id: "readout" })) : null;
+  let last = 0, roT = 0; const recent = [];
+  function frame(now) {
+    const dt = last ? Math.min(100, now - last) : 1000 / 60, a = performance.now();
+    if (L.on && last) L.gap.push(now - last);
+    last = now;
+    // the scenario's own events, on the kit's 60 Hz count
+    if (S.at) { const due = Math.floor((L.acc = (L.acc || 0) + dt) / (1000 / 60)); for (let i = 0; i < Math.min(4, due); i++) S.at(L.n + i, c); L.acc -= due * (1000 / 60); }
+    if (entry) { if (L.n > 120 && entry.stage === "dock") entry.board(); entry.step(dt / 1000); }
+    const n = c.update(dt), b = performance.now();
+    present();
+    const e = performance.now();
+    L.n += n;
+    if (L.on) { L.upd.push(b - a); L.host.push(e - b); L.ticks.push(n); if (e - a > (L.longMs || 33)) L.long.push([L.n, +(b - a).toFixed(1), +(e - b).toFixed(1), n, entry ? entry.stage : (c.annihilation ? c.annihilation.stage : "")]); }
+    if (ro) { recent.push(b - a); if (recent.length > 120) recent.shift(); if (now - roT > 500) { roT = now; const s = recent.slice().sort((x, y) => x - y), st = c.stats; ro.textContent = scn + " " + host + "  update ms p50 " + s[s.length >> 1].toFixed(2) + " p95 " + s[Math.floor(s.length * 0.95)].toFixed(2) + (st ? "\n" + Object.entries(st.parts || {}).map(([k2, v]) => k2 + " " + v.toFixed(2)).join("  ") : ""); } }
+    requestAnimationFrame(frame);
+  }
+  // bench=1: no display in the loop. Fresh cockpits run the scene tick by tick; the best run is the number (a busy machine only adds).
+  window.__bench = async (runs = 5, ticks = 240, warm = 60) => {
+    const all = [];
+    for (let r = 0; r < runs; r++) {
+      const b = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0" }); await b.ready;
+      if (q.get("perf") && b.setPerf) b.setPerf(JSON.parse(q.get("perf")));
+      if (S.setup) S.setup(b);
+      const e = S.entry ? G.createEntry({ ship }) : null, ex = e ? document.createElement("canvas").getContext("2d") : null; if (ex) { ex.canvas.width = 400; ex.canvas.height = 300; }
+      const ms = [];
+      for (let n = 0; n < warm + ticks; n++) {
+        if (S.at) S.at(n, b);
+        const a = performance.now();
+        if (e) { if (n === 30) e.board(); e.step(1 / 60); e.draw(ex); }
+        b.step();
+        if (n >= warm) ms.push(performance.now() - a);
+      }
+      ms.sort((x, y) => x - y);
+      all.push({ mean: ms.reduce((x, y) => x + y, 0) / ms.length, p50: ms[ms.length >> 1], p95: ms[Math.floor(ms.length * 0.95)], max: ms[ms.length - 1] });
+      await new Promise((ok) => requestAnimationFrame(ok));
+    }
+    const best = (k) => +Math.min(...all.map((x) => x[k])).toFixed(2);
+    return { mean: best("mean"), p50: best("p50"), p95: best("p95"), max: best("max") };
+  };
+  if (q.get("bench")) { L.ready = true; return; }
+  c.ready.then(() => {
+    T.ready = performance.now();
+    if (S.setup) S.setup(c);
+    const f0 = performance.now(); c.update(1000 / 60); T.first = performance.now() - f0; T.firstAt = performance.now();
+    present(); L.ready = true;
+    requestAnimationFrame(frame);
+  });
+  window.__cockpit = c; window.__entry = entry;
+})();
+</script>

@@ -1,6 +1,7 @@
 // Frame cost budget, measured headless in Node (node-canvas, software). Measured:
-// clean 1.9 ms, damaged 4.0 ms, dark 2.5 ms. The budgets leave room for a busy machine;
+// clean 0.4 ms, damaged 1.9 ms, dark 0.2 ms. The budgets leave room for a busy machine;
 // a change that blows them has put a full-screen pass back into every frame.
+// (scripts/perf/lab.cjs measures the same scenes in a real browser as a slowed phone.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas, ImageData, loadImage } from "canvas";
@@ -14,7 +15,7 @@ async function msPerFrame(prep) {
   for (let run = 0; run < 3; run++) { const t0 = performance.now(); for (let k = 0; k < 100; k++) c.step(); best = Math.min(best, (performance.now() - t0) / 100); }
   return best;
 }
-const BUDGET = { clean: 3, damaged: 6.5, dark: 4 };
+const BUDGET = { clean: 1.5, damaged: 4, dark: 1 };
 
 const beat = (c) => { for (const [t, x, y] of [["bullet", 200, 120], ["laser", 120, 90], ["missile", 260, 140], ["collision", 300, 60], ["bullet", 40, 200]]) c.hit(t, x, y); c.moduleHit("engine"); c.fire(); c.set({ hull: 0.4 }); };
 test("frame cost stays inside the budget", async () => {
@@ -25,6 +26,25 @@ test("frame cost stays inside the budget", async () => {
   };
   console.log("ms per frame", Object.fromEntries(Object.entries(got).map(([k, v]) => [k, +v.toFixed(2)])));
   for (const k of Object.keys(BUDGET)) assert.ok(got[k] < BUDGET[k], `${k}: ${got[k].toFixed(2)} ms over ${BUDGET[k]} ms`);
+});
+
+// Time depends on the machine; the number of calls does not. The damage on the instruments is a kept picture, and a
+// flame is one small picture: a damaged, burning cockpit sends the canvas a fifth of the single pixels it would
+// without them. A change that draws a pixel a call again every frame shows here.
+test("a damaged cockpit stays inside its count of canvas calls", async () => {
+  const count = async (cache) => {
+    const c = createCockpit({ env, seed: 42, ship: "cockpit6", ownHull: true }); await c.ready; c.setPerf({ cache });
+    beat(c); c.setModules({ scanner: "malfunctioning", cpu: "destroyed", weapon: "malfunctioning" }); c.hitInstrument("ownship");
+    const x = c.canvas.getContext("2d"), n = { fillRect: 0, drawImage: 0 };
+    for (const m of Object.keys(n)) { const o = x[m]; x[m] = function () { n[m]++; return o.apply(this, arguments); }; }
+    for (let k = 0; k < 60; k++) c.step(); n.fillRect = n.drawImage = 0; for (let k = 0; k < 120; k++) c.step();
+    return { fillRect: Math.round(n.fillRect / 120), drawImage: Math.round(n.drawImage / 120) };
+  };
+  const kept = await count(true), plain = await count(false);
+  console.log("canvas calls a frame, damaged", { kept, plain });
+  assert.ok(kept.fillRect < 850, `${kept.fillRect} fillRect a frame (measured 694)`);
+  assert.ok(kept.drawImage < 110, `${kept.drawImage} drawImage a frame (measured 81)`);
+  assert.ok(kept.fillRect * 3 < plain.fillRect, `the kept pictures save little: ${kept.fillRect} against ${plain.fillRect}`);
 });
 
 // The end of the ship: one heavy frame where the cockpit is cut into pieces (about 20-30 ms headless), the rest light.

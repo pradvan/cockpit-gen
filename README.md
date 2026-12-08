@@ -115,8 +115,8 @@ How it behaves:
 - **Accessible.** `motion: "reduced"` turns off the hit kick, the edge flash and pulse, recoil and every shake.
 - **Saves are small.** A badly hurt cockpit saves to about 30 KB of JSON: marks and instrument damage are stored as
   seeds and redrawn, fluid layers are run-length encoded.
-- **Fast.** In Node with node-canvas (software rendering), a frame costs about 1 to 2.5 ms clean and 5 ms heavily
-  damaged. `test/perf.test.mjs` fails if it creeps past the budget.
+- **Fast.** In Node with node-canvas (software rendering), a frame costs about 0.4 ms clean and 2 ms heavily
+  damaged. `test/perf.test.mjs` fails if it creeps past the budget. See [Performance](#performance) for phones.
 - **Runs in Node too.** Pass `env: { createCanvas, createImageData, loadImage }` from the `canvas` package.
 
 The whole API, with a comment on every call, is in [`src/index.d.ts`](src/index.d.ts).
@@ -195,6 +195,30 @@ else { drawGame(ctx); entry.draw(ctx); }           // the cockpit fades up out o
 const pop = createPopout({ ship: "cockpit6" }); // a monitor that swings in on arms, in the ship's colours
 pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content });
 ```
+
+### Performance
+
+The cockpit is 400x300 and is meant to stay that size. What a host does with it decides most of the cost on a phone:
+
+- **Stretch it with CSS, do not scale it with `drawImage`.** Put `cockpit.canvas` in the page (or draw it 1:1 onto your
+  own 400x300 game canvas) and size that canvas with CSS and `image-rendering: pixelated`. The browser scales it off the
+  main thread for nothing. Scaling it yourself onto a canvas of the screen's device pixels costs the frame about 6 ms on
+  a mid-range phone, more than the cockpit itself.
+- **Draw only when a frame ran.** `update(dt)` returns how many 60 Hz frames it ran. On a 120 Hz screen every other
+  call returns 0 and the canvas has not changed: skip your own drawing of it then.
+- **A slow frame does not snowball.** When the host falls behind, `update(dt)` catches up to 4 frames, and only the
+  last one is drawn.
+- **See its share of your frame.** `cockpit.setPerf({ stats: true })`, then read `cockpit.stats` after `update()`:
+  the ms of the last frame and of each part (`step`, `cabin`, `instruments`, `light`, `effects`).
+  `setPerf({ cache: false })` turns the kept pictures off to compare (the pixels are the same either way), and
+  `setPerf({ lighting: false })` leaves out the cabin light.
+
+`scripts/perf/lab.cjs` measures the bundle in real Chromium as a slowed phone: frame times, canvas calls a frame, a
+CPU profile, garbage a frame and the start. It needs Playwright, which is not a dependency of this repo: point
+`PLAYWRIGHT` at one (`PLAYWRIGHT=/path/to/node_modules/playwright node scripts/perf/lab.cjs bench all 4`). On that
+profile (a 4 times slower processor) a clean cockpit costs about 2 ms a frame and a badly damaged, burning one about
+8 ms. `test/picture.test.mjs` holds every pixel while the engine is made cheaper: scenes are played for a few hundred
+frames and their fingerprints must match the ones on record, with the kept pictures on and off.
 
 ## How the art is made
 

@@ -4,7 +4,7 @@
 // every glass. Housings are painted once per ship into two pictures (lights on, lights off); per frame only the moving
 // parts are drawn, from sprites painted the same way: needles, lamps, toggles, guards, knobs, the lever, the stick,
 // and the screens. Opaque palette pixels only: no alpha blends anywhere in here.
-import { W, H, BAYER, mulberry, clamp01 } from "./util.js";
+import { W, H, BAYER, mulberry, clamp01, hyp } from "./util.js";
 import { KIT, KIT_STYLE, CAUTIONS, LAMP, PHOS, MODULES } from "./data.js";
 
 const LV = [-0.55, -0.83]; // towards the light: the top left
@@ -546,7 +546,24 @@ export function createKit(env, labels = {}, opts = {}) {
     put(cx - 1, cy - 2, PH[4]); put(cx - 2, cy, PH[4]); put(cx, cy, PH[4]); put(cx - 1, cy - 1, PH[4]); // you, heading up
     sc.ctx.putImageData(sc.img, 0, 0);
   }
-  const txt = (x2, s, x, y, c, sc = 1) => { x2.fillStyle = c; glyphs(s, x, y, (a, b) => x2.fillRect(a, b, 1, 1), sc); };
+  // A line of writing on a screen is the same pixels every time it is drawn: each (words, colour, size) is kept as a small
+  // picture and laid on with one call. Whole-pixel writing only; anything else is drawn the plain way.
+  const words = new Map(); let keepWords = true;
+  function wordPic(s, c, sc) {
+    const pts = []; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, whole = true;
+    glyphs(s, 0, 0, (a, b) => { if (a !== (a | 0) || b !== (b | 0)) whole = false; pts.push(a, b); if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; }, sc);
+    if (!whole || !pts.length) return null;
+    const cv = env.createCanvas(x1 - x0 + 1, y1 - y0 + 1), x = cv.getContext("2d"); x.fillStyle = c; for (let k = 0; k < pts.length; k += 2) x.fillRect(pts[k] - x0, pts[k + 1] - y0, 1, 1);
+    return { cv, x0, y0 };
+  }
+  const txt = (x2, s, x, y, c, sc = 1) => {
+    if (keepWords && x === (x | 0) && y === (y | 0)) {
+      const key = sc + "|" + c + "|" + s; let w = words.get(key);
+      if (w === undefined) { if (words.size > 400) words.clear(); w = wordPic(s, c, sc); words.set(key, w); }
+      if (w) { x2.drawImage(w.cv, x + w.x0, y + w.y0); return; }
+    }
+    x2.fillStyle = c; glyphs(s, x, y, (a, b) => x2.fillRect(a, b, 1, 1), sc);
+  };
   function linePic(x2, x0, y0, x1, y1, c) { x2.fillStyle = c; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0 || 1; for (let k = 0; k <= n; k++) x2.fillRect(Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n), 1, 1); }
   function targetPic(sc, C) {
     const x2 = sc.ctx, w = sc.w, h = sc.h, P = C.PHc; x2.fillStyle = P[0]; x2.fillRect(0, 0, w, h);
@@ -575,7 +592,7 @@ export function createKit(env, labels = {}, opts = {}) {
   /** Draw every moving part. C: frame context from the engine. */
   function draw(vx, C) {
     if (!built) return;
-    const dark = C.dark, A = C.A;
+    const dark = C.dark, A = C.A; keepWords = C.keep !== false;
     // screens (repainted at 30 Hz, laid on 1:1)
     for (const sc of built.screens) {
       const i = sc.inst, s = i ? C.st(i) : 0; if (!C.pw || s >= 2) continue;
@@ -623,17 +640,18 @@ export function createKit(env, labels = {}, opts = {}) {
       else if (p.k === "ball") drawBall(vx, C, p, i, s, live);
     }
   }
+  const BALL_SKY = [0x2a5ca8, 0x3c74c4, 0x5a8ed8], BALL_GND = [0x6a4422, 0x80542a, 0x4a2e16], BALL_GND_UP = BALL_GND.slice().reverse();
   function drawBall(vx, C, p, i, s, live) {
     if (!p.c) { p.c = env.createCanvas(p.r * 2, p.r * 2); p.cx = p.c.getContext("2d"); p.img = env.createImageData(p.r * 2, p.r * 2); p.a = 0; p.pp = 0; }
     const ph = phase(C, p.ord), on = live && !(ph && ph.boot != null && ph.boot < 0) && !(ph && ph.gone);
     if (on) { p.a += ((C.R.roll ?? 0.28 * Math.sin(C.f * 0.004)) - p.a) * 0.05; p.pp += ((C.R.pitch ?? 3 * Math.sin(C.f * 0.0031)) - p.pp) * 0.05; }
     if (C.f % 2 === 0 || !p.drawn || p.wasDark !== C.dark) { p.drawn = true; p.wasDark = C.dark;
       const a = p.a + (s === 1 && on ? (C.rnd() - 0.5) * 0.25 : 0), ca = Math.cos(a), sa = Math.sin(a), d = p.img.data, r = p.r, off = C.dark;
-      const SKY = [0x2a5ca8, 0x3c74c4, 0x5a8ed8], GND = [0x6a4422, 0x80542a, 0x4a2e16], LINE = 0xe8f0ff;
+      const SKY = BALL_SKY, GND = BALL_GND, LINE = 0xe8f0ff;
       for (let y = 0; y < r * 2; y++) for (let x = 0; x < r * 2; x++) {
-        const px = x + 0.5 - r, py = y + 0.5 - r, dd = Math.hypot(px, py), o = (y * r * 2 + x) * 4; if (dd > r) { d[o + 3] = 0; continue; }
+        const px = x + 0.5 - r, py = y + 0.5 - r, dd = hyp(px, py), o = (y * r * 2 + x) * 4; if (dd > r) { d[o + 3] = 0; continue; }
         const sv = (py - p.pp) * ca - px * sa, lit = (px * LV[0] + py * LV[1]) / r; // a sphere: lit at its top left
-        let c = Math.abs(sv) < 0.6 ? LINE : sv > 0 ? pick(GND.slice().reverse(), 0.5 + lit * 0.5, x, y) : pick([SKY[0], SKY[1], SKY[2]], 0.5 + lit * 0.5, x, y);
+        let c = Math.abs(sv) < 0.6 ? LINE : sv > 0 ? pick(BALL_GND_UP, 0.5 + lit * 0.5, x, y) : pick(SKY, 0.5 + lit * 0.5, x, y);
         if (sv < 0 && Math.abs(sv) % 4 < 0.6) c = SKY[2]; if (sv > 0 && Math.abs(sv) % 4 < 0.6) c = GND[1];
         if (dd > r - 1) c = mixc(c, 0, 0.5);
         if (off || !on) c = off ? offColour(c, 0) : mixc(c, 0x101420, 0.55);

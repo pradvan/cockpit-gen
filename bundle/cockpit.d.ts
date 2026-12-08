@@ -162,9 +162,16 @@ export interface Cockpit {
   /** A summary of the damage (scans the cockpit: not for every frame). */
   readonly state: CockpitState;
   setShip(k: ShipKey): Promise<void>;
-  /** Advance by dtMs of real time in whole 60 Hz frames (at most 4) and draw. Returns the frames run. */
+  /** Advance by dtMs of real time in whole 60 Hz frames (at most 4) and draw the last one. Returns the frames run
+   *  (0 when no frame was due: the canvas is unchanged and need not be drawn again). */
   update(dtMs?: number): number;
   step(): void;
+  /** Switches for measuring. cache false: every kept picture is drawn again each frame (the same pixels, at the old cost).
+   *  lighting false: no cabin light or shade. stats true: each frame is timed for the stats reading. */
+  setPerf(p: { cache?: boolean; lighting?: boolean; stats?: boolean }): void;
+  /** The cost of the last frame in ms, by part, once setPerf({ stats: true }) is on (zeros before): the whole frame, the rules
+   *  and damage layers, the glass and the art, the instruments, the cabin light, and fire, sparks, smoke, wires and flashes. */
+  readonly stats: { ms: number; step: number; cabin: number; instruments: number; light: number; effects: number };
   /** A hit at (x, y) in cockpit pixels, or (without x, y) on the side given by angle in radians, or anywhere. With x, y the angle is the way the mark runs (a scrape's line). */
   hit(type?: HitType, x?: number | null, y?: number | null, angle?: number, opts?: VariantOptions): void;
   /** A hit from a screen direction: radians, 0 = from the right, PI/2 = from below. */
