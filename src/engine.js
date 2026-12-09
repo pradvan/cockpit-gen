@@ -7,8 +7,14 @@ import { SHIP_DATA, ART } from "./assets.js";
 import { createKit } from "./kit.js";
 import { createExtras } from "./extras.js";
 import { createAnnihilation } from "./annihilate.js";
+import { createBlasts } from "./blast.js";
 
 const FRAME_MS = 1000 / 60, GLOW_FRAMES = 150; // laser glow lasts 2.5 s
+/** Heavy hits blast with the explosion kit: at most this many at once, one every HB_GAP frames (a burst of fire is not a hail). */
+const HB_MAX = 6, HB_GAP = 8;
+/** Which kit fireball a heavy hit makes: by what hit and where (glass = just outside it, "out"; frame or console = "in"). */
+const HIT_BLAST = { missile: { recipe: "burst", R: 24, out: ["burst", 32] }, collision: { recipe: "crackle", R: 16, out: ["pop", 16] } };
+const MODULE_BLAST = { engine: "oil", reactor: "reactor", hydraulics: "chemical" };
 const MAX_DROPS = 6; // hanging wire bundles at once
 
 /** The browser's canvases and images. Node hosts pass their own (node-canvas has the same shape). */
@@ -740,7 +746,7 @@ export function createCockpit(o = {}) {
       return markAdded(was);
     }
     if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3 }[type]) dropWires();
-    S.rings.push({ x, y, t: 0, big: type === "missile" }); kickFrom(x, y, w.shake * 1.6, type === "missile" ? 26 : type === "collision" ? 20 : 12);
+    hitBlast(type, x, y, angle); S.rings.push({ x, y, t: 0, big: type === "missile" }); kickFrom(x, y, w.shake * 1.6, type === "missile" ? 26 : type === "collision" ? 20 : 12);
     const sk = SPARK_OF[type];
     if (consoleAt(x, y)) { if (!breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 20 : 3)) metalHoleFx(S.conFx, x | 0, y | 0, type === "missile"); sparks(x, y, 14, true, sk); return; }
     const m = { type, x, y, p, seed: (rnd() * 1e9) | 0, t0: frame };
@@ -827,7 +833,7 @@ export function createCockpit(o = {}) {
   }
   function moduleHit(kind, opts) { // something burst below the console: engine oil, reactor coolant, hydraulic fluid, or a slow leak
     if (!FLUIDS[kind]) return; wantV = (opts && opts.variant) || null; FLUIDS[kind](); wantV = null;
-    if (kind !== "leak") { S.damaged[kind] = (S.damaged[kind] || 0) + 1; if (ownHull) setHull(S.hull - 0.05); kickFrom(200, 300, 6, 0); breakModule({ engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind], 1, true); const [sx, sy] = MODULE_SPOTS()[kind === "engine" ? 0 : kind === "reactor" ? 2 : 1]; sparks(sx, sy, 18, true); if (ownFires && rnd() < 0.35) addFire(sx, sy, 0.4 + rnd() * 0.4, { engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind]); }
+    if (kind !== "leak") { S.damaged[kind] = (S.damaged[kind] || 0) + 1; if (ownHull) setHull(S.hull - 0.05); kickFrom(200, 300, 6, 0); breakModule({ engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind], 1, true); const [sx, sy] = MODULE_SPOTS()[kind === "engine" ? 0 : kind === "reactor" ? 2 : 1]; sparks(sx, sy, 18, true); heavyBlast("pop", sx, sy - 6, 16, MODULE_BLAST[kind] || "fuel", "in"); if (ownFires && rnd() < 0.35) addFire(sx, sy, 0.4 + rnd() * 0.4, { engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind]); }
   }
   function repair() { // in stages: fires out, fluids cleaned, panes reglazed, crazing, then marks
     const anyFluid = [L.fluid, L.screen].some(inked);
@@ -911,6 +917,7 @@ export function createCockpit(o = {}) {
     } else S.smoke = Math.max(0, Math.min(1, S.smoke + S.fires.reduce((a, f) => a + f.i, 0) * 0.0009 - 0.0003));
     stepFailing(); stepDrips(); if (marksStale) redrawMarks(); flush(); haze(); XT.step(S); if (marksStale) redrawMarks();
     if (S.failing.length || AN.active) warmShards(800);
+    if (HB.count || HB.smoke) HB.step();
     lap("step");
 
     // draw: space (or nothing), glass marks and fluids, frame and its damage, then the cabin, the screen
@@ -919,6 +926,7 @@ export function createCockpit(o = {}) {
     vx.setTransform(1, 0, 0, 1, ox, oy);
     if (background === "space") drawSpace(roll); // as she tumbles the cockpit holds still and the world outside turns
     if (AN.active) AN.drawOutside(); // her own parts thrown out ahead of us, seen through the glass
+    if (HB.count || HB.smoke) HB.draw(vx, "out"); // a heavy hit on the glass blows up just outside it
     if (L.glass.ink) vx.drawImage(L.glass.c, 0, 0); if (L.fluid.ink) vx.drawImage(L.fluid.c, 0, 0);
     XT.drawGlass(S); // scuffs, our muzzles and the cutter: seen through the glass, behind the frame
     for (const m of S.marks) if (m.glow && !m.onFrame && frame - m.t0 < GLOW_FRAMES && !S.blown.has(m.p)) glowMark(m);
@@ -982,6 +990,7 @@ export function createCockpit(o = {}) {
       const red = hull < 0.5, per = hull < 0.1 ? 12 : hull < 0.25 ? 40 : 110, amber = !red && energy() < 0.2;
       if (red || amber) { const a = (red ? (hull < 0.1 ? 0.16 : 0.09) : 0.08) * (0.5 + 0.5 * Math.sin((frame / (amber ? 30 : per)) * 6.28)); vx.fillStyle = red ? `rgba(255,30,20,${a})` : `rgba(255,170,20,${a})`; vx.fillRect(0, 0, W, H); }
     }
+    if (HB.count || HB.smoke) HB.draw(vx, "in"); // heavy hits on the frame and the console
     drawFlash();
     XT.drawTop(S);
     AN.drawTop();
@@ -1160,7 +1169,7 @@ export function createCockpit(o = {}) {
     if (was === 2) { if (at) hitAgain(i, at, big); return; }
     const hist = histOf(i); i.at = at; i.dmg = Math.min(2, i.dmg + by); if (i.dmg === was) return;
     i.hist = hist.concat([[at ? at[0] | 0 : null, at ? at[1] | 0 : null, i.dmg]]); i.fx = makeFx(i);
-    if (i.dmg === 2) { sparks(i.cx, i.cy, 22, true); S.rings.push({ x: i.cx, y: i.cy, t: 0, big: false }); i.smokeT = 420;
+    if (i.dmg === 2) { sparks(i.cx, i.cy, 22, true); heavyBlast("crackle", i.cx, i.cy, 12, "electric", "in"); S.rings.push({ x: i.cx, y: i.cy, t: 0, big: false }); i.smokeT = 420;
       if (i.t === "tube" || i.t === "cooling") for (let k = 0; k < 3; k++) drip(i.x + (k % 2), i.y + i.h * (0.3 + k * 0.2), 10 + rnd() * 20, 0.2 + rnd() * 0.2, [74, 176, 255, 220], k === 0, true); } // coolant runs down the console
     if (i.mod && !quiet && (i.t !== "switches")) emit("instrument", { module: i.mod, level: i.dmg, condition: i.dmg === 2 ? "destroyed" : "malfunctioning" });
   }
@@ -1346,6 +1355,23 @@ export function createCockpit(o = {}) {
     setHull: (v) => setHull(v), power: (on) => { ext.power = on; }, flicker: () => { flick = 3 + ((rnd() * 5) | 0); },
     panes: () => paneInfo.map((p, i) => ({ i, cx: p.cx, cy: p.cy })), blown: (p) => S.blown.has(p), failing: (p) => failing(p),
     blowout: (p) => blowout(p, true), fail: (p) => fail(p), hit: (t, x, y) => hit(t, x, y), moduleHit: (k) => moduleHit(k) });
+  // heavy hits blast with the same kit as the end of the ship (src/blast.js); its pictures are shared with the death's
+  const HB = createBlasts({ envKey: env.createCanvas, canvasOf, emit: (n, e) => { if (n === "pop") emit("pop", e); }, calm: () => calm });
+  const hbOn = o.hitBlasts !== false; let hbLast = -99; // the kit paints each fireball two frames ahead of showing it, and keeps them for the page
+  /** A heavy hit's blast: never in a death (it has its own), capped and spaced. No engine dice are drawn (the kit has its own), so everything else plays as before. */
+  function heavyBlast(recipe, x, y, R, flav, layer, dir) {
+    if (!hbOn || AN.active || HB.count >= HB_MAX || frame - hbLast < HB_GAP) return null;
+    hbLast = frame;
+    const B = HB.add(recipe, x, y, { R, flav, layer, dir, quiet: true });
+    emit("blast", { x: B.x, y: B.y, recipe, flavour: B.flav, size: +(B.R / 24).toFixed(2), outside: layer === "out" });
+    return B;
+  }
+  function hitBlast(type, x, y, angle) {
+    const h = HIT_BLAST[type]; if (!h) return; // bullets and lasers stay sparks and marks
+    const dir = typeof angle === "number" ? angle + Math.PI : undefined; // it throws back the way the shot came
+    if (consoleAt(x, y) || frameAt(x, y)) heavyBlast(h.recipe, x, y, h.R, "fuel", "in", dir);
+    else heavyBlast(h.out[0], x, y, h.out[1], type === "collision" ? "electric" : "fuel", "out", dir);
+  }
   if (o.modules) { FITTED = new Set(); for (const [m, c] of Object.entries(o.modules)) if (c != null && c !== false && MODULES.includes(m)) FITTED.add(m); }
   loadShip(o.ship || "cockpit1");
   if (o.modules) setModules(o.modules);
@@ -1436,13 +1462,17 @@ export function createCockpit(o = {}) {
     /** Restore a save (switches to its ship). Resolves when that ship's art is ready. */
     load(d) { return load(d); },
     /** Clear all damage. */
-    reset() { reset(); },
+    reset() { HB.clear(); reset(); },
     /** The end of the ship. o.kind: "core", "chain", "shear", "impact" or "hulk" (otherwise one is picked from the seed); o.x, o.y: where it starts.
      *  o.outside false: a game with its own world behind the glass. Nothing of hers is drawn outside the cockpit (parts, blasts,
      *  pelts flying at us) and she does not roll (roll stays 0); the events still come so the game can make them happen.
      *  Plays out by itself over 4.8 to 7 s and ends at full black: events annihilate, explosion, pop, ring, eject, pelt, burst, breach, powerdown, breakup, dark, gone.
      *  The view stays black until reset(). Returns the kind. */
-    annihilate(o) { return AN.start(typeof o === "string" ? { kind: o } : o || {}); },
+    annihilate(o) { HB.clear(); return AN.start(typeof o === "string" ? { kind: o } : o || {}); },
+    /** A blast from the explosion kit, for the game: recipe (RECIPE_NAMES), at view (x, y); o: { R (8 to 64), flav (FLAVOURS), outside (true: just outside the glass, behind the frame), dir (radians), delay (frames) }. Not during a death. Returns false when it was not made. */
+    blast(recipe, x, y, o = {}) { if (AN.active || HB.count >= HB_MAX + 4) return false; HB.add(recipe, x, y, { R: o.R, flav: o.flav, dir: o.dir, delay: o.delay, layer: o.outside ? "out" : "in", quiet: true }); return true; },
+    /** How many kit blasts from hits (and blast()) are playing. */
+    get blasts() { return HB.count; },
     /** null, or the end under way: { kind, stage ("meltdown", "breakup", "dark", "gone"), seconds, parts, pieces, fade }. */
     get annihilation() { return AN.state; },
     /** How far she has tumbled (radians) as she goes: the cockpit holds still and the world outside turns the other way.

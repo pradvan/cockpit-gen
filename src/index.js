@@ -5,3 +5,4 @@ export { MODULES, MODULE_LABELS, CONDITIONS, SHIPS, WEAPONS, MARK_VARIANTS, FLUI
 export { createEntry, ENTRY_BUTTONS, ENTRY_TIMES } from "./entry.js";
 export { DOOR_EVENTS } from "./door.js";
 export { ANNIHILATIONS } from "./annihilate.js";
+export { createBlasts, FLAVOURS, RECIPE_NAMES, RADII } from "./blast.js";

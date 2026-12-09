@@ -28,6 +28,7 @@ var CockpitGen = (() => {
     ENTRY: () => ENTRY,
     ENTRY_BUTTONS: () => ENTRY_BUTTONS,
     ENTRY_TIMES: () => ENTRY_TIMES,
+    FLAVOURS: () => FLAVOURS,
     FLUID_VARIANTS: () => FLUID_VARIANTS,
     FUELS: () => FUELS,
     KIT: () => KIT,
@@ -35,8 +36,11 @@ var CockpitGen = (() => {
     MODULES: () => MODULES,
     MODULE_FUEL: () => MODULE_FUEL,
     MODULE_LABELS: () => MODULE_LABELS,
+    RADII: () => RADII,
+    RECIPE_NAMES: () => RECIPE_NAMES,
     SHIPS: () => SHIPS,
     WEAPONS: () => WEAPONS,
+    createBlasts: () => createBlasts,
     createCockpit: () => createCockpit,
     createEntry: () => createEntry,
     createPopout: () => createPopout
@@ -2356,6 +2360,7 @@ var CockpitGen = (() => {
   };
   var RADII = [8, 12, 16, 24, 32, 48, 64];
   var snapR = (r) => RADII.reduce((b, v) => Math.abs(v - r) < Math.abs(b - r) ? v : b, RADII[0]);
+  var RECIPE_NAMES = ["pop", "burst", "fuel", "string", "reactor", "crackle", "rupture"];
   var variants = (R) => R >= 48 ? 2 : 3;
   var shapeOf = (R, v) => (R >= 48 ? ["billow", "lopsided"] : R >= 24 ? ["round", "lopsided", "billow"] : ["burst", "round", "lopsided"])[v];
   var framesOf = (R) => R >= 48 ? 16 : R >= 24 ? 14 : 10;
@@ -3870,6 +3875,10 @@ var CockpitGen = (() => {
   // src/engine.js
   var FRAME_MS = 1e3 / 60;
   var GLOW_FRAMES = 150;
+  var HB_MAX = 6;
+  var HB_GAP = 8;
+  var HIT_BLAST = { missile: { recipe: "burst", R: 24, out: ["burst", 32] }, collision: { recipe: "crackle", R: 16, out: ["pop", 16] } };
+  var MODULE_BLAST = { engine: "oil", reactor: "reactor", hydraulics: "chemical" };
   var MAX_DROPS = 6;
   function browserEnv() {
     return {
@@ -5254,6 +5263,7 @@ var CockpitGen = (() => {
         return markAdded(was2);
       }
       if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3 }[type]) dropWires();
+      hitBlast(type, x, y, angle);
       S.rings.push({ x, y, t: 0, big: type === "missile" });
       kickFrom(x, y, w.shake * 1.6, type === "missile" ? 26 : type === "collision" ? 20 : 12);
       const sk = SPARK_OF[type];
@@ -5425,6 +5435,7 @@ var CockpitGen = (() => {
         breakModule({ engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind], 1, true);
         const [sx, sy] = MODULE_SPOTS()[kind === "engine" ? 0 : kind === "reactor" ? 2 : 1];
         sparks(sx, sy, 18, true);
+        heavyBlast("pop", sx, sy - 6, 16, MODULE_BLAST[kind] || "fuel", "in");
         if (ownFires && rnd() < 0.35) addFire(sx, sy, 0.4 + rnd() * 0.4, { engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind]);
       }
     }
@@ -5635,6 +5646,7 @@ var CockpitGen = (() => {
       XT.step(S);
       if (marksStale) redrawMarks();
       if (S.failing.length || AN.active) warmShards(800);
+      if (HB.count || HB.smoke) HB.step();
       lap("step");
       vx.setTransform(1, 0, 0, 1, 0, 0);
       vx.clearRect(0, 0, W, H);
@@ -5644,6 +5656,7 @@ var CockpitGen = (() => {
       vx.setTransform(1, 0, 0, 1, ox, oy);
       if (background === "space") drawSpace(roll);
       if (AN.active) AN.drawOutside();
+      if (HB.count || HB.smoke) HB.draw(vx, "out");
       if (L.glass.ink) vx.drawImage(L.glass.c, 0, 0);
       if (L.fluid.ink) vx.drawImage(L.fluid.c, 0, 0);
       XT.drawGlass(S);
@@ -5796,6 +5809,7 @@ var CockpitGen = (() => {
           vx.fillRect(0, 0, W, H);
         }
       }
+      if (HB.count || HB.smoke) HB.draw(vx, "in");
       drawFlash();
       XT.drawTop(S);
       AN.drawTop();
@@ -6106,6 +6120,7 @@ var CockpitGen = (() => {
       i.fx = makeFx(i);
       if (i.dmg === 2) {
         sparks(i.cx, i.cy, 22, true);
+        heavyBlast("crackle", i.cx, i.cy, 12, "electric", "in");
         S.rings.push({ x: i.cx, y: i.cy, t: 0, big: false });
         i.smokeT = 420;
         if (i.t === "tube" || i.t === "cooling") for (let k = 0; k < 3; k++) drip(i.x + k % 2, i.y + i.h * (0.3 + k * 0.2), 10 + rnd() * 20, 0.2 + rnd() * 0.2, [74, 176, 255, 220], k === 0, true);
@@ -6577,6 +6592,25 @@ var CockpitGen = (() => {
       hit: (t, x, y) => hit(t, x, y),
       moduleHit: (k) => moduleHit(k)
     });
+    const HB = createBlasts({ envKey: env.createCanvas, canvasOf, emit: (n, e) => {
+      if (n === "pop") emit("pop", e);
+    }, calm: () => calm });
+    const hbOn = o.hitBlasts !== false;
+    let hbLast = -99;
+    function heavyBlast(recipe, x, y, R2, flav, layer4, dir) {
+      if (!hbOn || AN.active || HB.count >= HB_MAX || frame - hbLast < HB_GAP) return null;
+      hbLast = frame;
+      const B = HB.add(recipe, x, y, { R: R2, flav, layer: layer4, dir, quiet: true });
+      emit("blast", { x: B.x, y: B.y, recipe, flavour: B.flav, size: +(B.R / 24).toFixed(2), outside: layer4 === "out" });
+      return B;
+    }
+    function hitBlast(type, x, y, angle) {
+      const h = HIT_BLAST[type];
+      if (!h) return;
+      const dir = typeof angle === "number" ? angle + Math.PI : void 0;
+      if (consoleAt(x, y) || frameAt(x, y)) heavyBlast(h.recipe, x, y, h.R, "fuel", "in", dir);
+      else heavyBlast(h.out[0], x, y, h.out[1], type === "collision" ? "electric" : "fuel", "out", dir);
+    }
     if (o.modules) {
       FITTED = /* @__PURE__ */ new Set();
       for (const [m, c] of Object.entries(o.modules)) if (c != null && c !== false && MODULES.includes(m)) FITTED.add(m);
@@ -6750,6 +6784,7 @@ var CockpitGen = (() => {
       },
       /** Clear all damage. */
       reset() {
+        HB.clear();
         reset();
       },
       /** The end of the ship. o.kind: "core", "chain", "shear", "impact" or "hulk" (otherwise one is picked from the seed); o.x, o.y: where it starts.
@@ -6758,7 +6793,18 @@ var CockpitGen = (() => {
        *  Plays out by itself over 4.8 to 7 s and ends at full black: events annihilate, explosion, pop, ring, eject, pelt, burst, breach, powerdown, breakup, dark, gone.
        *  The view stays black until reset(). Returns the kind. */
       annihilate(o2) {
+        HB.clear();
         return AN.start(typeof o2 === "string" ? { kind: o2 } : o2 || {});
+      },
+      /** A blast from the explosion kit, for the game: recipe (RECIPE_NAMES), at view (x, y); o: { R (8 to 64), flav (FLAVOURS), outside (true: just outside the glass, behind the frame), dir (radians), delay (frames) }. Not during a death. Returns false when it was not made. */
+      blast(recipe, x, y, o2 = {}) {
+        if (AN.active || HB.count >= HB_MAX + 4) return false;
+        HB.add(recipe, x, y, { R: o2.R, flav: o2.flav, dir: o2.dir, delay: o2.delay, layer: o2.outside ? "out" : "in", quiet: true });
+        return true;
+      },
+      /** How many kit blasts from hits (and blast()) are playing. */
+      get blasts() {
+        return HB.count;
       },
       /** null, or the end under way: { kind, stage ("meltdown", "breakup", "dark", "gone"), seconds, parts, pieces, fade }. */
       get annihilation() {

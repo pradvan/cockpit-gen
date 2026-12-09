@@ -45,7 +45,7 @@
     "bundle": "node scripts/bundle.mjs",
     "test": "npm run test:unit && npm run test:perf",
     "showcase": "node scripts/showcase.mjs",
-    "test:unit": "npm run bundle && node --test test/art.test.mjs test/engine.test.mjs test/game-api.test.mjs test/kit.test.mjs test/extras.test.mjs test/port.test.mjs test/entry.test.mjs test/variety.test.mjs test/blowout.test.mjs test/annihilate.test.mjs test/picture.test.mjs",
+    "test:unit": "npm run bundle && node --test test/art.test.mjs test/engine.test.mjs test/game-api.test.mjs test/kit.test.mjs test/extras.test.mjs test/port.test.mjs test/entry.test.mjs test/variety.test.mjs test/blowout.test.mjs test/annihilate.test.mjs test/hitblasts.test.mjs test/picture.test.mjs",
     "test:perf": "node --test test/perf.test.mjs"
   },
   "devDependencies": {

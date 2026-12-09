@@ -194,6 +194,18 @@ Everything inside the cockpit plays as before (her lines bursting, the panes, th
 fade, "gone"), and every event still comes: `explosion` with `outside: true`, `eject` with the part, `pelt` (its mark
 is still left on the glass).
 
+### Heavy hits blow up
+
+A missile, a ram, a module blown and an instrument destroyed blast with the same explosion kit as the end of the ship:
+a missile on a pane blows up just outside the glass, one on the frame or the console inside; a module pops in its own
+colour (engine oil, reactor white-blue, hydraulics green); a destroyed instrument crackles. Bullets, lasers, chips and
+scrapes stay sparks and marks. At most six at once, one every eight frames, none in a death (it has its own). Each
+raises `blast` {x, y, recipe, flavour, size, outside} for a sound. `hitBlasts: false` turns them off.
+
+A game can put its own: `cockpit.blast("burst", x, y, { R: 24, flav: "fuel", outside: true })`. For its own world, the
+kit itself is exported: `createBlasts`, `FLAVOURS`, `RECIPE_NAMES`, `RADII`. `node scripts/hit-sheet.mjs out.png` shows
+each heavy hit before and after.
+
 ### Boarding and pop-out monitors
 
 ```js

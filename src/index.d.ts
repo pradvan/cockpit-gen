@@ -37,6 +37,10 @@ export interface CockpitOptions {
   ownHull?: boolean;
   /** Default true. false: the engine never starts a fire itself (module hits, consoles blowing); the game calls fire() and extinguish(). */
   ownFires?: boolean;
+  /** Default true. Heavy hits blast with the explosion kit: a missile (outside the glass on a pane, inside on the frame or
+   *  console), a ram, a module blown, an instrument destroyed. At most 6 at once, one every 8 frames, none in a death.
+   *  Bullets, lasers, chips and scrapes stay sparks and marks. false: none (blast() still works). */
+  hitBlasts?: boolean;
   /** Default true. false leaves off the console's foot strip (the trim along the bottom edge), for a game's own keys there. */
   foot?: boolean;
   /** Default true: broken instruments spit sparks and wrecked ones smoke. false leaves them out (the frames are then exactly as without crew parts). */
@@ -118,6 +122,8 @@ export interface CockpitEvents {
   explosion: { x: number; y: number; size: number; outside: boolean; recipe?: BlastRecipe; flavour?: BlastFlavour };
   /** A secondary pop inside a blast (at most one every 5 frames, so a game can thud without a wall of noise). */
   pop: { x: number; y: number; size: number; flavour: BlastFlavour; outside: boolean };
+  /** A heavy hit blew up (hitBlasts): where, how, and whether just outside the glass. For a sound of the game's own. */
+  blast: { x: number; y: number; recipe: BlastRecipe; flavour: BlastFlavour; size: number; outside: boolean };
   /** A shock ring starts from a blast. */
   ring: { x: number; y: number; outside: boolean };
   /** One of her parts torn off and thrown out ahead of us (where it starts on the screen, clamped to it). */
@@ -162,6 +168,18 @@ export interface AnnihilateOptions {
   down?: () => [number, number];
 }
 export const ANNIHILATIONS: Annihilation[];
+/** The explosion kit itself, for a game's own canvas: fireballs painted 1:1 at RADII, recipes of steps over time.
+ *  K: { canvasOf(w, h), emit(name, e), calm(): boolean, envKey?: object (shares painted sprites) }. */
+export function createBlasts(K: { canvasOf: (w: number, h: number) => any; emit: (name: string, e: any) => void; calm?: () => boolean; envKey?: object }, onBlast?: (x: number, y: number, strength: number, reach: number, flav: BlastFlavour, layer: "in" | "out", B: any) => void): {
+  add(recipe: BlastRecipe, x: number, y: number, o?: { R?: number; flav?: BlastFlavour; delay?: number; dir?: number; layer?: "in" | "out"; seed?: number; quiet?: boolean }): any;
+  puff(x: number, y: number, flav: BlastFlavour, vx?: number, vy?: number, si?: number, max?: number, layer?: "in" | "out"): void;
+  want(flav: BlastFlavour, R: number): void; warm(budgetPx: number): void; step(): void;
+  draw(ctx: any, layer: "in" | "out", which?: "all" | "young" | "old"): void; clear(): void;
+  readonly count: number; readonly smoke: number; readonly list: any[];
+};
+export const FLAVOURS: Record<BlastFlavour, { pal: number[][]; smoke: number[][] }>;
+export const RECIPE_NAMES: BlastRecipe[];
+export const RADII: number[];
 
 export interface Cockpit {
   readonly canvas: HTMLCanvasElement;
@@ -240,6 +258,11 @@ export interface Cockpit {
    *  Returns the kind. Not kept by save(). With outside: false the engine draws nothing of hers outside the cockpit and
    *  does not roll; every event still comes, for a game to make it happen in its own world. */
   annihilate(o?: Annihilation | AnnihilateOptions): Annihilation;
+  /** A kit blast for the game: at view (x, y); outside true puts it just outside the glass (behind the frame). Not during a
+   *  death. false when it was not made (a death, or 10 already playing). */
+  blast(recipe: BlastRecipe, x: number, y: number, o?: { R?: number; flav?: BlastFlavour; outside?: boolean; dir?: number; delay?: number }): boolean;
+  /** Kit blasts from hits and blast() now playing. */
+  readonly blasts: number;
   /** null, or the end under way. */
   /** How far she has tumbled during annihilate() (radians, shear and hulk). The cockpit holds still and the world outside
    *  turns: a game drawing its own world behind the glass rotates it by -roll about the middle of the view. 0 otherwise. */
