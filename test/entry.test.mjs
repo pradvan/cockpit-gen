@@ -87,3 +87,15 @@ test("behind her side door is the far wall of her corridor, close (it runs along
     for (let y = 126; y < 166; y += 2) for (let x = 176; x < 224; x += 2) { wall += lum(x, y); tun += tl(x, y); }
     assert.ok(wall > tun * 1.5, ship + ": the middle is lit wall, not the dark far end of a tunnel: " + wall + " vs " + tun); }
 });
+
+test("art: a game's own picture of a ship takes her place at the dock, her door and lamps where it says; null keeps the kit's", () => {
+  const pic = createCanvas(400, 300), px = pic.getContext("2d"); px.fillStyle = "#c03030"; px.fillRect(60, 120, 280, 60); // a plain red hull
+  const door = { x: 150, y: 130, w: 14, h: 22 }, asked = [];
+  const art = (k) => { asked.push(k); return k === "cockpit1" ? { canvas: pic, door, tail: [64, 118], nose: [336, 150], belly: [200, 184], engines: [[58, 140]] } : null; };
+  const e = createEntry({ env, ship: "cockpit1", art }), c = createCanvas(400, 300), x = c.getContext("2d"); e.draw(x, {});
+  assert.deepEqual(e.door, door, "her door is the one the art gave"); const at = (X, Y) => Array.from(x.getImageData(X, Y, 1, 1).data.slice(0, 3));
+  assert.deepEqual(at(250, 170), [0xc0, 0x30, 0x30], "the game's picture is drawn"); assert.ok(asked.includes("cockpit1"));
+  const plain = createEntry({ env, ship: "cockpit6", art }); assert.deepEqual(plain.door, createEntry({ env, ship: "cockpit6" }).door, "null: the kit's own ship and door");
+  assert.equal(hashOf(plain), hashOf(createEntry({ env, ship: "cockpit6" })), "and the kit's own picture");
+  tap(e, ENTRY_BUTTONS.board); const r = run(e, 12); assert.ok(r.includes("aboard"), "boarding by the art's door still gets her aboard");
+});

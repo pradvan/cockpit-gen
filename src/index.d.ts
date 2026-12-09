@@ -294,7 +294,8 @@ export function createCockpit(options?: CockpitOptions): Cockpit;
 export const MODULES: ModuleType[];
 export const MODULE_LABELS: Record<ModuleType, string>;
 export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
-export const SHIPS: Record<ShipKey, { name: string }>;
+/** Navy-style designations: type letters and her length in metres (PC-17 a patrol craft, 17.7 m); type spells it out. */
+export const SHIPS: Record<ShipKey, { name: string; type: string }>;
 export const WEAPONS: Record<HitType, { dmg: number; w: number; shake: number }>;
 /** The looks each mark can take on the glass and on the frame: [name, weight] lists per weapon. */
 export const MARK_VARIANTS: { glass: Record<string, [string, number][]>; frame: Record<string, [string, number][]> };
@@ -336,7 +337,18 @@ export interface Entry {
   draw(ctx: CanvasRenderingContext2D, info?: { best?: number | string }): void;
   on(ev: EntryEvent, fn: (d: { ship: ShipKey; stage: EntryStage }) => void): () => void;
 }
-export function createEntry(o?: { env?: Pick<CockpitEnv, "createCanvas">; ship?: ShipKey; motion?: "full" | "reduced" }): Entry;
+/** A game's own picture of a ship at the dock (400x300, transparent round her), for createEntry({ art }). */
+export interface DockArt {
+  canvas: any;
+  /** Her side door on the picture: the dock's beacon sits by it and boarding closes in on it. */
+  door: { x: number; y: number; w: number; h: number };
+  /** Optional: a 400x300 mask (opaque where her glass is) and its box, for the glint that sweeps her canopy. */
+  glass?: any; glassBox?: { x0: number; y0: number; x1: number; y1: number };
+  /** Optional lamps: red on her tail, green at her nose, the strobe under her; engines: where each exhaust starts (it streams left). */
+  tail?: [number, number]; nose?: [number, number]; belly?: [number, number]; engines?: [number, number][];
+}
+/** art(k): the game's picture of ship k at the dock, or null for the kit's own. */
+export function createEntry(o?: { env?: Pick<CockpitEnv, "createCanvas">; ship?: ShipKey; motion?: "full" | "reduced"; art?: (k: ShipKey) => DockArt | null }): Entry;
 export const ENTRY_BUTTONS: Record<"prev" | "next" | "board", { x: number; y: number; w: number; h: number }>;
 export const ENTRY_TIMES: { slide: number; approach: number; doors: number; inside: number; dark: number; awake: number };
 export const DOOR_EVENTS: Record<"plug" | "blast" | "iris" | "double", [number, "unlock" | "vent" | "move" | "open"][]>;

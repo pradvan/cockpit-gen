@@ -52,12 +52,12 @@ const GOLDEN = {
   twice: "5df77f28d5904482",
   saved: "381206f819a04588",
   uneven: "f9aca287e3b944de",
-  board_cockpit1: "1c991e680372356b",
-  board_cockpit6: "8daa6de0311725da",
-  board_cockpit4: "f6f5bf32a3097c31",
-  board_cockpit5: "5fac912f15adf37d",
-  board_at_once: "4e9cbc2220279039",
-  board_shaken: "657216ecc20130b4",
+  board_cockpit1: "fb52f8510e0f798a", // re-recorded: the ships' designations stencilled on hull and door
+  board_cockpit6: "827a1ae393c96932", // re-recorded: the ships' designations stencilled on hull and door
+  board_cockpit4: "b1b44db6a0b72737", // re-recorded: the ships' designations stencilled on hull and door
+  board_cockpit5: "db25241e14744c4f", // re-recorded: the ships' designations stencilled on hull and door
+  board_at_once: "105aff85c3116d28", // re-recorded: the ships' designations stencilled on hull and door
+  board_shaken: "ced53aec0e2ec267", // re-recorded: the ships' designations stencilled on hull and door
 };
 
 // Boarding: the dock, then aboard through her door (one ship for each kind of door), drawn over a 400x300 view.

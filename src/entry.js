@@ -264,7 +264,8 @@ export function createEntry(o = {}) {
   const art = {}, listeners = {}, emit = (ev) => { for (const f of listeners[ev] || []) f({ ship, stage }); };
   const hangar = (() => { let c = null; return () => c || (c = (() => { const L = layer(); paintHangar(L); return toCanvas(env, L); })()); })();
   /** The ship at the dock on a clear canvas (her own layer, so she can slide over the hangar). */
-  const shipArt = (k) => art[k] || (art[k] = (() => { const L = layer(); paintShip(L, k); return toCanvas(env, L); })());
+  const given = {}, artOf = (k) => (k in given ? given[k] : (given[k] = (o.art && o.art(k)) || null)); // the game's own picture of her, if it gave one
+  const shipArt = (k) => art[k] || (art[k] = (() => { const A = artOf(k); if (A) return A.canvas; const L = layer(); paintShip(L, k); return toCanvas(env, L); })());
   let keep = true; // setPerf({ cache: false }) turns the kept pictures off
   let darkFrom = { stage: "dock", T: 0 }, frontCv = null, frontOf = null, closeCv = null, mixCv = null, closeOf = null, glintCv = null, idle = 0;
   const dockView = env.createCanvas(W, H), dv = dockView.getContext("2d"), doors = {}, doorOf = (k) => doors[k] || (doors[k] = createDoor(env, k, { keep }));
@@ -275,7 +276,7 @@ export function createEntry(o = {}) {
     /** True while boarding fills the whole view (the game need not draw under it); false once we wake in the cockpit. */
     get covers() { return stage !== "awake" && stage !== "done"; },
     /** Where her door is on the dock picture: { x, y, w, h }. */
-    get door() { return shape(ship).door; },
+    get door() { const A = artOf(ship); return A ? A.door : shape(ship).door; },
     select(k) { const ks = SHIP_KEYS(); pick(k, ks.indexOf(k) > ks.indexOf(ship) ? 1 : -1); },
     next() { const ks = SHIP_KEYS(); pick(ks[(ks.indexOf(ship) + 1) % ks.length], 1); }, // wrapping round still slides the way the arrow points
     prev() { const ks = SHIP_KEYS(); pick(ks[(ks.indexOf(ship) + ks.length - 1) % ks.length], -1); },
@@ -380,22 +381,29 @@ export function createEntry(o = {}) {
   }
   /** A ship's lights at the dock: red on her tail, green at her nose, a white strobe under her, the gantry beacon, engines idling, a glint over her glass. */
   function life(c, k, ox, t) {
-    const S = shape(k), R = (col, x, y, w = 2, h = 2) => { c.fillStyle = col; c.fillRect(ox + x, y, w, h); };
-    const tail = X0 + 8, nose = X0 + LEN - 6, on = (p, d, o = 0) => ((t + o) % p) < d;
+    const S = spots(k), R = (col, x, y, w = 2, h = 2) => { c.fillStyle = col; c.fillRect(ox + x, y, w, h); }, on = (p, d, o = 0) => ((t + o) % p) < d;
     const lamp = (x, y, core, halo, lit) => { if (!lit) { R(halo, x - 1, y - 1, 3, 3); return; } R(core, x - 1, y - 1, 3, 3); R("#ffffff", x, y, 1, 1); c.fillStyle = halo; // a lit lamp: core, a dithered halo round it
       for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const r = Math.hypot(i, j); if (r > 1.5 && r < 5.5 && ((ox + x + i + y + j) & 1) && dz(x + i, y + j) < 1.1 - r / 5) c.fillRect(ox + x + i, y + j, 1, 1); } };
-    lamp(tail, Math.round(S.top(tail)) - 3, "#ff4a30", "#b02414", on(1.2, 0.5));
-    lamp(nose - 1, Math.round((S.top(nose) + S.bot(nose)) / 2) - 1, "#5aff8a", "#1a9a44", on(1.2, 0.5, 0.6));
-    const st = t % 1.6, mid = X0 + LEN * 0.5; if (st < 0.05 || (st > 0.14 && st < 0.19)) lamp(mid, Math.round(S.bot(mid)) + 3, "#ffffff", "#8aa8d8", true); // the strobe under her
+    if (S.tail) lamp(S.tail[0], S.tail[1], "#ff4a30", "#b02414", on(1.2, 0.5));
+    if (S.nose) lamp(S.nose[0], S.nose[1], "#5aff8a", "#1a9a44", on(1.2, 0.5, 0.6));
+    const st = t % 1.6; if (S.belly && (st < 0.05 || (st > 0.14 && st < 0.19))) lamp(S.belly[0], S.belly[1], "#ffffff", "#8aa8d8", true); // the strobe under her
     const d = S.door, bk = Math.floor(t * 2.5) % 2; lamp(d.x + d.w + 5, d.y + 4, "#ffc030", "#9a6010", bk === 0); // the door's beacon
-    for (const v of [0.3, 0.7]) { const y = Math.round(S.top(X0) + (S.bot(X0) - S.top(X0)) * v), f = (Math.sin(t * 23 + v * 9) + 1) / 2; // the engines idle: a short flickering exhaust
-      for (let i = 0; i < 14; i++) for (let j = -4; j <= 4; j++) { const a = (1 - i / (10 + f * 4)) * (1 - Math.abs(j) / 5); if (a > 0 && dz(X0 - 13 - i, y + j) < a) { c.fillStyle = a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a"; c.fillRect(ox + X0 - 13 - i, y + j, 1, 1); } } }
+    for (const [ex, y] of S.engines) { const f = (Math.sin(t * 23 + y * 0.3) + 1) / 2; // the engines idle: a short flickering exhaust
+      for (let i = 0; i < 14; i++) for (let j = -4; j <= 4; j++) { const a = (1 - i / (10 + f * 4)) * (1 - Math.abs(j) / 5); if (a > 0 && dz(ex - i, y + j) < a) { c.fillStyle = a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a"; c.fillRect(ox + ex - i, y + j, 1, 1); } } }
     glint(c, k, ox, t);
+  }
+  /** Where her lights sit at the dock: from her own art when the game gave some (createEntry({ art })), else from her shape. */
+  function spots(k) {
+    const A = artOf(k); if (A) return { tail: A.tail, nose: A.nose, belly: A.belly, door: A.door, engines: A.engines || [] };
+    const S = shape(k), tail = X0 + 8, nose = X0 + LEN - 6, mid = X0 + LEN * 0.5;
+    return { tail: [tail, Math.round(S.top(tail)) - 3], nose: [nose - 1, Math.round((S.top(nose) + S.bot(nose)) / 2) - 1], belly: [mid, Math.round(S.bot(mid)) + 3], door: S.door,
+      engines: [0.3, 0.7].map((v) => [X0 - 13, Math.round(S.top(X0) + (S.bot(X0) - S.top(X0)) * v)]) };
   }
   /** Every few seconds a band of light sweeps across her canopy glass. */
   const panesOf = {};
   function glint(c, k, ox, t) {
     const g = (t + (k.charCodeAt(7) || 0) * 0.37) % 4.2; if (g > 0.9) return;
+    if (!panesOf[k] && artOf(k)) { const A = artOf(k); if (!A.glass) return; panesOf[k] = { cv: A.glass, ...A.glassBox }; }
     if (!panesOf[k]) { const S = shape(k), cv = env.createCanvas(W, H), x = cv.getContext("2d"); x.fillStyle = "#fff"; for (const pn of S.panes) { x.beginPath(); pn.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); }
       let x0 = W, x1 = 0, y0 = H, y1 = 0; for (const pn of S.panes) for (const [a, b] of pn) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); } panesOf[k] = { cv, x0, x1, y0: Math.floor(y0), y1: Math.ceil(y1) }; }
     const P = panesOf[k]; if (!glintCv) glintCv = env.createCanvas(W, H); const gx = glintCv.getContext("2d"); gx.globalCompositeOperation = "source-over"; gx.clearRect(0, 0, W, H);

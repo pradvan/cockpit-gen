@@ -5,7 +5,7 @@ code: glass that cracks, crazes and blows out, fires that char the frame, oil on
 ceiling wires that drop, smoke that fills the cabin, a console of real switches and screens that boots from cold,
 and a repair rig that welds it all back together. One file, no dependencies, drop it over any 2D game.
 
-![The Takoma in a fight](docs/fight.gif)
+![The DE-32 in a fight](docs/fight.gif)
 
 ## Why this exists
 
@@ -20,8 +20,9 @@ improving it. Issues, ideas and pull requests are all welcome (see [Contributing
 
 ## See it
 
-**Four ships, four cockpits.** Each one is drawn from its ship's own palette and frame style: the copper Civix, the
-blue Takoma with its hex panes, the Silvrado, and the brass Aurum.
+**Four ships, four cockpits.** Each one is drawn from its ship's own palette and frame style: the copper PC-17 patrol
+craft, the blue DE-32 destroyer escort with its hex panes, the FF-37 frigate, and the brass PG-27 patrol gunboat.
+The names are navy-style designations: the type's letters and her length in metres (`SHIPS[k].type` spells it out).
 
 ![The four cockpits](docs/ships.png)
 
@@ -42,8 +43,8 @@ Under a quarter hull the edge of your sight pulses red.
 ![Guns, the repair rig and mend bars](docs/crew.png)
 
 **Boarding.** Pick your ship at the dock: each one stands side on in her own colours and hull shape. Board her and
-the view closes on her side door, which opens its own way: Civix's plug door pushes in and slides aside, Takoma's
-toothed blast doors pull their bars and part, Silvrado's iris turns open, Aurum's arched doors swing inward onto a
+the view closes on her side door, which opens its own way: the PC-17's plug door pushes in and slides aside, the DE-32's
+toothed blast doors pull their bars and part, the FF-37's iris turns open, the PG-27's arched doors swing inward onto a
 carpet. You step into her corridor, lit by her own lamps, it goes dark, and you wake in her cockpit.
 
 ![The four ships at the dock](docs/dock.png)
@@ -215,6 +216,9 @@ canvas.onclick = (e) => entry.press(x, y);        // arrows, BOARD or her door; 
 if (entry.step(dt) === "aboard") startGame(entry.ship); // the view is black: start behind it
 if (entry.covers) entry.draw(ctx, { best: 1200 });
 else { drawGame(ctx); entry.draw(ctx); }           // the cockpit fades up out of the dark
+
+// your own ship art at the dock: a 400x300 picture, her door, and (optional) a glass mask, lamps and engines
+createEntry({ ship: "cockpit6", art: (k) => ({ canvas: myDockPicture(k), door: { x: 140, y: 120, w: 14, h: 22 } }) });
 
 const pop = createPopout({ ship: "cockpit6" }); // a monitor that swings in on arms, in the ship's colours
 pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content });

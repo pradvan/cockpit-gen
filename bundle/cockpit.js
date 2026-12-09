@@ -73,7 +73,7 @@ var CockpitGen = (() => {
   var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
   var MODULE_LABELS = { scanner: "Scanner", cpu: "CPU", power_core: "Power", engine: "Engine", weapon: "Weapon", cooling: "Cooling", mining_laser: "Mining", navigation: "Nav", cargo: "Cargo", beam_weapon: "Beam", ownship: "Own ship" };
   var CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed: 2 };
-  var SHIPS = { cockpit1: { name: "Civix" }, cockpit6: { name: "Takoma" }, cockpit4: { name: "Silvrado" }, cockpit5: { name: "Aurum" } };
+  var SHIPS = { cockpit1: { name: "PC-17", type: "PATROL CRAFT" }, cockpit6: { name: "DE-32", type: "DESTROYER ESCORT" }, cockpit4: { name: "FF-37", type: "FRIGATE" }, cockpit5: { name: "PG-27", type: "PATROL GUNBOAT" } };
   var PHOS = {
     green: ["#061006", "#0e2612", "#1b4d24", "#35a85a", "#9cf5ae"],
     amber: ["#100a02", "#2a1a04", "#5a3808", "#e09a28", "#ffe0a0"],
@@ -7663,7 +7663,10 @@ var CockpitGen = (() => {
         return toCanvas2(env, L);
       })());
     })();
+    const given = {}, artOf = (k) => k in given ? given[k] : given[k] = o.art && o.art(k) || null;
     const shipArt = (k) => art[k] || (art[k] = (() => {
+      const A2 = artOf(k);
+      if (A2) return A2.canvas;
       const L = layer2();
       paintShip(L, k);
       return toCanvas2(env, L);
@@ -7685,7 +7688,8 @@ var CockpitGen = (() => {
       },
       /** Where her door is on the dock picture: { x, y, w, h }. */
       get door() {
-        return shape(ship).door;
+        const A2 = artOf(ship);
+        return A2 ? A2.door : shape(ship).door;
       },
       select(k) {
         const ks = SHIP_KEYS();
@@ -7995,11 +7999,10 @@ var CockpitGen = (() => {
       }
     }
     function life(c, k, ox, t) {
-      const S = shape(k), R = (col, x, y, w = 2, h = 2) => {
+      const S = spots(k), R = (col, x, y, w = 2, h = 2) => {
         c.fillStyle = col;
         c.fillRect(ox + x, y, w, h);
-      };
-      const tail = X0 + 8, nose = X0 + LEN - 6, on2 = (p, d2, o2 = 0) => (t + o2) % p < d2;
+      }, on2 = (p, d2, o2 = 0) => (t + o2) % p < d2;
       const lamp = (x, y, core, halo, lit) => {
         if (!lit) {
           R(halo, x - 1, y - 1, 3, 3);
@@ -8013,28 +8016,45 @@ var CockpitGen = (() => {
           if (r > 1.5 && r < 5.5 && ox + x + i + y + j & 1 && dz7(x + i, y + j) < 1.1 - r / 5) c.fillRect(ox + x + i, y + j, 1, 1);
         }
       };
-      lamp(tail, Math.round(S.top(tail)) - 3, "#ff4a30", "#b02414", on2(1.2, 0.5));
-      lamp(nose - 1, Math.round((S.top(nose) + S.bot(nose)) / 2) - 1, "#5aff8a", "#1a9a44", on2(1.2, 0.5, 0.6));
-      const st = t % 1.6, mid = X0 + LEN * 0.5;
-      if (st < 0.05 || st > 0.14 && st < 0.19) lamp(mid, Math.round(S.bot(mid)) + 3, "#ffffff", "#8aa8d8", true);
+      if (S.tail) lamp(S.tail[0], S.tail[1], "#ff4a30", "#b02414", on2(1.2, 0.5));
+      if (S.nose) lamp(S.nose[0], S.nose[1], "#5aff8a", "#1a9a44", on2(1.2, 0.5, 0.6));
+      const st = t % 1.6;
+      if (S.belly && (st < 0.05 || st > 0.14 && st < 0.19)) lamp(S.belly[0], S.belly[1], "#ffffff", "#8aa8d8", true);
       const d = S.door, bk = Math.floor(t * 2.5) % 2;
       lamp(d.x + d.w + 5, d.y + 4, "#ffc030", "#9a6010", bk === 0);
-      for (const v of [0.3, 0.7]) {
-        const y = Math.round(S.top(X0) + (S.bot(X0) - S.top(X0)) * v), f = (Math.sin(t * 23 + v * 9) + 1) / 2;
+      for (const [ex, y] of S.engines) {
+        const f = (Math.sin(t * 23 + y * 0.3) + 1) / 2;
         for (let i = 0; i < 14; i++) for (let j = -4; j <= 4; j++) {
           const a = (1 - i / (10 + f * 4)) * (1 - Math.abs(j) / 5);
-          if (a > 0 && dz7(X0 - 13 - i, y + j) < a) {
+          if (a > 0 && dz7(ex - i, y + j) < a) {
             c.fillStyle = a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a";
-            c.fillRect(ox + X0 - 13 - i, y + j, 1, 1);
+            c.fillRect(ox + ex - i, y + j, 1, 1);
           }
         }
       }
       glint(c, k, ox, t);
     }
+    function spots(k) {
+      const A2 = artOf(k);
+      if (A2) return { tail: A2.tail, nose: A2.nose, belly: A2.belly, door: A2.door, engines: A2.engines || [] };
+      const S = shape(k), tail = X0 + 8, nose = X0 + LEN - 6, mid = X0 + LEN * 0.5;
+      return {
+        tail: [tail, Math.round(S.top(tail)) - 3],
+        nose: [nose - 1, Math.round((S.top(nose) + S.bot(nose)) / 2) - 1],
+        belly: [mid, Math.round(S.bot(mid)) + 3],
+        door: S.door,
+        engines: [0.3, 0.7].map((v) => [X0 - 13, Math.round(S.top(X0) + (S.bot(X0) - S.top(X0)) * v)])
+      };
+    }
     const panesOf = {};
     function glint(c, k, ox, t) {
       const g = (t + (k.charCodeAt(7) || 0) * 0.37) % 4.2;
       if (g > 0.9) return;
+      if (!panesOf[k] && artOf(k)) {
+        const A2 = artOf(k);
+        if (!A2.glass) return;
+        panesOf[k] = { cv: A2.glass, ...A2.glassBox };
+      }
       if (!panesOf[k]) {
         const S = shape(k), cv = env.createCanvas(W, H), x = cv.getContext("2d");
         x.fillStyle = "#fff";

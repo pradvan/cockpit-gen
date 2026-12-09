@@ -51,7 +51,7 @@ sheet(ships, 2, "ships.png");
     e.step(1 / 60); f.push(shot()); e.board(); for (let i = 0; i < Math.round((ENTRY_TIMES.approach + 1.1) * 60); i++) e.step(1 / 60); d.push(shot()); }
   sheet(f, 2, "dock.png"); sheet(d, 2, "doors.png"); }
 
-// 6. the GIF: the Takoma in a fight, about four seconds
+// 6. the GIF: the DE-32 in a fight, about four seconds
 { const c = await make({ ship: "cockpit6", ownHull: true }), frames = [];
   const plan = (i) => { if (i === 30) c.hit("laser", 150, 110); if (i === 55) c.hit("missile"); if (i === 70) c.setModules({ scanner: "destroyed" });
     if (i === 90) c.hit("laser", 260, 80); if (i === 120) c.hit("missile"); if (i === 150) { c.blowout(); c.dropWires(); } if (i === 175) c.hit("missile");

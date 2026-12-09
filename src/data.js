@@ -8,7 +8,7 @@ export const MODULE_LABELS = { scanner: "Scanner", cpu: "CPU", power_core: "Powe
 export const CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed: 2 };
 
 /** The cockpits that have art. name is a display name only. */
-export const SHIPS = { cockpit1: { name: "Civix" }, cockpit6: { name: "Takoma" }, cockpit4: { name: "Silvrado" }, cockpit5: { name: "Aurum" } };
+export const SHIPS = { cockpit1: { name: "PC-17", type: "PATROL CRAFT" }, cockpit6: { name: "DE-32", type: "DESTROYER ESCORT" }, cockpit4: { name: "FF-37", type: "FRIGATE" }, cockpit5: { name: "PG-27", type: "PATROL GUNBOAT" } };
 
 /** Screen phosphors (5 steps, dark to light). */
 export const PHOS = {

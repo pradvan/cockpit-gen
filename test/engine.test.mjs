@@ -159,7 +159,7 @@ test("a restored instrument looks exactly as it did, later hits included", async
   assert.deepEqual(bm.fx, mon().fx);
 });
 
-test("Aurum (cockpit5): a windshield, two wings and two skylights; each pane cracks, blows and is reglazed on its own", async () => {
+test("PG-27 (cockpit5): a windshield, two wings and two skylights; each pane cracks, blows and is reglazed on its own", async () => {
   const c = await make({ ship: "cockpit5", ownHull: true }), I = c._internals, centres = { main: [200, 120], wingL: [36, 150], wingR: [364, 150], skyL: [42, 40], skyR: [358, 40] };
   const ids = Object.fromEntries(Object.entries(centres).map(([k, [x, y]]) => [k, I.pane[y * 400 + x]]));
   assert.equal(ids.main, 0, "the windshield is pane 0"); assert.equal(new Set(Object.values(ids)).size, 5, "five separate panes: " + JSON.stringify(ids));
