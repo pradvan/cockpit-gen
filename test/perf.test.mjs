@@ -53,7 +53,7 @@ test("annihilation stays light, its worst frame bounded", async () => {
   for (const kind of ["core", "chain", "shear", "impact", "hulk"]) {
     const c = createCockpit({ env, seed: 3, ship: "cockpit6" }); await c.ready; for (let k = 0; k < 10; k++) c.step();
     c.annihilate({ kind }); let sum = 0, worst = 0, n = 0;
-    for (; n < 300 && c.annihilation.stage !== "gone"; n++) { const t0 = performance.now(); c.step(); const d = performance.now() - t0; sum += d; worst = Math.max(worst, d); }
+    for (; n < 480 && c.annihilation.stage !== "gone"; n++) { const t0 = performance.now(); c.step(); const d = performance.now() - t0; sum += d; worst = Math.max(worst, d); }
     out[kind] = [+(sum / n).toFixed(2), +worst.toFixed(1)];
   }
   console.log("annihilation ms [avg, worst]", out);
@@ -62,20 +62,23 @@ test("annihilation stays light, its worst frame bounded", async () => {
 
 // The moments that happen once. What they cost in ms depends on the machine; how the work is spread does not.
 // (scripts/perf/lab.cjs once <scene> times every frame of them in a real browser.)
-test("the fireball she goes up in is painted a piece a frame, not a frame at once", async () => {
-  const made = [], fresh = { ...env, createCanvas: (w, h) => { if (w === 145 && h === 145) made.push(n); return createCanvas(w, h); } }; let n = 0; // its own canvas maker: nothing painted by an earlier cockpit
+test("the big fireballs she goes up in are painted ahead, a piece a frame, before she ignites", async () => {
+  const made = [], fresh = { ...env, createCanvas: (w, h) => { if (w === h && w >= 97) made.push([n, w]); return createCanvas(w, h); } }; let n = 0; // its own canvas maker: nothing painted by an earlier cockpit
   const c = createCockpit({ env: fresh, seed: 3, ship: "cockpit6" }); await c.ready; for (let k = 0; k < 10; k++) c.step();
   c.annihilate({ kind: "chain" });
-  for (; n < 300 && c.annihilation.stage !== "gone"; n++) c.step();
-  assert.equal(made.length, 16, "all sixteen frames of it");
-  for (let k = 1; k < made.length; k++) assert.ok(made[k] - made[k - 1] >= 3, `frames ${k - 1} and ${k} were begun ${made[k] - made[k - 1]} frames apart`);
-  assert.ok(made[15] < 126, "and the last is begun before she ignites");
+  for (; n < 420 && c.annihilation.stage !== "gone"; n++) c.step();
+  const perTick = new Map(); for (const [t] of made) perTick.set(t, (perTick.get(t) || 0) + 1);
+  const most = Math.max(...perTick.values());
+  assert.ok(most <= 2, `${most} big fireball frames begun in one frame`);
+  const big = made.filter(([, w]) => w === 129); // R 64: the fire she goes up in
+  assert.ok(big.length >= 32, `both shapes of the biggest fireball, every frame: ${big.length}`);
+  assert.ok(big.slice(0, 32).every(([t]) => t < 174), "all begun before she ignites (2.9 s): " + big[31][0]);
 });
 test("the end of the ship makes no full-size picture a frame", async () => {
   let full = 0; const counted = { ...env, createImageData: (w, h) => { if (w === 400 && h === 300) full++; return new ImageData(w, h); } };
   const c = createCockpit({ env: counted, seed: 3, ship: "cockpit6" }); await c.ready; for (let k = 0; k < 10; k++) c.step();
   c.annihilate({ kind: "core" }); full = 0; // every pane blows and the cabin fills with smoke
-  for (let n = 0; n < 300 && c.annihilation.stage !== "gone"; n++) c.step();
+  for (let n = 0; n < 480 && c.annihilation.stage !== "gone"; n++) c.step();
   assert.ok(full <= 2, `${full} pictures of 400x300 made while she ended (one for the holes in the glass, one for the smoke)`);
 });
 test("her door is painted over many frames, whenever we board", async () => {

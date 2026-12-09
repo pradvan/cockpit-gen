@@ -7,7 +7,7 @@ import { createCockpit, ANNIHILATIONS } from "../src/index.js";
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
 const EVENTS = ["annihilate", "explosion", "eject", "pelt", "breach", "powerdown", "breakup", "dark", "gone"];
 const make = async (o = {}) => { const c = createCockpit({ env, seed: 11, ship: "cockpit6", ...o }); await c.ready; return c; };
-function play(c, o, frames = 360) {
+function play(c, o, frames = 480) {
   const ev = []; for (const e of EVENTS) c.on(e, (d) => ev.push([e, d, c._internals.frame]));
   const kind = c.annihilate(o); for (let k = 0; k < frames && c.annihilation.stage !== "gone"; k++) c.step(); c.step();
   return { kind, ev, names: ev.map((e) => e[0]) };
@@ -24,7 +24,7 @@ test("every death plays to full black: annihilate first, gone last, the cockpit 
     if (kind === "hulk") { assert.ok(!names.includes("breakup"), "a hulk stays whole"); assert.ok(names.includes("powerdown")); assert.equal(c.online, false, "and dark"); }
     else { const b = ev.find((e) => e[0] === "breakup"); assert.ok(b && b[1].pieces >= 3, kind + ": pieces " + (b && b[1].pieces)); assert.ok(names.includes("breach"), kind + ": the glass goes"); }
     assert.equal(c.annihilation.stage, "gone"); assert.ok(black(c), kind + ": the view is black");
-    const secs = ev[ev.length - 1][2] - ev[0][2]; assert.ok(secs >= 150 && secs <= 300, kind + " lasted " + secs + " frames");
+    const secs = ev[ev.length - 1][2] - ev[0][2]; assert.ok(secs >= 270 && secs <= 440, kind + " lasted " + secs + " frames"); // every death runs 2 s and more past what it was
   }
 });
 
@@ -62,17 +62,33 @@ test("reduced motion: no roll and no flying pieces, it dissolves to black", asyn
 
 test("reset brings the cockpit back; a second annihilate while one runs does nothing", async () => {
   const c = await make(); assert.equal(c.annihilate("core"), "core"); assert.equal(c.annihilate("hulk"), "core");
-  for (let k = 0; k < 300; k++) c.step(); assert.equal(c.annihilation.stage, "gone");
+  for (let k = 0; k < 480; k++) c.step(); assert.equal(c.annihilation.stage, "gone");
   c.reset(); assert.equal(c.annihilation, null); assert.equal(c.online, true);
   for (let k = 0; k < 5; k++) c.step(); assert.ok(!black(c), "the cockpit is drawn again");
 });
 
-test("the blast pushes every piece off screen before the fade", async () => {
+test("not all of her goes far: a wreck field stays round us, drifting slowly, while the rest is flung", async () => {
   for (const kind of ["core", "chain", "shear", "impact"]) {
-    const c = await make({ seed: 21 }); let left = -1; c.on("dark", () => { left = c._internals.AN_pieces().length; });
-    c.annihilate({ kind }); for (let k = 0; k < 300 && left < 0; k++) c.step();
-    assert.equal(left, 0, kind + ": pieces still on screen at the fade");
+    const c = await make({ seed: 21 }); let seen = null, flung = 0;
+    c.on("breakup", () => { flung = c._internals.AN_pieces().filter((p) => p.cls === "fling").length; });
+    c.on("dark", () => { seen = c._internals.AN_pieces().filter((p) => p.cls === "stay").map((p) => ({ x: p.x, y: p.y, v: Math.hypot(p.vx, p.vy), age: p.age })); });
+    c.annihilate({ kind }); for (let k = 0; k < 480 && !seen; k++) c.step();
+    assert.ok(flung >= 1, kind + ": some pieces are flung");
+    assert.ok(seen.length >= 1, kind + ": wreck-field pieces still on screen at the fade");
+    for (const p of seen) if (p.age > 60) assert.ok(p.v <= 0.6, kind + ": a wreck-field piece drifts slowly: " + p.v.toFixed(2));
   }
+});
+
+test("debris is thrown by the blasts: a later blast in the wreck kicks the pieces near it", async () => {
+  const c = await make({ seed: 21 }); c.annihilate({ kind: "impact" });
+  let kicked = false, before = null;
+  for (let k = 0; k < 300 && !kicked; k++) {
+    const ps = c._internals.AN_pieces(); if (ps) before = new Map(ps.map((p) => [p, [p.vx, p.vy]]));
+    c.step();
+    const now = c._internals.AN_pieces(); if (!now || !before) continue;
+    for (const p of now) { const b = before.get(p); if (b && p.cls === "stay" && Math.hypot(p.vx - b[0], p.vy - b[1]) > 0.2) kicked = true; }
+  }
+  assert.ok(kicked, "some wreck-field piece was kicked by an after-blast");
 });
 
 test("as she tumbles the cockpit holds still: only the world outside turns", async () => {
@@ -98,7 +114,7 @@ test("outside: false: nothing of hers is drawn outside and she does not roll, bu
   for (const kind of ANNIHILATIONS) {
     const c = await make({ seed: 5 }), ev = []; for (const e of EVENTS) c.on(e, (d) => ev.push([e, d]));
     let rolled = 0, parts = 0; c.annihilate({ kind, outside: false }); assert.equal(c.annihilation.outside, false);
-    for (let k = 0; k < 360 && c.annihilation.stage !== "gone"; k++) { c.step(); rolled = Math.max(rolled, Math.abs(c.roll)); parts = Math.max(parts, c._internals.AN_parts().length); }
+    for (let k = 0; k < 480 && c.annihilation.stage !== "gone"; k++) { c.step(); rolled = Math.max(rolled, Math.abs(c.roll)); parts = Math.max(parts, c._internals.AN_parts().length); }
     const names = ev.map((e) => e[0]);
     assert.equal(rolled, 0, kind + ": no roll"); assert.equal(parts, 0, kind + ": no parts drawn");
     assert.ok(names.filter((n) => n === "eject").length >= 3, kind + ": eject still comes");
@@ -112,7 +128,7 @@ test("outside: false: nothing of hers is drawn outside and she does not roll, bu
 test("outside: false: the chain's pelts still mark the glass, and the glass outside the cockpit stays the game's", async () => {
   const c = await make({ seed: 5 }), pelts = []; c.on("pelt", (e) => pelts.push(e));
   c.annihilate({ kind: "chain", outside: false });
-  for (let k = 0; k < 360 && c.annihilation.stage !== "gone"; k++) c.step();
+  for (let k = 0; k < 480 && c.annihilation.stage !== "gone"; k++) c.step();
   assert.ok(pelts.length >= 1, "pelted");
   // the same death with her outside drawn paints far more of the view during the meltdown than without it
   const ink = async (outside) => { const d = await make({ seed: 9 }); d.annihilate({ kind: "chain", outside }); let n = 0;

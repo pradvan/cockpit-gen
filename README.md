@@ -152,7 +152,7 @@ cockpit.rig({ x, y, spark: 6 });   // the repair rig works at (x, y); rig(null) 
 ```js
 cockpit.annihilate();                       // one of five deaths, picked from the seed
 cockpit.annihilate({ kind: "chain", x, y }); // or ask: core, chain, shear, impact, hulk
-cockpit.on("explosion", (e) => playSound("boom", e.size)); // explosion, eject, pelt, burst, breach, powerdown, breakup, dark: your sounds
+cockpit.on("explosion", (e) => playSound("boom", e.size)); // explosion, pop, ring, eject, pelt, burst, breach, powerdown, breakup, dark: your sounds
 cockpit.on("gone", () => showRespawn());    // full black; reset() brings the cockpit back
 ```
 
@@ -165,7 +165,15 @@ engine pod and dish are thrown out ahead of you in her colours, and when she blo
 (tanks, crates, the engine block, radiator fins, pipes, hull ribs, the reactor core) tears past and away ahead. A
 blinding flash builds and holds while the cockpit comes apart, then the pieces are hurled out of the fireball. When she
 tumbles the cockpit holds still and the world outside turns: `cockpit.roll` tells a game how far to turn its own. It
-ends in the same dithered fade to black as boarding. Reduced motion skips the roll, the flash and the flying pieces
+ends in the same dithered fade to black as boarding.
+
+No two explosions are the same. Each one is a recipe played over time: a white flash, the fireball, secondary pops
+thrown out from it, flame tongues, shock rings (single, double, tilted or a ring of dust), sparks, and smoke in the colour
+of what burned (black for fuel and oil, white vapour from the reactor, pale from electrics, green-grey from chemicals)
+that billows out and thins away. Every fireball is painted at its own size on the pixel grid, in several shapes, flipped
+and turned. The debris is thrown by the blast nearest it and kicked again by every later one; not all of it goes far:
+some of the wreck stays round you, turning slowly, as a dead ship hangs where she died, while more of her keeps going
+up among the pieces until the fade. Reduced motion skips the roll, the flash and the flying pieces
 and dissolves instead.
 
 A game that draws its own world behind the glass can make her end happen there instead:

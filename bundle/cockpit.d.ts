@@ -113,8 +113,13 @@ export interface CockpitEvents {
   scuff: { x: number; y: number };
   /** annihilate() began; it ends at full black about `seconds` later. */
   annihilate: { kind: Annihilation; x: number; y: number; seconds: number };
-  /** A blast: outside on her hull (seen ahead, size shrinks with distance) or the cockpit itself going up (outside false). */
-  explosion: { x: number; y: number; size: number; outside: boolean };
+  /** A blast: outside on her hull (seen ahead, size shrinks with distance) or inside the cockpit (outside false: the cockpit
+   *  going up, a surge, something in the wreck). Once per blast; recipe says what kind, flavour what burned. */
+  explosion: { x: number; y: number; size: number; outside: boolean; recipe?: BlastRecipe; flavour?: BlastFlavour };
+  /** A secondary pop inside a blast (at most one every 5 frames, so a game can thud without a wall of noise). */
+  pop: { x: number; y: number; size: number; flavour: BlastFlavour; outside: boolean };
+  /** A shock ring starts from a blast. */
+  ring: { x: number; y: number; outside: boolean };
   /** One of her parts torn off and thrown out ahead of us (where it starts on the screen, clamped to it). */
   eject: { part: "plate" | "slab" | "girder" | "gun" | "nose" | "pod" | "dish" | "bit" | "tank" | "crate" | "engine" | "fins" | "pipe" | "rib" | "core"; x: number; y: number };
   /** One of her lines ruptured behind the console: oil, coolant or hydraulic fluid sprays over the glass ("leak": a slow run). */
@@ -137,6 +142,11 @@ export interface CockpitEvents {
  *  off ahead, the glass goes pane by pane. shear: she snaps and rolls, the cockpit splits into a few big pieces. impact: one
  *  huge hit from a side. hulk: she dies in one piece, dark and rolling. */
 export type Annihilation = "core" | "chain" | "shear" | "impact" | "hulk";
+/** What a blast is made of: pop (small), burst (core, pops, a ring), fuel (big, lopsided, black smoke, keeps burning),
+ *  string (pops in a line), reactor (blue-white, a double ring, white vapour), crackle (electric), rupture (flame tongues first). */
+export type BlastRecipe = "pop" | "burst" | "fuel" | "string" | "reactor" | "crackle" | "rupture";
+/** What burned: the fire's colours and its smoke (fuel and oil black, reactor white, electric pale, chemical green-grey). */
+export type BlastFlavour = "fuel" | "oil" | "reactor" | "electric" | "chemical";
 export interface AnnihilateOptions {
   kind?: Annihilation;
   /** Where it starts on the view (pixels). */ x?: number; y?: number;
@@ -222,7 +232,7 @@ export interface Cockpit {
   /** Clear all damage; after annihilate() it brings the cockpit back. */
   reset(): void;
   /** The end of the ship: one of five deaths (picked from the seed unless kind is given), starting at (x, y). Plays by itself
-   *  for 2.6 to 4.8 s, her own parts thrown out ahead, and ends at full black ("gone"). A second call while it runs does nothing.
+   *  for 4.8 to 7 s, her own parts thrown out ahead, and ends at full black ("gone"). A second call while it runs does nothing.
    *  Returns the kind. Not kept by save(). With outside: false the engine draws nothing of hers outside the cockpit and
    *  does not roll; every event still comes, for a game to make it happen in its own world. */
   annihilate(o?: Annihilation | AnnihilateOptions): Annihilation;
@@ -230,7 +240,7 @@ export interface Cockpit {
   /** How far she has tumbled during annihilate() (radians, shear and hulk). The cockpit holds still and the world outside
    *  turns: a game drawing its own world behind the glass rotates it by -roll about the middle of the view. 0 otherwise. */
   readonly roll: number;
-  readonly annihilation: null | { kind: Annihilation; outside: boolean; stage: "meltdown" | "breakup" | "dark" | "gone"; seconds: number; parts: number; pieces: number; fade: number };
+  readonly annihilation: null | { kind: Annihilation; outside: boolean; stage: "meltdown" | "breakup" | "dark" | "gone"; seconds: number; parts: number; pieces: number; blasts: number; smoke: number; fade: number };
   /** The lasting damage as plain JSON; in-flight sparks, rings and shake are not kept. */
   save(): CockpitSave;
   /** Restore a save (switches to its ship). Throws on an unknown version. */
