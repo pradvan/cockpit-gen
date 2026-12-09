@@ -12,8 +12,13 @@
 // outside: false is for a game that draws its own world behind the glass and makes her outside happen there: the engine
 // draws none of her parts, the things from behind us, the blasts on her hull or the debris flying at the glass, and she
 // does not roll, but every event still comes (explosion outside true, eject with the part, pelt with its mark on the glass).
+// down: for a game on the ground (a walker that goes over and lies there), a function giving the screen direction of the
+// ground [x, y]: the cockpit's pieces are thrown by the blasts, then fall to the ground and out of the view; none of them
+// stays hanging round us (a wreck field is for space; on the ground her pieces lie in the game's own world).
 // The engine hands in a kernel (its drawing context, its hits and breaks); sound stays with the game (events only).
 import { W, H, BAYER, mulberry, hyp } from "./util.js";
+/** Pixels a frame a frame: how hard the ground pulls the cockpit's pieces when the game says where it is (down). */
+const GRAVITY = 0.3;
 import { palOf } from "./door.js";
 import { createBlasts, snapR } from "./blast.js";
 
@@ -145,7 +150,7 @@ export function createAnnihilation(K) {
     const P = PLANS[kind], x = o.x ?? (kind === "impact" ? (rnd() < 0.5 ? 40 + rnd() * 60 : 300 + rnd() * 60) : 120 + rnd() * 160), y = o.y ?? (kind === "core" ? 270 : kind === "impact" ? 80 + rnd() * 120 : 120 + rnd() * 80);
     const pal = palOf(K.ship()), sr = mulberry((rnd() * 1e9) | 0);
     A = { kind, P, x: Math.round(x), y: Math.round(y), f: 0, stage: "meltdown", pal, sr, parts: [], bits: [], pieces: null, cores: [], plan: [], roll: 0, vroll: 0, flash: 0, fadeLv: 0, done: false, sides: Math.sign(x - 200) || 1,
-      own: o.outside !== false }; // outside false: the game makes her outside happen in its own world (events only, no roll)
+      own: o.outside !== false, down: typeof o.down === "function" ? o.down : null }; // outside false: the game makes her outside happen in its own world (events only, no roll)
     tiles = C.tiles ||= fadeTiles(K);
     kit.clear(); for (const [fl, R] of WARM[kind]) kit.want(fl, R);
     if (P.breakup != null) A.cut = cutPlan();
@@ -244,7 +249,7 @@ export function createAnnihilation(K) {
   /** Which way a piece goes: flung far, tumbling off slowly, or staying in the wreck field round us. Big pieces stay more. */
   function debrisClass(big) {
     const [f, t, s] = A.P.debris, ws = s * (big ? 1.6 : 0.6), sum = f + t + ws, u = rnd() * sum;
-    return u < ws ? "stay" : u < ws + t ? "tumble" : "fling";
+    return u < ws ? (A.down ? "tumble" : "stay") : u < ws + t ? "tumble" : "fling"; // on the ground nothing hangs in the air
   }
   function after() { // something in the wreck goes up: a piece of the cockpit, one of her parts, or a tank we cannot see
     const ps = (A.pieces || []).filter((p) => p.x > 0 && p.x < W && p.y > 0 && p.y < H);
@@ -421,8 +426,8 @@ export function createAnnihilation(K) {
         va: (r() - 0.5) * (cls === "stay" ? 0.02 : cls === "tumble" ? 0.05 + sp * 0.02 : 0.1 + sp * 0.04), s: 1, vs: cls === "stay" ? 0.0006 : A.P.grow * (cls === "tumble" ? 0.4 : 1) * (0.6 + r() * 0.8) });
     }
     // the wreck field always has its share, the biggest pieces first: they hang round us as a dead ship hangs where she died
-    const want = Math.max(1, Math.round(A.pieces.length * A.P.debris[2] * 0.6));
-    for (const p of A.pieces.slice().sort((a, b) => b.w * b.h - a.w * a.h)) { if (A.pieces.filter((q) => q.cls === "stay").length >= want) break; if (p.cls === "stay") continue;
+    const want = A.down ? 0 : Math.max(1, Math.round(A.pieces.length * A.P.debris[2] * 0.6));
+    if (want) for (const p of A.pieces.slice().sort((a, b) => b.w * b.h - a.w * a.h)) { if (A.pieces.filter((q) => q.cls === "stay").length >= want) break; if (p.cls === "stay") continue;
       const v = 0.5 + r() * 0.8; Object.assign(p, { cls: "stay", vx: p.ux * v, vy: p.uy * v, push: 0, drag: 0.93, keep: 0.08 + r() * 0.15, va: (r() - 0.5) * 0.02, vs: 0.0006 }); }
     for (let k = 0; k < 220; k++) { const gx = 20 + r() * 360, gy = 10 + r() * 250; if (!K.glassAt(gx, gy)) continue; const dx = gx - A.x, dy = gy - A.y, l = Math.hypot(dx, dy) || 1; A.glass ||= []; A.glass.push({ x: gx, y: gy, vx: (dx / l) * (1 + r() * 3), vy: (dy / l) * (1 + r() * 3), life: 0, max: 30 + r() * 50 }); }
     for (let k = 0; k < 170; k++) { const a = r() * 6.28, v = 3 + r() * 8; A.bits.push({ X: (A.x - VPX) * 0.9, Y: (A.y - VPY) * 0.9, z: 0.9, vX: Math.cos(a) * v, vY: Math.sin(a) * v, vz: 0, life: 0, max: 18 + r() * 30, hot: true, streak: true }); } // a spray of white-hot metal
@@ -434,9 +439,10 @@ export function createAnnihilation(K) {
   function stepPieces() {
     let put = A.white > 1 ? Math.ceil(A.pieces.length / Math.max(1, A.white - 1)) : A.pieces.length; // the pictures of the pieces, a share a frame under the white-out
     for (const p of A.pieces) if (p.pend && put-- > 0) { p.pend.cx.putImageData(p.pend.im, 0, 0); p.pend.gx.putImageData(p.pend.gm, 0, 0); p.pend = null; }
+    const fall = A.down ? A.down() || [0, 1] : null; // on the ground: gravity takes every piece toward it
     for (const p of A.pieces) {
       p.age++;
-      p.vx += p.ux * p.push; p.vy += p.uy * p.push;
+      p.vx += p.ux * p.push; p.vy += p.uy * p.push; if (fall) { p.vx += fall[0] * GRAVITY; p.vy += fall[1] * GRAVITY; }
       if (p.drag !== 1) { const s = hyp(p.vx, p.vy); if (s > p.keep) { const f = Math.max(p.drag, p.keep / s); p.vx *= f; p.vy *= f; } p.va *= p.cls === "stay" ? 0.99 : 0.998; }
       p.x += p.vx; p.y += p.vy; p.a += p.va; p.s = Math.min(2.6, p.s + p.vs);
       if (p.heat > 0) p.heat = Math.max(0, p.heat - 0.011);
@@ -456,7 +462,7 @@ export function createAnnihilation(K) {
       const lv = Math.ceil(p.heat * 4) / 4; if (lv > 0) { vx.globalAlpha = lv; vx.drawImage(p.g, -p.w / 2, -p.h / 2); vx.globalAlpha = 1; } // the torn edge cools: white, orange, dark
       vx.restore();
     }
-    for (const g of A.glass || []) { g.life++; g.x += g.vx; g.y += g.vy; vx.fillStyle = g.life % 4 < 2 ? "#eef4ff" : "#9fb2d8"; vx.fillRect(Math.round(g.x), Math.round(g.y), 1, 1); }
+    const gfall = A.down ? A.down() || [0, 1] : null; for (const g of A.glass || []) { g.life++; if (gfall) { g.vx += gfall[0] * GRAVITY * 0.6; g.vy += gfall[1] * GRAVITY * 0.6; } g.x += g.vx; g.y += g.vy; vx.fillStyle = g.life % 4 < 2 ? "#eef4ff" : "#9fb2d8"; vx.fillRect(Math.round(g.x), Math.round(g.y), 1, 1); }
     if (A.glass) A.glass = A.glass.filter((g) => g.life < g.max);
     kit.draw(vx, "in", "young"); // fresh blasts burst over the pieces
     drawOutside("front"); // her parts from behind us, close and huge, in front of everything

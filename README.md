@@ -184,6 +184,10 @@ cockpit.on("eject", (e) => throwInMyWorld(e.part));   // her parts: yours to thr
 cockpit.on("explosion", (e) => { if (e.outside) blastInMyWorld(e.size); });
 ```
 
+A game on the ground passes `down: () => [x, y]`, the screen direction of the ground (it is asked every frame, so a view
+that rolls can turn it): the cockpit's pieces are thrown by the blasts, then fall that way and out of the view, and no
+wreck field hangs in the air.
+
 With `outside: false` the engine draws none of her parts, the things from behind you, the blasts on her hull or the
 debris flying at the glass, and she does not roll (`cockpit.roll` stays 0): your camera falls the way your world says.
 Everything inside the cockpit plays as before (her lines bursting, the panes, the flash, the break-up or the hulk, the

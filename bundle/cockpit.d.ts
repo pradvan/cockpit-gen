@@ -156,6 +156,10 @@ export interface AnnihilateOptions {
    *  fade, gone) and every event still comes: explosion (outside true), eject (with the part), pelt (its mark is still
    *  left on the glass). Default true. */
   outside?: boolean;
+  /** For a game on the ground: the screen direction of the ground now, [x, y] (asked every frame, so a view that rolls
+   *  can turn it). The cockpit's pieces are thrown by the blasts, then fall that way and out of the view; none stays
+   *  hanging round us as a wreck field does in space. */
+  down?: () => [number, number];
 }
 export const ANNIHILATIONS: Annihilation[];
 

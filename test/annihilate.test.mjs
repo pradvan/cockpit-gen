@@ -141,3 +141,15 @@ test("outside: false is the same pixels for the same seed and calls", async () =
   const shot = async () => { const c = await make({ seed: 99 }); c.annihilate({ kind: "impact", outside: false }); for (let k = 0; k < 60; k++) c.step(); return c.canvas.toBuffer("raw"); };
   assert.ok((await shot()).equals(await shot()));
 });
+
+test("on the ground (down): every piece is thrown, then falls to the ground and out of the view; none hangs in the air", async () => {
+  for (const [kind, down] of [["core", [0, 1]], ["chain", [0.98, 0.2]], ["shear", [-0.98, 0.2]], ["impact", [0, 1]]]) {
+    const c = await make({ seed: 21 }); let n = 0, left = -1, stays = 0; const fallen = [];
+    c.on("breakup", () => { n = c._internals.AN_pieces().length; stays = c._internals.AN_pieces().filter((p) => p.cls === "stay").length; });
+    c.annihilate({ kind, outside: false, down: () => down });
+    for (let k = 0; k < 480 && c.annihilation.stage !== "gone"; k++) { c.step(); const P = c._internals.AN_pieces(); if (P && n && left < 0 && c.annihilation.stage === "dark") left = P.length; if (P) for (const p of P) if (p.age === 40) fallen.push(p.vx * down[0] + p.vy * down[1]); }
+    assert.ok(n >= 3, kind + ": she comes apart: " + n); assert.equal(stays, 0, kind + ": no wreck field on the ground");
+    assert.ok(left <= 0, kind + ": every piece has fallen out of the view by the fade: " + left);
+    assert.ok(fallen.length && fallen.filter((v) => v > 0).length >= fallen.length * 0.8, kind + ": they are falling toward the ground");
+  }
+});

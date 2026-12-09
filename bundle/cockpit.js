@@ -2791,6 +2791,7 @@ var CockpitGen = (() => {
   }
 
   // src/annihilate.js
+  var GRAVITY = 0.3;
   var ANNIHILATIONS = ["core", "chain", "shear", "impact", "hulk"];
   var WEIGHT = { impact: 0.22, chain: 0.24, core: 0.2, shear: 0.18, hulk: 0.16 };
   var VPX = 200;
@@ -3052,7 +3053,8 @@ var CockpitGen = (() => {
         fadeLv: 0,
         done: false,
         sides: Math.sign(x - 200) || 1,
-        own: o.outside !== false
+        own: o.outside !== false,
+        down: typeof o.down === "function" ? o.down : null
       };
       tiles = C.tiles || (C.tiles = fadeTiles(K));
       kit.clear();
@@ -3239,7 +3241,7 @@ var CockpitGen = (() => {
     }
     function debrisClass(big) {
       const [f, t, s] = A.P.debris, ws = s * (big ? 1.6 : 0.6), sum = f + t + ws, u = rnd() * sum;
-      return u < ws ? "stay" : u < ws + t ? "tumble" : "fling";
+      return u < ws ? A.down ? "tumble" : "stay" : u < ws + t ? "tumble" : "fling";
     }
     function after() {
       const ps = (A.pieces || []).filter((p) => p.x > 0 && p.x < W && p.y > 0 && p.y < H);
@@ -3647,8 +3649,8 @@ var CockpitGen = (() => {
           vs: cls === "stay" ? 6e-4 : A.P.grow * (cls === "tumble" ? 0.4 : 1) * (0.6 + r() * 0.8)
         });
       }
-      const want = Math.max(1, Math.round(A.pieces.length * A.P.debris[2] * 0.6));
-      for (const p of A.pieces.slice().sort((a, b) => b.w * b.h - a.w * a.h)) {
+      const want = A.down ? 0 : Math.max(1, Math.round(A.pieces.length * A.P.debris[2] * 0.6));
+      if (want) for (const p of A.pieces.slice().sort((a, b) => b.w * b.h - a.w * a.h)) {
         if (A.pieces.filter((q) => q.cls === "stay").length >= want) break;
         if (p.cls === "stay") continue;
         const v = 0.5 + r() * 0.8;
@@ -3680,10 +3682,15 @@ var CockpitGen = (() => {
         p.pend.gx.putImageData(p.pend.gm, 0, 0);
         p.pend = null;
       }
+      const fall = A.down ? A.down() || [0, 1] : null;
       for (const p of A.pieces) {
         p.age++;
         p.vx += p.ux * p.push;
         p.vy += p.uy * p.push;
+        if (fall) {
+          p.vx += fall[0] * GRAVITY;
+          p.vy += fall[1] * GRAVITY;
+        }
         if (p.drag !== 1) {
           const s = hyp(p.vx, p.vy);
           if (s > p.keep) {
@@ -3726,8 +3733,13 @@ var CockpitGen = (() => {
         }
         vx.restore();
       }
+      const gfall = A.down ? A.down() || [0, 1] : null;
       for (const g of A.glass || []) {
         g.life++;
+        if (gfall) {
+          g.vx += gfall[0] * GRAVITY * 0.6;
+          g.vy += gfall[1] * GRAVITY * 0.6;
+        }
         g.x += g.vx;
         g.y += g.vy;
         vx.fillStyle = g.life % 4 < 2 ? "#eef4ff" : "#9fb2d8";
