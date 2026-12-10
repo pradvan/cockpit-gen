@@ -42,10 +42,14 @@ Under a quarter hull the edge of your sight pulses red.
 
 ![Guns, the repair rig and mend bars](docs/crew.png)
 
-**Boarding.** Pick your ship at the dock: each one stands side on in her own colours and hull shape. Board her and
-the view closes on her side door, which opens its own way: the PC-17's plug door pushes in and slides aside, the DE-32's
-toothed blast doors pull their bars and part, the FF-37's iris turns open, the PG-27's arched doors swing inward onto a
-carpet. You step into her corridor, lit by her own lamps, it goes dark, and you wake in her cockpit.
+**Boarding.** The bay: your pilot stands at a terminal with his back to you, and each pick slides a ship in, side on
+in her own colours. The bay goes on around her: an operator in the control room, crew on the gallery, a welder at her
+leg with sparks, two crew talking, one going through the crates, a deck tug crossing, a hoist swinging, steam now and
+then, lamp light laid on flat with dust turning in it. Board her and he walks to the lift, which carries him up to her
+door while the view pushes in. Her door opens on her own picture, its own way: the PC-17's plug sinks and slides aft,
+the DE-32's blast leaves part, the FF-37's iris turns open, the PG-27's double leaves swing in. Her cabin light spills
+out, he steps in with his back to you, the door shuts on him and her engines light. It goes dark, and you wake in her
+cockpit. The game draws the people (`createEntry({ person })`); without it the bay is empty.
 
 ![The four ships at the dock](docs/dock.png)
 
@@ -210,15 +214,17 @@ each heavy hit before and after.
 ### Boarding and pop-out monitors
 
 ```js
-const entry = createEntry({ ship: "cockpit6" });   // the dock, her door, her corridor, dark, the cockpit
-entry.on("vent", () => playSound("hiss"));        // select, board, unlock, vent, move, open, dark, aboard: your sounds
+const entry = createEntry({ ship: "cockpit6", person: drawPerson }); // the bay, the lift, her door, dark, the cockpit
+// drawPerson(ctx, who, x, soles, { facing: "front"|"back"|"left"|"right", walk: 0..1 | null, act, bob }): "pilot" or "crew0".. (about 16 px tall)
+entry.on("vent", () => playSound("hiss"));        // select, board, step, lift, unlock, vent, move, open, inside, shut, engines, dark, aboard: your sounds
 canvas.onclick = (e) => entry.press(x, y);        // arrows, BOARD or her door; while boarding a tap skips to the fade
 if (entry.step(dt) === "aboard") startGame(entry.ship); // the view is black: start behind it
 if (entry.covers) entry.draw(ctx, { best: 1200 });
 else { drawGame(ctx); entry.draw(ctx); }           // the cockpit fades up out of the dark
 
 // your own ship art at the dock: a 400x300 picture, her door, and (optional) a glass mask, lamps and engines
-createEntry({ ship: "cockpit6", art: (k) => ({ canvas: myDockPicture(k), door: { x: 140, y: 120, w: 14, h: 22 } }) });
+createEntry({ ship: "cockpit6", art: (k) => ({ canvas: myDockPicture(k), door: { x: 140, y: 120, w: 14, h: 22 }, kind: "plug" }) });
+// engines: false keeps her engines cold once boarded (a game that starts cold and dark)
 
 const pop = createPopout({ ship: "cockpit6" }); // a monitor that swings in on arms, in the ship's colours
 pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content });
@@ -238,8 +244,7 @@ The cockpit is 400x300 and is meant to stay that size. What a host does with it 
   last one is drawn.
 - **The moments that happen once are spread over frames.** The fireball she goes up in is painted a quarter of a
   frame a tick while she fails, the glass left in a blown pane is worked out while the pane is still giving way, and
-  her door for boarding is painted in about forty small steps while she sits at the dock (or during the approach, if
-  the player boards at once). Nothing for a host to do, except to keep calling `entry.step()` at the dock.
+  her door for boarding is opened on a small patch of her picture each frame, never the whole view.
 - **See its share of your frame.** `cockpit.setPerf({ stats: true })`, then read `cockpit.stats` after `update()`:
   the ms of the last frame and of each part (`step`, `cabin`, `instruments`, `light`, `effects`).
   `setPerf({ cache: false })` turns the kept pictures off to compare (the pixels are the same either way), and
@@ -280,7 +285,7 @@ npm test           # a fresh build must reproduce art/ pixel for pixel, then the
 ```
 
 The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the instruments), `extras.js` (guns, crew, rig),
-`entry.js` and `door.js` (boarding), `popout.js`, `data.js` (every table: ships, palettes, slots, weapons). `src/assets.js` is generated.
+`entry.js`, `bay.js` and `door.js` (boarding), `popout.js`, `data.js` (every table: ships, palettes, slots, weapons). `src/assets.js` is generated.
 
 ## Roadmap
 

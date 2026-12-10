@@ -344,9 +344,14 @@ export const MODULE_FUEL: Partial<Record<ModuleType, Fuel>>;
 export const KIT: Record<ShipKey, KitSlot[]>;
 export const CAUTIONS: CautionName[];
 
-/** Boarding (src/entry.js): pick a ship at the dock, board her through her own door, step in, fade to the cockpit. */
-export type EntryStage = "dock" | "approach" | "doors" | "inside" | "dark" | "awake" | "done";
-export type EntryEvent = "select" | "board" | "doors" | "unlock" | "vent" | "move" | "open" | "inside" | "step" | "dark" | "aboard" | "done";
+/** Boarding (src/entry.js, src/bay.js): the pilot picks a ship at the bay's terminal (ships slide in and out), walks to the lift and
+ *  rides up to her door, her door opens on her own picture, he steps in, it shuts, her engines light, the view goes dark. */
+export type EntryStage = "dock" | "approach" | "doors" | "dark" | "awake" | "done";
+export type EntryEvent = "select" | "board" | "step" | "lift" | "doors" | "unlock" | "vent" | "move" | "open" | "inside" | "shut" | "engines" | "dark" | "aboard" | "done";
+/** How boarding wants a person drawn: which way they face, a walk phase (0..1) or null standing, what they are doing, a bob of a pixel. */
+export interface EntryPose { facing: "front" | "back" | "left" | "right"; walk: number | null; act?: "key" | "weld" | "chat" | "search" | null; bob?: number }
+/** The game draws people for boarding: who is "pilot" or a crew name ("crew0" ...); x their middle, soles the row their feet stand on. */
+export type EntryPerson = (ctx: CanvasRenderingContext2D, who: string, x: number, soles: number, pose: EntryPose) => void;
 export interface Entry {
   readonly ship: ShipKey;
   readonly stage: EntryStage;
@@ -378,15 +383,17 @@ export interface Entry {
 /** A game's own picture of a ship at the dock (400x300, transparent round her), for createEntry({ art }). */
 export interface DockArt {
   canvas: any;
-  /** Her side door on the picture: the dock's beacon sits by it and boarding closes in on it. */
+  /** Her side door on the picture: the dock's beacon sits by it, the lift rises to its sill and it opens there. */
   door: { x: number; y: number; w: number; h: number };
+  /** Optional: how her door opens (else the kit ship's own: ENTRY[k].door). */
+  kind?: "plug" | "blast" | "iris" | "double";
   /** Optional: a 400x300 mask (opaque where her glass is) and its box, for the glint that sweeps her canopy. */
   glass?: any; glassBox?: { x0: number; y0: number; x1: number; y1: number };
   /** Optional lamps: red on her tail, green at her nose, the strobe under her; engines: where each exhaust starts (it streams left). */
   tail?: [number, number]; nose?: [number, number]; belly?: [number, number]; engines?: [number, number][];
 }
 /** art(k): the game's picture of ship k at the dock, or null for the kit's own. */
-export function createEntry(o?: { env?: Pick<CockpitEnv, "createCanvas">; ship?: ShipKey; motion?: "full" | "reduced"; art?: (k: ShipKey) => DockArt | null }): Entry;
+export function createEntry(o?: { env?: Pick<CockpitEnv, "createCanvas">; ship?: ShipKey; motion?: "full" | "reduced"; person?: EntryPerson; /** false: her engines stay cold after she is boarded (a game that starts cold and dark). */ engines?: boolean; art?: (k: ShipKey) => DockArt | null }): Entry;
 export const ENTRY_BUTTONS: Record<"prev" | "next" | "board", { x: number; y: number; w: number; h: number }>;
 export const ENTRY_TIMES: { slide: number; approach: number; doors: number; inside: number; dark: number; awake: number };
 export const DOOR_EVENTS: Record<"plug" | "blast" | "iris" | "double", [number, "unlock" | "vent" | "move" | "open"][]>;

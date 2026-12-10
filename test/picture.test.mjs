@@ -52,24 +52,25 @@ const GOLDEN = {
   twice: "5df77f28d5904482",
   saved: "381206f819a04588",
   uneven: "f9aca287e3b944de",
-  board_cockpit1: "fb52f8510e0f798a", // re-recorded: the ships' designations stencilled on hull and door
-  board_cockpit6: "827a1ae393c96932", // re-recorded: the ships' designations stencilled on hull and door
-  board_cockpit4: "b1b44db6a0b72737", // re-recorded: the ships' designations stencilled on hull and door
-  board_cockpit5: "db25241e14744c4f", // re-recorded: the ships' designations stencilled on hull and door
-  board_at_once: "105aff85c3116d28", // re-recorded: the ships' designations stencilled on hull and door
-  board_shaken: "ced53aec0e2ec267", // re-recorded: the ships' designations stencilled on hull and door
+  board_cockpit1: "a2f7ef512bc04102", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_cockpit6: "d8444ff376226b31", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_cockpit4: "1470f25901308f78", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_cockpit5: "f3c46ef3bc50b033", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_at_once: "2c01501bc9c329ac", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_shaken: "77a4fb02cdd030ca", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
 };
 
 // Boarding: the dock, then aboard through her door (one ship for each kind of door), drawn over a 400x300 view.
 const BOARD = { board_cockpit1: { ship: "cockpit1", at: 40 }, board_cockpit6: { ship: "cockpit6", at: 40 }, board_cockpit4: { ship: "cockpit4", at: 40 }, board_cockpit5: { ship: "cockpit5", at: 40 }, board_at_once: { ship: "cockpit4", at: 0 }, board_shaken: { ship: "cockpit6", at: 12, shift: [3, 2] } };
 function boarding(name, cache) {
-  const b = BOARD[name], e = createEntry({ env, ship: b.ship }), cv = createCanvas(400, 300), x = cv.getContext("2d"), h = createHash("sha1");
+  const person = (c, who, px, soles, pose) => { c.fillStyle = who === "pilot" ? "#d8a070" : "#7a8aa0"; c.fillRect(px - 2, soles - 14 + (pose.bob || 0), 5, 14); c.fillStyle = pose.facing === "back" ? "#402010" : "#f0c8a0"; c.fillRect(px - 2, soles - 16, 5, 3); if (pose.walk != null) c.fillRect(px + (pose.walk < 0.5 ? -2 : 1), soles - 2, 2, 2); }; // a stand-in for the game's people
+  const b = BOARD[name], e = createEntry({ env, ship: b.ship, person }), cv = createCanvas(400, 300), x = cv.getContext("2d"), h = createHash("sha1");
   if (!cache && e.setPerf) e.setPerf({ cache: false });
-  for (let n = 0; n < 300; n++) {
+  for (let n = 0; n < 600; n++) { // the whole of it: the dock, the walk, the lift, her door, the dark, waking
     if (n === b.at) e.board();
     e.step(1 / 60); x.fillStyle = "#123"; x.fillRect(0, 0, 400, 300);
     if (b.shift) { x.save(); x.translate(b.shift[0], b.shift[1]); e.draw(x); x.restore(); } else e.draw(x);
-    if (n % 5 === 0) h.update(x.getImageData(0, 0, 400, 300).data);
+    if (n % 10 === 0) h.update(x.getImageData(0, 0, 400, 300).data);
   }
   return h.digest("hex").slice(0, 16);
 }

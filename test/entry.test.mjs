@@ -31,25 +31,24 @@ test("reduced motion: BOARD fades straight to the cockpit, and aboard fires once
   e.reset(); assert.equal(e.stage, "dock"); assert.equal(e.covers, true);
 });
 
-test("each ship's door opens its own way: its events in order, then inside; the four doors look different", () => {
+test("each ship's door opens its own way on her own picture: its events in order, he steps in, it shuts, her engines light; the four doors look different", () => {
   const mid = [];
   for (const ship of SHIPS) {
-    const e = createEntry({ env, ship }), heard = []; for (const ev of ["doors", "unlock", "vent", "move", "open", "inside"]) e.on(ev, () => heard.push(ev));
-    e.board(); run(e, ENTRY_TIMES.approach + 1.0); mid.push(hashOf(e)); run(e, ENTRY_TIMES.doors);
-    const want = ["doors", ...DOOR_EVENTS[ENTRY[ship].door].map((x) => x[1]), "inside"];
-    assert.deepEqual(heard, want, ship + " " + ENTRY[ship].door);
-    assert.ok(e.stage === "dark" || e.stage === "awake", ship + ": the door open, we step in and it goes dark (no corridor walk): " + e.stage);
+    const e = createEntry({ env, ship }), heard = []; for (const ev of ["lift", "doors", "unlock", "vent", "move", "open", "inside", "shut", "engines", "dark"]) e.on(ev, () => heard.push(ev));
+    e.board(); let f = 0; while (e.stage === "approach" && f++ < 900) e.step(1 / 60); assert.equal(e.stage, "doors"); run(e, 0.5 + 1.1 * 0.6); mid.push(hashOf(e)); run(e, 8);
+    assert.deepEqual(heard, ["lift", "doors", "unlock", "vent", "move", "open", "inside", "shut", "engines", "dark"], ship + " " + ENTRY[ship].door);
+    assert.ok(e.stage === "dark" || e.stage === "awake" || e.stage === "done", ship + ": " + e.stage);
   }
   assert.equal(new Set(mid).size, SHIPS.length, "four different doors half open");
 });
 
-test("the walk in ends dark, aboard fires once, then the cockpit fades up; a tap skips to the fade", () => {
+test("boarding ends dark, aboard fires once, then the cockpit fades up; a tap skips to the fade", () => {
   for (const ship of SHIPS) {
     const e = createEntry({ env, ship }); e.board(); let aboard = 0, t = 0;
-    for (; t < 10 && e.stage !== "done"; t += 1 / 60) { if (e.step(1 / 60) === "aboard") { aboard++; assert.equal(e.covers, false, "the game shows from here"); } hashOf(e); }
-    assert.equal(aboard, 1, ship); const total = ENTRY_TIMES.approach + ENTRY_TIMES.doors + ENTRY_TIMES.inside + ENTRY_TIMES.dark + ENTRY_TIMES.awake; assert.ok(Math.abs(t - total) < 0.1, ship + " took " + t.toFixed(2));
+    for (; t < 14 && e.stage !== "done"; t += 1 / 60) { if (e.step(1 / 60) === "aboard") { aboard++; assert.equal(e.covers, false, "the game shows from here"); } if (Math.round(t * 60) % 6 === 0) hashOf(e); }
+    assert.equal(aboard, 1, ship); assert.ok(t > 6 && t < 12, ship + " took " + t.toFixed(2));
   }
-  const e = createEntry({ env, ship: "cockpit6" }); e.board(); run(e, 1.2); assert.equal(e.stage, "doors"); assert.equal(e.press(10, 10), "skip"); assert.equal(e.stage, "dark");
+  const e = createEntry({ env, ship: "cockpit6" }); e.board(); run(e, 1.2); assert.equal(e.stage, "approach"); assert.equal(e.press(10, 10), "skip"); assert.equal(e.stage, "dark");
   const got = run(e, ENTRY_TIMES.dark + 0.05); assert.deepEqual(got, ["aboard"], "under 1.5 s from the tap to the cockpit");
   // during the fade up, black thins out over what the game drew
   const c = createCanvas(400, 300), x = c.getContext("2d"), lit = () => { x.fillStyle = "#fff"; x.fillRect(0, 0, 400, 300); e.draw(x); const d = x.getImageData(0, 0, 400, 300).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] > 128; return n; };
@@ -65,12 +64,16 @@ test("boarding draws inside its frame budget: 4 ms a frame on average, no frame 
   const ms = (performance.now() - t0) / n; console.log("boarding ms per frame", ms.toFixed(2), "worst", worst.toFixed(1)); assert.ok(ms < 4, ms.toFixed(2)); assert.ok(worst < 25, "worst " + worst.toFixed(1));
 });
 
-test("the approach hands over to the doors without a jump: her door close up is the same picture either side", () => {
+test("the pilot: back to us at the terminal, side on to walk to the lift and ride it up to her sill, back to step through her door; crew drawn too; no person, no people", () => {
   for (const ship of SHIPS) {
-    const e = createEntry({ env, ship }); e.board(); let before = null;
-    while (e.stage === "approach") { before = hashOf(e); e.step(1 / 60); }
-    assert.equal(e.stage, "doors", ship); e.step(1 / 60); assert.equal(hashOf(e), before, ship + ": the last approach frame is the first doors frame");
+    const calls = [], person = (c, who, x, y, pose) => calls.push({ who, x, y, ...pose }), e = createEntry({ env, ship, person }), d = e.door, pilot = () => calls.filter((q) => q.who === "pilot").pop();
+    calls.length = 0; hashOf(e); const p0 = pilot(); assert.equal(p0.facing, "back", "at the terminal"); assert.ok(calls.some((q) => q.who.startsWith("crew")), "the bay has crew");
+    e.board(); run(e, 1.0); calls.length = 0; hashOf(e); const p1 = pilot(); assert.ok(p1.walk != null && (p1.facing === "right" || p1.facing === "left"), "side on, walking"); assert.ok(p1.x > p0.x);
+    let f = 0; while (e.stage === "approach" && f++ < 900) e.step(1 / 60); calls.length = 0; hashOf(e); const p2 = pilot(); assert.equal(p2.y, d.y + d.h, ship + ": the lift is at her sill, so he stands on it, not on air");
+    let seen = null; for (let i = 0; i < 400 && e.stage === "doors"; i++) { e.step(1 / 60); calls.length = 0; hashOf(e); const p = pilot(); if (p && p.facing === "back") { seen = p; break; } }
+    assert.ok(seen && Math.abs(seen.x - (d.x + d.w / 2)) <= 1, ship + ": his back to us at her door");
   }
+  const e = createEntry({ env, ship: "cockpit1" }); e.board(); run(e, 12); assert.ok(e.stage === "awake" || e.stage === "done", "no person hook: boarding still runs");
 });
 
 test("reduced motion: no stutter on the way into the dark, no blink on the way out; the dark only deepens, then only thins", () => {

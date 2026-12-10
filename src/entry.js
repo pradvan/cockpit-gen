@@ -7,7 +7,8 @@
 import { W, H, BAYER } from "./util.js";
 import { KIT_STYLE, ENTRY, SHIPS } from "./data.js";
 import { glyphs } from "./kit.js";
-import { createDoor, ditherMask } from "./door.js";
+import { ditherMask } from "./door.js";
+import { paintBay, createBay, openDoor, GROUND, MAN_X, LIFT_W } from "./bay.js";
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const dz = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
@@ -21,8 +22,8 @@ const SHIP_KEYS = () => Object.keys(ENTRY);
 /** Where a tap does something at the dock. */
 export const ENTRY_BUTTONS = { prev: { x: 6, y: 112, w: 30, h: 56 }, next: { x: 364, y: 112, w: 30, h: 56 }, board: { x: 150, y: 258, w: 100, h: 30 } };
 /** How long each stage of boarding lasts, in seconds. */
-export const ENTRY_TIMES = { slide: 0.3, approach: 1.0, doors: 2.2, inside: 0, // no walk: the door opens, we step in, it goes dark
-  dark: 0.6, awake: 1.1 };
+export const ENTRY_TIMES = { slide: 0.6, approach: 3.4, doors: 4.0, inside: 0, // approach: he walks from the terminal to the lift and rides up; doors: her door opens on the ship, he steps in, it shuts, her engines light (both about: the walk follows the deck he crosses)
+  dark: 0.7, awake: 1.1 };
 const on = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 /** A ship's outline: her top and bottom edge at x, her door, her panes in screen pixels. */
@@ -42,35 +43,14 @@ const rivet = (L, x, y, R) => { L.set(x + 1, y, R[0]); L.set(x + 1, y + 1, R[0])
 const hexBolt = (L, x, y, S, D) => { L.set(x - 1, y - 1, S[5]); L.set(x, y - 1, S[4]); L.set(x + 1, y - 1, S[3]); L.set(x - 1, y, S[4]); L.set(x, y, S[2]); L.set(x + 1, y, S[2]); L.set(x - 1, y + 1, S[3]); L.set(x, y + 1, S[2]); L.set(x + 1, y + 1, S[1]); L.set(x + 2, y + 2, D); };
 const stencil = (L, s, x, y, sc, c) => glyphs(String(s), x, y, (px, py) => L.set(px, py, c), sc);
 
-/** The hangar behind every ship: wall, girders, ceiling lamps and their pools, the deck. */
-function paintHangar(L) {
-  let seed = 91; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) L.set(x, y, y < FLOOR ? ramp(DECK.slice(1, 5), 0.25 + y / 520 - Math.abs(x - 200) / 1400, x, y) : ramp(DECK.slice(0, 5), 0.55 - (y - FLOOR) / 160, x, y));
-  for (let y = 40; y < FLOOR; y += 48) for (let x = 0; x < W; x++) { L.set(x, y, DECK[0]); L.set(x, y + 1, DECK[4]); } // wall plate seams
-  for (const gx of [20, 120, 280, 380]) for (let y = 0; y < FLOOR; y++) for (let i = 0; i < 12; i++) L.set(gx - 6 + i, y, i === 0 || i === 11 ? DECK[0] : ramp(DECK.slice(2, 7), 0.9 - i / 14, gx + i, y)); // girders, lit on the left
-  for (const gx of [20, 120, 280, 380]) for (let y = 10; y < FLOOR; y += 22) rivet(L, gx, y, DECK);
-  const WARM = [[58, 52, 44], [92, 82, 64], [140, 124, 92], [210, 190, 140]];
-  for (const lx of [70, 200, 330]) { for (let i = -12; i < 12; i++) { L.set(lx + i, 7, DECK[0]); L.set(lx + i, 8, DECK[5]); L.set(lx + i, 9, [255, 240, 200]); L.set(lx + i, 10, [230, 200, 140]); L.set(lx + i, 11, DECK[0]); } // a ceiling lamp
-    for (let y = 12; y < FLOOR; y++) { const w = 12 + (y - 12) * 0.85; for (let x = Math.floor(lx - w); x <= lx + w; x++) { const e = Math.abs(x - lx) / w, a = 0.34 * (1 - (y - 12) / (FLOOR + 30)) * (1 - e * e * e); // its cone: a soft wedge to the deck, warm near the lamp
-        if (dz(x, y) < a) { const c = L.get(x, y); if (c) L.set(x, y, a > 0.27 ? WARM[2] : a > 0.17 ? WARM[1] : WARM[0]); } } }
-    for (let y = FLOOR + 2; y < H; y++) for (let x = lx - 70; x < lx + 70; x++) { const q = ((x - lx) / 70) ** 2 + ((y - FLOOR - 22) / 26) ** 2; if (q < 1 && dz(x, y) < 0.55 * (1 - q)) L.set(x, y, q < 0.3 ? WARM[1] : WARM[0]); } } // its pool on the deck
-  for (let x = 0; x < W; x++) { L.set(x, FLOOR, DECK[6]); L.set(x, FLOOR + 1, DECK[0]); for (let y = FLOOR + 2; y < FLOOR + 6; y++) L.set(x, y, (((x + y) % 14) < 7) ? [200, 150, 40] : DECK[0]); } // the deck edge and its stripes
-  for (let x = 0; x < W; x += 40) for (let y = FLOOR + 6; y < H; y++) L.set(x + Math.round((y - FLOOR) * (x - 200) / 300), y, DECK[0]); // deck plates running toward us
-  for (let i = 0; i < 160; i++) { const x = (rnd() * W) | 0, y = (rnd() * H) | 0, c = L.get(x, y); if (c && c !== DECK[0]) L.set(x, y, DECK[rnd() < 0.5 ? 1 : 3]); }
-  for (const gx of [20, 380]) for (const y of [60, 150]) { for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) L.set(gx - 3 + i, y + j, i === 0 || i === 5 || j === 0 || j === 3 ? DECK[0] : [70, 20, 14]); } // warning lamps on the girders (lit in life())
-}
-
 /** One ship side on at the dock, nose to the right: hull, trim, stripes, glass, door, engines, legs, gantry. */
 function paintShip(L, k) {
   const P = pal(k), S = shape(k), { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM = P.S;
   // her shadow on the deck
   for (let y = FLOOR + 6; y < FLOOR + 22; y++) for (let x = X0 - 10; x < X0 + LEN + 6; x++) { const q = Math.abs((x - (X0 + LEN / 2)) / (LEN * 0.55)) ** 2 + ((y - FLOOR - 12) / 9) ** 2; if (q < 1 && dz(x, y) < 0.7 - q * 0.5) L.set(x, y, DECK[0]); }
-  // landing legs and the boarding gantry (behind her)
+  // landing legs (the bay's lift takes the pilot up to her door: no gantry of her own)
   for (const u of [0.22, 0.74]) gear(L, Math.round(X0 + u * LEN), Math.round(bot(Math.round(X0 + u * LEN))), P, u < 0.5 ? -1 : 1);
   umbilical(L, Math.round(X0 + 0.12 * LEN), bot, P); // a fuel line from the deck to her belly, slack
-  const gx = door.x - 22, wy = door.y + door.h; // a stair tower beside the door and a walkway up to it
-  for (let y = wy; y < FLOOR + 6; y++) { for (const ox of [0, 14]) { L.set(gx + ox, y, D); L.set(gx + ox + 1, y, DECK[5]); L.set(gx + ox + 2, y, D); } if ((y - wy) % 10 === 0) for (let x = gx; x < gx + 17; x++) { L.set(x, y, DECK[5]); L.set(x, y + 1, D); } }
-  for (let x = gx; x < door.x + 2; x++) { L.set(x, wy, DECK[6]); L.set(x, wy + 1, DECK[3]); L.set(x, wy + 2, D); L.set(x, wy - 10, DECK[5]); if ((x - gx) % 6 === 0) for (let y = wy - 10; y < wy; y++) L.set(x, y, DECK[4]); }
   const fill = (pn, R, after) => { const xs = pn.map((p) => p[0]), ys = pn.map((p) => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
     for (let y = Math.floor(y0) - 1; y <= Math.ceil(y1) + 1; y++) for (let x = Math.floor(Math.min(...xs)) - 1; x <= Math.ceil(Math.max(...xs)) + 1; x++) {
       if (inPoly(pn, x + 0.5, y + 0.5)) { const lit = !inPoly(pn, x + 0.5, y - 1.5) ? 0.95 : !inPoly(pn, x - 1.5, y + 0.5) ? 0.8 : !inPoly(pn, x + 0.5, y + 2.5) || !inPoly(pn, x + 2.5, y + 0.5) ? 0.12 : 0.62 - (y - y0) / ((y1 - y0 + 1) * 2.2); L.set(x, y, ramp(R.slice(1, 7), lit, x, y)); }
@@ -93,8 +73,8 @@ function paintShip(L, k) {
       let c = e ? D : ramp(TRIM.slice(1, 6), 0.85 - (i + r) / (r * 2.4), x, y + i); if (!e && (x - X0) % 4 === 0) c = D; // rings round the bell
       if (!e && x > X0 - 4 && dz(x, y + i) < 0.5) c = mix(c, [150, 80, 40], 0.45); // heat stain at the root
       L.set(x, y + i, c); } }
-    for (let i = -4; i <= 4; i++) { const g = 1 - Math.abs(i) / 5; L.set(X0 - 14, y + i, D); L.set(X0 - 13, y + i, g > 0.6 ? [200, 240, 255] : g > 0.3 ? [120, 200, 255] : [40, 90, 160]); } }
-  for (const v of [0.3, 0.7]) { const y = Math.round(top(X0) + (bot(X0) - top(X0)) * v); for (let x = X0 - 12; x < X0; x++) for (let i = -5; i <= 5; i++) L.set(x, y + i, Math.abs(i) === 5 ? D : x < X0 - 10 ? [120, 200, 255] : ramp(TRIM.slice(1, 6), 0.8 - Math.abs(i) / 7, x, y + i)); }
+    for (let i = -4; i <= 4; i++) { const g = 1 - Math.abs(i) / 5; L.set(X0 - 14, y + i, D); L.set(X0 - 13, y + i, g > 0.6 ? [34, 36, 42] : g > 0.3 ? [22, 24, 30] : [12, 13, 18]); } } // cold: her engines light only once she is boarded
+  for (const v of [0.3, 0.7]) { const y = Math.round(top(X0) + (bot(X0) - top(X0)) * v); for (let x = X0 - 12; x < X0; x++) for (let i = -5; i <= 5; i++) L.set(x, y + i, Math.abs(i) === 5 ? D : x < X0 - 10 ? [18, 20, 26] : ramp(TRIM.slice(1, 6), 0.8 - Math.abs(i) / 7, x, y + i)); }
   // her canopy glass, in her own panes, with a glint (frames and reflections go on after, in detail())
   for (const pn of S.panes) { const xs = pn.map((p) => p[0]), ys = pn.map((p) => p[1]); for (let y = Math.floor(Math.min(...ys)) - 1; y <= Math.ceil(Math.max(...ys)) + 1; y++) for (let x = Math.floor(Math.min(...xs)) - 1; x <= Math.ceil(Math.max(...xs)) + 1; x++) {
       const inn = inPoly(pn, x + 0.5, y + 0.5); if (!inn) { if (inPoly(pn, x + 1.5, y + 0.5) || inPoly(pn, x - 0.5, y + 0.5) || inPoly(pn, x + 0.5, y + 1.5) || inPoly(pn, x + 0.5, y - 0.5)) L.set(x, y, D); continue; }
@@ -260,18 +240,24 @@ function paintDoorSmall(L, k, d, P) {
  */
 export function createEntry(o = {}) {
   const env = o.env || { createCanvas: (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; } };
-  let ship = ENTRY[o.ship] ? o.ship : "cockpit6", from = null, slideT = 1, slideDir = 1, stage = "dock", T = 0, motion = o.motion || "full", hot = null, n = 0;
+  let ship = ENTRY[o.ship] ? o.ship : "cockpit6", from = null, slideT = 1, slideDir = 1, stage = "dock", T = 0, motion = o.motion || "full", hot = null, n = 0, tapT = 9;
   const art = {}, listeners = {}, emit = (ev) => { for (const f of listeners[ev] || []) f({ ship, stage }); };
-  const hangar = (() => { let c = null; return () => c || (c = (() => { const L = layer(); paintHangar(L); return toCanvas(env, L); })()); })();
+  const hangar = (() => { let c = null; return () => c || (c = (() => { const L = layer(); paintBay(L); return toCanvas(env, L); })()); })();
+  const bay = createBay(env, o.person || null);
   /** The ship at the dock on a clear canvas (her own layer, so she can slide over the hangar). */
   const given = {}, artOf = (k) => (k in given ? given[k] : (given[k] = (o.art && o.art(k)) || null)); // the game's own picture of her, if it gave one
   const shipArt = (k) => art[k] || (art[k] = (() => { const A = artOf(k); if (A) return A.canvas; const L = layer(); paintShip(L, k); return toCanvas(env, L); })());
-  let keep = true; // setPerf({ cache: false }) turns the kept pictures off
-  let darkFrom = { stage: "dock", T: 0 }, frontCv = null, frontOf = null, closeCv = null, mixCv = null, closeOf = null, glintCv = null, idle = 0;
-  const dockView = env.createCanvas(W, H), dv = dockView.getContext("2d"), doors = {}, doorOf = (k) => doors[k] || (doors[k] = createDoor(env, k, { keep }));
+  let keep = true; // setPerf({ cache: false }) turns the kept pictures off (boarding keeps only the hangar and the ships, which it always needs)
+  let darkFrom = { stage: "dock", T: 0 }, glintCv = null, pilotCv = null;
+  const dockView = env.createCanvas(W, H), dv = dockView.getContext("2d");
+  /** The times of one boarding, from BOARD (seconds from the start of its stage): the walk is as long as the deck he crosses. */
+  const plan = () => { const d = A.door, lx = liftX(d), walk = Math.max(1.2, Math.min(2.6, Math.abs(lx + LIFT_W / 2 - MAN_X) / 55)), ap = { look: 0.4, walk, rise: 1.3 };
+    const dr = { unlock: 0.5, open: 1.1 }, tOpen = dr.unlock, tCross = tOpen + dr.open * 0.85, tEnter = tCross + 0.6, tClose = tEnter + 0.6, tEng = tClose + 0.9 * 0.8, end = tEng + 0.6;
+    return { ap, apEnd: ap.look + ap.walk + ap.rise, tOpen, tCross, tEnter, tClose, tEng, end, open: dr.open, close: 0.9, unlock: dr.unlock }; };
+  const liftX = (d) => Math.round(d.x - LIFT_W + 3); // the lift stands in front of her, its platform's end just under her door frame
   const A = {
     get ship() { return ship; },
-    /** "dock", "approach", "doors", "inside", "dark", "awake" or "done". */
+    /** "dock", "approach" (he walks to the lift and rides up), "doors" (her door opens, he steps in, it shuts, her engines light), "dark", "awake" or "done". */
     get stage() { return stage; },
     /** True while boarding fills the whole view (the game need not draw under it); false once we wake in the cockpit. */
     get covers() { return stage !== "awake" && stage !== "done"; },
@@ -281,34 +267,31 @@ export function createEntry(o = {}) {
     next() { const ks = SHIP_KEYS(); pick(ks[(ks.indexOf(ship) + 1) % ks.length], 1); }, // wrapping round still slides the way the arrow points
     prev() { const ks = SHIP_KEYS(); pick(ks[(ks.indexOf(ship) + ks.length - 1) % ks.length], -1); },
     /** Go aboard the ship at the dock. */
-    board() { if (stage !== "dock") return false; emit("board"); if (motion === "reduced") toDark(); else { stage = "approach"; T = 0; } return true; },
+    board() { if (stage !== "dock") return false; emit("board"); if (motion === "reduced") toDark(); else { stage = "approach"; T = 0; P = plan(); } return true; },
     /** Back to the dock (a new game). */
     reset() { stage = "dock"; T = 0; slideT = 1; from = null; },
     setMotion(m) { motion = m; },
     /** { cache: false } draws without the kept pictures (the same pixels, slower): for a comparison. */
-    setPerf(p) { if (p && p.cache != null) { keep = !!p.cache; for (const d of Object.values(doors)) d.setKeep(keep); } },
+    setPerf(p) { if (p && p.cache != null) keep = !!p.cache; },
     /** A tap: at the dock it picks or boards ("prev", "next", "board"); while boarding it skips to the fade ("skip"). */
     press(x, y) {
       if (stage === "dock") { if (on(ENTRY_BUTTONS.prev, x, y)) { A.prev(); return "prev"; } if (on(ENTRY_BUTTONS.next, x, y)) { A.next(); return "next"; }
         const d = A.door; if (on(ENTRY_BUTTONS.board, x, y) || on({ x: d.x - 6, y: d.y - 6, w: d.w + 12, h: d.h + 12 }, x, y)) { A.board(); return "board"; } return null; }
-      if (stage === "approach" || stage === "doors" || stage === "inside") { A.skip(); return "skip"; }
+      if (stage === "approach" || stage === "doors") { A.skip(); return "skip"; }
       return null;
     },
     /** Straight to the fade. */
-    skip() { if (stage === "approach" || stage === "doors" || stage === "inside") toDark(); },
+    skip() { if (stage === "approach" || stage === "doors") toDark(); },
     move(x, y) { hot = stage !== "dock" ? null : on(ENTRY_BUTTONS.prev, x, y) ? "prev" : on(ENTRY_BUTTONS.next, x, y) ? "next" : on(ENTRY_BUTTONS.board, x, y) ? "board" : null; },
     /** One step of dt seconds. Returns "aboard" on the step the view is fully dark (start the game behind it then). */
     step(dt) {
-      n++; if (slideT < 1) { slideT = Math.min(1, slideT + dt / ENTRY_TIMES.slide); idle = 0; } else idle += dt;
-      if (stage === "dock" && idle > 0.5 && motion !== "reduced") { if (!doors[ship]) doorOf(ship); else doors[ship].warm(); } // build her door close up while she sits at the dock, not mid-approach
+      n++; tapT += dt; if (slideT < 1) slideT = Math.min(1, slideT + dt / ENTRY_TIMES.slide);
       if (stage === "dock" || stage === "done") return null;
-      const T0 = T; T += dt; let out = null;
-      if (stage === "approach" || stage === "doors" || stage === "inside") { const D = doorOf(ship); D.warm(); if (!D.whole) D.warm(); } // her door (two steps a frame if we boarded before it was painted), then her opening, painted ahead
-      if (stage === "dark" && motion !== "reduced") { for (const lv of [13, 10, 7, 4, 9, 8, 6, 5, 3, 2, 1]) if (!masks[lv]) { mask(lv); break; } } // what waking is drawn with, made one a frame in the dark
-      if (stage === "inside") { const s0 = Math.floor(T0 * STEPS), s1 = Math.floor(T * STEPS); if (s1 > s0) emit("step"); }
-      if (stage === "approach" && T >= ENTRY_TIMES.approach) { stage = "doors"; T = 0; emit("doors"); }
-      else if (stage === "doors") { for (const [at, ev] of doorOf(ship).events) if (T0 < at && T >= at) emit(ev); if (T >= ENTRY_TIMES.doors) { T = ENTRY_TIMES.doors; emit("inside"); toDark(); } } // the door is open: we step in and it goes dark (no walk down her corridor)
-      else if (stage === "inside" && T >= ENTRY_TIMES.inside) { T = ENTRY_TIMES.inside; toDark(); }
+      const T0 = T; T += dt; let out = null; const at = (s) => T0 < s && T >= s;
+      if (stage === "approach") { const a = P.ap, w0 = a.look, w1 = a.look + a.walk; if (T > w0 && T < w1 + 0.01) { const s0 = Math.floor((T0 - w0) * 2.6), s1 = Math.floor((T - w0) * 2.6); if (s1 > s0 && T0 >= w0) emit("step"); } // his footfalls
+        if (at(w1)) emit("lift"); if (T >= P.apEnd) { stage = "doors"; T = 0; emit("doors"); } }
+      else if (stage === "doors") { if (at(0.02)) emit("unlock"); if (at(0.2)) emit("vent"); if (at(P.tOpen)) emit("move"); if (at(P.tOpen + P.open * 0.8)) emit("open");
+        if (at(P.tCross + 0.25) || at(P.tEnter + 0.1)) emit("step"); if (at(P.tEnter)) emit("inside"); if (at(P.tClose)) emit("shut"); if (at(P.tEng) && o.engines !== false) emit("engines"); if (T >= P.end) toDark(); }
       else if (stage === "dark" && T >= ENTRY_TIMES.dark) { stage = "awake"; T = 0; emit("aboard"); out = "aboard"; }
       else if (stage === "awake" && T >= ENTRY_TIMES.awake) { stage = "done"; T = 0; emit("done"); }
       return out;
@@ -318,44 +301,60 @@ export function createEntry(o = {}) {
       if (stage === "done") return;
       const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
       if (stage === "awake") { wake(ctx, T); ctx.imageSmoothingEnabled = was; return; }
-      if (stage === "dark") { view(ctx, darkFrom.stage, darkFrom.T, info); const u = T / ENTRY_TIMES.dark, F = [[0.08, 0.35], [0.14, 0], [0.24, 0.6], [0.3, 0.25]], hit = motion === "reduced" ? null : F.find((f) => u < f[0]); fade(ctx, motion === "reduced" ? ease(u) : hit ? hit[1] : 0.4 + 0.6 * ease((u - 0.3) / 0.7)); } // the lights stutter, then go (reduced motion: a plain fade)
+      if (stage === "dark") { view(ctx, darkFrom.stage, darkFrom.T, info); const u = T / ENTRY_TIMES.dark; ctx.fillStyle = "rgba(0,0,0," + (motion === "reduced" ? ease(u) : Math.min(1, ease(u) * 1.15)).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H); }
       else view(ctx, stage, T, info);
       ctx.imageSmoothingEnabled = was;
     },
-    /** Listen for "select", "board", "doors", then the door's own "unlock", "vent", "move", "open" (DOOR_EVENTS), "inside", "step" (each footfall), "dark", "aboard", "done". */
+    /** Listen for "select", "board", "step" (his footfalls), "lift", "doors", her door's "unlock", "vent", "move", "open", "inside", "shut", "engines", "dark", "aboard", "done". */
     on(ev, fn) { (listeners[ev] ||= []).push(fn); return () => { listeners[ev] = listeners[ev].filter((f) => f !== fn); }; },
   };
-  /** One stage's picture at time t. */
+  let P = plan();
+  /** The bay at time t of stage st, pushed in on her door once the lift goes up. */
   function view(ctx, st, t, info) {
-    if (st === "doors") { // her door opens; the hull shudders as the bolts go and the door starts to move
-      const D = doorOf(ship); let amp = 0; for (const [at, ev] of D.events) { const a = t - at, k = { unlock: 2, move: 1.5, open: 1 }[ev] || 0; if (a >= 0 && a < 0.3) amp += k * (1 - a / 0.3); }
-      if (amp < 0.5) return D.draw(ctx, t);
-      const jx = Math.round(Math.sin(t * 97) * amp), jy = Math.round(Math.cos(t * 71) * amp); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); ctx.save(); ctx.translate(jx, jy); D.draw(ctx, t); ctx.restore(); return; }
-    if (st === "inside") { // we step through the door up to the far wall of her corridor, turn right to the bow, and walk her corridor
-      const D = doorOf(ship), T = ENTRY_TIMES.inside, u = t / T, IN = 0.36, TURN = 0.66, bob = -Math.round(Math.abs(Math.sin(t * Math.PI * STEPS)) * 3) + 1, sway = Math.round(Math.sin(t * Math.PI * STEPS / 2) * 1.5);
-      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingEnabled = false;
-      const vest = (kz, dx) => ctx.drawImage(D.vestibule, 200 - 200 / kz, 146 - 146 / kz, W / kz, H / kz, Math.round(dx) + sway, bob, W, H);
-      if (u < IN) { const a = ease(u / IN), kz = 1 + 0.3 * a, kh = 1 + 3 * a * a; vest(kz, 0); // the wall comes up, the doorway goes past us
-        if (!frontCv) frontCv = env.createCanvas(W, H); if (frontOf !== ship) { const f = frontCv.getContext("2d"); f.clearRect(0, 0, W, H); D.front(f, 9); frontOf = ship; }
-        if (kh < 4) ctx.drawImage(frontCv, 200 - 200 / kh, 150 - 150 / kh, W / kh, H / kh, sway, bob, W, H); }
-      else if (u < TURN) { const p = ease((u - IN) / (TURN - IN)); vest(1.3, -p * W); ctx.drawImage(D.walkAt(0) || D.corridor, Math.round(W * (1 - p)) + sway, bob); // turning: the wall swings away left, her corridor swings in
-        if (p > 0.05 && p < 0.95) { ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(Math.round(W * (1 - p)) - 2 + sway, 0, 3, H); } }
-      else { const cv = D.walkAt((t - TURN * T) * 1.3); ctx.drawImage(cv || D.corridor, sway, bob); }
-      edge(ctx); return; }
-    dock(dv);
+    const tt = n / 60, d = A.door, k = ship, Ak = artOf(k) || spotsOf(k), type = (artOf(k) && artOf(k).kind) || ENTRY[k].door, Pl = pal(k), light = hex(ENTRY[k].light), D = Pl.H[0];
+    const ap = st === "approach" ? t : st === "doors" ? P.apEnd : 0, ds = st === "doors" ? t : -1, a = ds < 0 ? 0 : ease((ds - P.tOpen) / P.open) - ease((ds - P.tClose) / P.close);
+    const c = dv; c.drawImage(hangar(), 0, 0); bay.back(c, tt);
+    const u = ease(slideT); // the last ship slides out, she slides in
+    if (from && u < 1) { const ox = Math.round(-slideDir * W * u), nx = Math.round(slideDir * W * (1 - u)); c.drawImage(shipArt(from), ox, 0); c.drawImage(shipArt(ship), nx, 0); bay.lamps(c, artOf(from) || spotsOf(from), ox, tt); bay.lamps(c, Ak, nx, tt); }
+    else {
+      c.drawImage(shipArt(ship), 0, 0); let open = null;
+      if (ds >= 0) { const o2 = openDoor(env, shipArt(ship), d, type, light, D, Math.max(0, a), type === "plug" ? ease(ds / P.unlock) : 0, ds); c.drawImage(o2.cv, o2.x, o2.y); open = o2; }
+      const eng = ds < 0 || o.engines === false ? 0 : Math.max(0, Math.min(1, (ds - P.tEng) / 0.5)) * (0.6 + 0.4 * hash(Math.floor(tt * 20), 1));
+      bay.lamps(c, Ak, 0, tt, eng); glint(c, k, 0, tt);
+      // the beacon by her door: amber while she waits, green once she unlocks
+      { const bx = d.x + d.w + 4, by = d.y + 3, unlocked = ds > 0, lit = unlocked || Math.floor(tt * 2.5) % 2 === 0; c.fillStyle = unlocked ? "#5aff8a" : lit ? "#ffc030" : "#6a4810"; c.fillRect(bx - 1, by - 1, 2, 2); }
+      bay.mirror(c);
+      // the lift, the terminal, the pilot
+      const lx = liftX(d), sill = d.y + d.h, down = GROUND - 2, rise = st === "approach" ? ease((ap - P.ap.look - P.ap.walk) / P.ap.rise) : ds >= 0 ? 1 : 0, top = Math.round(down + (sill - down) * rise);
+      bay.terminal(c, tt, SHIP_KEYS().indexOf(ship), SHIP_KEYS().length, tapT < 0.6); bay.lift(c, lx, top, rise > 0 && rise < 1, tt);
+      pilot(c, st, ap, ds, d, lx, top, open, tt);
+      bay.front(c, tt, Math.min(360, Math.round((Ak.nose ? Ak.nose[0] : 300) - 40)));
+      bay.over(c, tt, { busy: tapT < 0.6, door: Math.max(0, a), d, light: light.join(",") });
+    }
+    if (from && u < 1) { bay.mirror(c); bay.terminal(c, tt, SHIP_KEYS().indexOf(ship), SHIP_KEYS().length, true); bay.lift(c, liftX(d), GROUND - 2, false, tt); pilot(c, "dock", 0, -1, d, liftX(d), GROUND - 2, null, tt); bay.front(c, tt, 320); bay.over(c, tt, { busy: true, door: 0 }); }
     if (st === "dock") { ctx.drawImage(dockView, 0, 0); ui(ctx, info); return; }
-    if (st === "approach") { // close in on her door, then dissolve into the door itself, close up, still settling in
-      const d = A.door, u = ease(t / ENTRY_TIMES.approach), k = 1 + 1.6 * u, cx = 200 + (d.x + d.w / 2 - 200) * u, cy = 150 + (d.y + d.h / 2 - 150) * u;
-      ctx.drawImage(dockView, cx - 200 / k, cy - 150 / k, W / k, H / k, 0, 0, W, H);
-      const lv = Math.round(16 * ease((t / ENTRY_TIMES.approach - 0.4) / 0.5)); if (!lv) return;
-      const D = doorOf(ship); if (!closeCv) { closeCv = env.createCanvas(W, H); mixCv = env.createCanvas(W, H); } if (closeOf !== ship) { const c = closeCv.getContext("2d"); D.draw(c, 0); closeOf = ship; } // as the doors stage starts, so the hand-over does not jump
-      const sc = 0.7 + 0.3 * ease((t / ENTRY_TIMES.approach - 0.35) / 0.65), mx = mixCv.getContext("2d"); mx.globalCompositeOperation = "source-over"; mx.clearRect(0, 0, W, H); mx.imageSmoothingEnabled = false;
-      mx.drawImage(closeCv, Math.round(200 - 200 * sc), Math.round(150 - 150 * sc), Math.round(W * sc), Math.round(H * sc));
-      if (lv < 16) { mx.globalCompositeOperation = "destination-in"; mx.drawImage(mask(lv), 0, 0); mx.globalCompositeOperation = "source-over"; }
-      ctx.drawImage(mixCv, 0, 0); }
+    // the view pushes in on her door as the lift goes up, holds while she opens, and shudders as her bolts go
+    const zt = ease((ap - P.ap.look - P.ap.walk) / (P.ap.rise + 0.5)), z = 1 + 1.3 * zt, cx = d.x + d.w / 2, cy = d.y + d.h / 2, fx = 200 + (cx - 6 - 200) * zt, fy = 150 + (cy - 150) * zt, sw = W / z, sh = H / z;
+    const sx = Math.max(0, Math.min(W - sw, fx - sw / 2)), sy = Math.max(0, Math.min(H - sh, fy - sh / 2)), jit = ds > 0 && ds < 0.25 ? Math.round(Math.sin(ds * 90) * 1.5) : 0;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); ctx.drawImage(dockView, sx, sy, sw, sh, jit, 0, W, H);
   }
-  /** A dark dithered rim round the view while we walk (it hides the bob's edge too). */
-  function edge(c) { for (let i = 0; i < 4; i++) { const m = mask(14 - i * 3), o = i * 2; c.drawImage(m, 0, o, W, 2, 0, o, W, 2); c.drawImage(m, 0, H - o - 2, W, 2, 0, H - o - 2, W, 2); c.drawImage(m, o, 0, 2, H, o, 0, 2, H); c.drawImage(m, W - o - 2, 0, 2, H, W - o - 2, 0, 2, H); } }
+  /** The pilot (the game's person "pilot"): back to us at the terminal, side on to walk and ride, back to step in, then he turns right inside and the door shuts on him. Never faded out. */
+  function pilot(c, st, ap, ds, d, lx, top, open, tt) {
+    if (!o.person) return; const onLift = lx + Math.round(LIFT_W / 2) - 2, atDoor = Math.round(d.x + d.w / 2);
+    let x = MAN_X, y = GROUND, pose = { facing: "back", walk: null, act: tapT < 0.5 ? "key" : null, bob: tapT < 0.5 && Math.floor(tapT * 8) % 2 ? 1 : 0 };
+    if (st === "approach") { const a = P.ap; if (ap < a.look) pose = { facing: "back", walk: null };
+      else if (ap < a.look + a.walk) { const w = ease((ap - a.look) / a.walk); x = MAN_X + (onLift - MAN_X) * w; pose = { facing: onLift >= MAN_X ? "right" : "left", walk: (tt * 1.7) % 1 }; }
+      else { x = onLift; y = top; pose = { facing: "right", walk: null }; } }
+    else if (st === "doors") { x = onLift; y = top; pose = { facing: "right", walk: null };
+      if (ds >= P.tCross) { const cr = ease((ds - P.tCross) / 0.6); x = onLift + (atDoor - onLift) * cr; pose = { facing: "right", walk: cr < 1 ? (tt * 1.7) % 1 : null }; }
+      if (ds >= P.tEnter) { const en = ease((ds - P.tEnter) / 0.6); x = atDoor; y = top - Math.round(en * 2); pose = { facing: "back", walk: en < 1 ? (tt * 1.7) % 1 : null }; }
+      if (ds >= P.tClose) pose = { facing: "right", walk: null }; } // inside: he turns toward her cockpit and stops
+    if (!(st === "doors" && ds >= P.tEnter + 0.2) || !open) { o.person(c, "pilot", Math.round(x), Math.round(y), pose); return; }
+    // inside her: drawn only where her doorway is open, so her door shuts over him
+    if (!pilotCv) pilotCv = env.createCanvas(64, 64); const pc = pilotCv.getContext("2d"); pc.globalCompositeOperation = "source-over"; pc.clearRect(0, 0, 64, 64);
+    o.person(pc, "pilot", Math.round(x) - open.x, Math.round(y) - open.y, pose); pc.globalCompositeOperation = "destination-in"; pc.drawImage(open.open, 0, 0); pc.globalCompositeOperation = "source-over";
+    c.globalAlpha = 0.85; c.drawImage(pilotCv, open.x, open.y); c.globalAlpha = 1;
+  }
   /** Waking: eyelids part, close once, then open on the cockpit; the dark thins as they do. */
   function wake(c, t) {
     const u = t / ENTRY_TIMES.awake; if (motion === "reduced") { fade(c, 1 - ease(u)); return; } // reduced motion: no blink, the dark just thins
@@ -366,35 +365,9 @@ export function createEntry(o = {}) {
       if (top > 0) c.fillRect(x, 0, 8, top); if (bot < H) c.fillRect(x, bot, 8, H - bot);
       for (let i = 0; i < 4; i++) { const m = mask(13 - i * 3), a = top + i * 3, b = bot - (i + 1) * 3; if (h > i * 3 + 3) { c.drawImage(m, x, a, 8, 3, x, a, 8, 3); c.drawImage(m, x, b, 8, 3, x, b, 8, 3); } } }
   }
-  function dock(c) {
-    c.drawImage(hangar(), 0, 0); const u = ease(slideT), t = n / 60;
-    dust(c, t);
-    if (from && u < 1) { const ox = Math.round(-slideDir * W * u), nx = Math.round(slideDir * W * (1 - u)); c.drawImage(shipArt(from), ox, 0); c.drawImage(shipArt(ship), nx, 0); life(c, from, ox, t); life(c, ship, nx, t); }
-    else { c.drawImage(shipArt(ship), 0, 0); life(c, ship, 0, t); }
-  }
-  /** Dust drifting down through the three lamps' light. */
-  const MOTES = (() => { let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return Array.from({ length: 42 }, () => ({ lamp: [70, 200, 330][(r() * 3) | 0], a: r(), b: r(), sp: 4 + r() * 6, ph: r() * 6.28 })); })();
-  function dust(c, t) {
-    for (const m of MOTES) { const y = 14 + ((m.a * 220 + t * m.sp) % 220), w = 10 + (y - 11) * 0.45, x = Math.round(m.lamp + (m.b - 0.5) * 1.6 * w + Math.sin(t * 0.7 + m.ph) * 3);
-      const near = 1 - y / 236; c.fillStyle = near > 0.55 ? "#d8c8a0" : near > 0.3 ? "#8e8670" : "#4e4c46"; c.fillRect(x, Math.round(y), 1, 1); }
-    for (const gx of [20, 380]) for (const y of [60, 150]) { const lit = ((t + (gx === 20 ? 0 : 1)) % 2) < 1; c.fillStyle = lit ? "#ff5a30" : "#46140c"; c.fillRect(gx - 2, y + 1, 4, 2); if (lit) { c.fillStyle = "#ffd0b0"; c.fillRect(gx - 1, y + 1, 2, 1); } } // warning lamps on the girders
-  }
-  /** A ship's lights at the dock: red on her tail, green at her nose, a white strobe under her, the gantry beacon, engines idling, a glint over her glass. */
-  function life(c, k, ox, t) {
-    const S = spots(k), R = (col, x, y, w = 2, h = 2) => { c.fillStyle = col; c.fillRect(ox + x, y, w, h); }, on = (p, d, o = 0) => ((t + o) % p) < d;
-    const lamp = (x, y, core, halo, lit) => { if (!lit) { R(halo, x - 1, y - 1, 3, 3); return; } R(core, x - 1, y - 1, 3, 3); R("#ffffff", x, y, 1, 1); c.fillStyle = halo; // a lit lamp: core, a dithered halo round it
-      for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const r = Math.hypot(i, j); if (r > 1.5 && r < 5.5 && ((ox + x + i + y + j) & 1) && dz(x + i, y + j) < 1.1 - r / 5) c.fillRect(ox + x + i, y + j, 1, 1); } };
-    if (S.tail) lamp(S.tail[0], S.tail[1], "#ff4a30", "#b02414", on(1.2, 0.5));
-    if (S.nose) lamp(S.nose[0], S.nose[1], "#5aff8a", "#1a9a44", on(1.2, 0.5, 0.6));
-    const st = t % 1.6; if (S.belly && (st < 0.05 || (st > 0.14 && st < 0.19))) lamp(S.belly[0], S.belly[1], "#ffffff", "#8aa8d8", true); // the strobe under her
-    const d = S.door, bk = Math.floor(t * 2.5) % 2; lamp(d.x + d.w + 5, d.y + 4, "#ffc030", "#9a6010", bk === 0); // the door's beacon
-    for (const [ex, y] of S.engines) { const f = (Math.sin(t * 23 + y * 0.3) + 1) / 2; // the engines idle: a short flickering exhaust
-      for (let i = 0; i < 14; i++) for (let j = -4; j <= 4; j++) { const a = (1 - i / (10 + f * 4)) * (1 - Math.abs(j) / 5); if (a > 0 && dz(ex - i, y + j) < a) { c.fillStyle = a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a"; c.fillRect(ox + ex - i, y + j, 1, 1); } } }
-    glint(c, k, ox, t);
-  }
   /** Where her lights sit at the dock: from her own art when the game gave some (createEntry({ art })), else from her shape. */
-  function spots(k) {
-    const A = artOf(k); if (A) return { tail: A.tail, nose: A.nose, belly: A.belly, door: A.door, engines: A.engines || [] };
+  function spotsOf(k) {
+    const A = artOf(k); if (A) return A;
     const S = shape(k), tail = X0 + 8, nose = X0 + LEN - 6, mid = X0 + LEN * 0.5;
     return { tail: [tail, Math.round(S.top(tail)) - 3], nose: [nose - 1, Math.round((S.top(nose) + S.bot(nose)) / 2) - 1], belly: [mid, Math.round(S.bot(mid)) + 3], door: S.door,
       engines: [0.3, 0.7].map((v) => [X0 - 13, Math.round(S.top(X0) + (S.bot(X0) - S.top(X0)) * v)]) };
@@ -410,8 +383,8 @@ export function createEntry(o = {}) {
     const bx = P.x0 - 30 + (P.x1 - P.x0 + 60) * (g / 0.9); gx.fillStyle = "#e8f4ff"; for (let y = P.y0; y <= P.y1; y++) { const x = Math.round(bx - (y - (P.y0 + P.y1) / 2) * 0.6); gx.fillRect(x, y, 3, 1); gx.fillRect(x + 6, y, 1, 1); }
     gx.globalCompositeOperation = "destination-in"; gx.drawImage(P.cv, 0, 0); gx.globalCompositeOperation = "source-over"; c.drawImage(glintCv, ox, 0);
   }
-  /** Pick ship k at the dock; dir is the way she slides in (1 from the right, -1 from the left). */
-  function pick(k, dir) { if (!ENTRY[k] || k === ship || stage !== "dock") return; slideDir = dir; from = ship; ship = k; slideT = 0; emit("select"); }
+  /** Pick ship k at the dock; dir is the way she slides in (1 from the right, -1 from the left). The pilot keys it in at the terminal. */
+  function pick(k, dir) { if (!ENTRY[k] || k === ship || stage !== "dock") return; slideDir = dir; from = ship; ship = k; slideT = 0; tapT = 0; emit("select"); }
   /** From whatever shows now to black (the picture holds still under the fade). */
   function toDark() { darkFrom = { stage, T }; stage = "dark"; T = 0; emit("dark"); }
   /** The name plate, the arrows and BOARD. */

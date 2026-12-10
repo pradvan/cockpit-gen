@@ -490,8 +490,8 @@ function toCanvases(env, P, only) {
 function styleOf(k) {
   const s = KIT_STYLE[k] || KIT_STYLE.cockpit1, r = (a) => a.map(rgb);
   const H_ = r(s.H), FR = r(s.FR), S = r(s.S), M = [H_[0], H_[2], H_[3], H_[4], H_[5], H_[6], FR[3]];
-  const ramp5 = { H: H_, FR, S, M };
-  return { ...s, H: H_, FR, S, body: ramp5[s.body], bez: ramp5[s.bez], knobR: ramp5[s.knob], PH: PHOS[s.ph].map(rgb), PHc: PHOS[s.ph], paintC: rgb(s.paint) };
+  const ramp4 = { H: H_, FR, S, M };
+  return { ...s, H: H_, FR, S, body: ramp4[s.body], bez: ramp4[s.bez], knobR: ramp4[s.knob], PH: PHOS[s.ph].map(rgb), PHc: PHOS[s.ph], paintC: rgb(s.paint) };
 }
 function createKit(env, labels = {}, opts = {}) {
   let st = styleOf("cockpit1");
@@ -590,7 +590,7 @@ function createKit(env, labels = {}, opts = {}) {
       P.set(x, y, pick(R.slice(1), 0.45 + 0.7 * lit, x, y), 1, step3(lit * 1.5));
     }
   }
-  function hexBolt3(P, x, y) {
+  function hexBolt2(P, x, y) {
     const S = st.bolt === "hex" ? st.bez === st.S ? st.S : st.S : st.S;
     P.set(x - 1, y - 1, S[5]);
     P.set(x, y - 1, S[4]);
@@ -605,7 +605,7 @@ function createKit(env, labels = {}, opts = {}) {
     P.shadow(x + 1, y + 2, st.H[0]);
     P.shadow(x + 2, y + 2, st.H[0]);
   }
-  function rivet3(P, x, y) {
+  function rivet2(P, x, y) {
     const F = st.FR;
     P.set(x + 1, y, F[0]);
     P.set(x + 1, y + 1, F[0]);
@@ -615,7 +615,7 @@ function createKit(env, labels = {}, opts = {}) {
     P.set(x, y - 1, F[4]);
     P.set(x - 1, y - 1, F[6]);
   }
-  const bolt = (P, x, y) => st.bolt === "rivet" ? rivet3(P, x, y) : hexBolt3(P, x, y);
+  const bolt = (P, x, y) => st.bolt === "rivet" ? rivet2(P, x, y) : hexBolt2(P, x, y);
   function label(P, s, x, y, c = st.paintC, sh = st.body[0]) {
     glyphs(s, x + 1, y + 1, (a, b) => {
       if (P.get(a, b) !== c) P.set(a, b, sh);
@@ -797,14 +797,14 @@ function createKit(env, labels = {}, opts = {}) {
       }
     });
   }
-  function annSprite(text, tw3, th, lvl) {
-    const ramp5 = (lvl === 2 ? ["#7a140c", "#c42618", "#ff3a2a", "#ff7a60"] : ["#8a4a08", "#d08010", "#ffb030", "#ffd880"]).map(rgb), ink = lvl === 2 ? 2754052 : 3807748;
-    return sprite2(tw3, th, (P) => {
-      for (let j = 0; j < th; j++) for (let i = 0; i < tw3; i++) {
-        const t = 1 - Math.hypot((i - tw3 / 2) / (tw3 / 2), (j - th / 2) / (th / 2)) * 0.75;
-        P.set(i, j, j === 0 ? ramp5[3] : pick(ramp5, t, i, j));
+  function annSprite(text, tw2, th, lvl) {
+    const ramp4 = (lvl === 2 ? ["#7a140c", "#c42618", "#ff3a2a", "#ff7a60"] : ["#8a4a08", "#d08010", "#ffb030", "#ffd880"]).map(rgb), ink = lvl === 2 ? 2754052 : 3807748;
+    return sprite2(tw2, th, (P) => {
+      for (let j = 0; j < th; j++) for (let i = 0; i < tw2; i++) {
+        const t = 1 - Math.hypot((i - tw2 / 2) / (tw2 / 2), (j - th / 2) / (th / 2)) * 0.75;
+        P.set(i, j, j === 0 ? ramp4[3] : pick(ramp4, t, i, j));
       }
-      glyphs(text, Math.round((tw3 - textWidth(text)) / 2), 2, (a, b) => P.set(a, b, ink));
+      glyphs(text, Math.round((tw2 - textWidth(text)) / 2), 2, (a, b) => P.set(a, b, ink));
     }, "on").on;
   }
   const B = {};
@@ -825,7 +825,7 @@ function createKit(env, labels = {}, opts = {}) {
     slab(P, s.x, s.y, s.w, s.h + 6, R, { r: 4, fa: 1, fb: 4, t0: 0.85, t1: 0.15 });
     for (let x = s.x + 4; x < s.x + s.w - 4; x++) P.set(x, s.y + 5, st.FR[4]);
     for (let x = s.x + 4; x < s.x + s.w - 4; x++) P.set(x, s.y + 6, st.FR[1]);
-    if (st.rivets) for (let x = s.x + 10; x < s.x + s.w - 8; x += 10) rivet3(P, x, s.y + 10);
+    if (st.rivets) for (let x = s.x + 10; x < s.x + s.w - 8; x += 10) rivet2(P, x, s.y + 10);
     const foot = st.name === "luxury" ? [16178320, 11569208, 5914648] : st.name === "civilian" ? [15659766, 10134190, 3817288] : null;
     if (opts.foot !== false) for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) {
       const y = 296 + k;
@@ -1447,16 +1447,16 @@ function createKit(env, labels = {}, opts = {}) {
       for (const dx of [-5, -4, -3, 3, 4, 5]) fill(vx, k, p.x + dx, p.y);
       fill(vx, k, p.x, p.y + 1);
       fill(vx, k, p.x - 1, p.y);
-      const [tx, ty, tw3, th] = p.tape, hd = C.R.heading != null ? C.R.heading / 360 * 48 : C.f * 0.15, ink = C.PHc[3];
-      for (let x = 0; x < tw3; x++) {
+      const [tx, ty, tw2, th] = p.tape, hd = C.R.heading != null ? C.R.heading / 360 * 48 : C.f * 0.15, ink = C.PHc[3];
+      for (let x = 0; x < tw2; x++) {
         const q = x + hd | 0;
         if (q % 4 === 0) {
           fill(vx, ink, tx + x, ty + th - 2);
           if (q % 12 === 0) fill(vx, ink, tx + x, ty + th - 3);
         }
       }
-      fill(vx, C.PHc[4], tx + (tw3 >> 1), ty + 1);
-      fill(vx, C.PHc[4], tx + (tw3 >> 1), ty + 2);
+      fill(vx, C.PHc[4], tx + (tw2 >> 1), ty + 1);
+      fill(vx, C.PHc[4], tx + (tw2 >> 1), ty + 2);
     }
     for (const [lx, ly, c] of p.lamps) {
       const v = gate(C, p, c === "g" ? 1 : s === 1 ? 1 : 0);
@@ -1806,22 +1806,8 @@ function createExtras(K) {
 
 // src/door.js
 var hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-var dz3 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
-var ramp2 = (r, t, x, y) => {
-  t = Math.max(0, Math.min(1, t)) * (r.length - 1);
-  const b = Math.floor(t);
-  return r[Math.min(r.length - 1, b + (dz3(x, y) < t - b ? 1 : 0))];
-};
-var ease = (t) => {
-  t = Math.max(0, Math.min(1, t));
-  return t * t * (3 - 2 * t);
-};
-var mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
-var LV2 = [-0.55, -0.83];
-var RIM = 16;
 var CX = 200;
 var CY = 150;
-var WALK = 8;
 var OPENING = {
   plug: (() => {
     const x0 = 112, y0 = 38, w = 176, h = 226, r = 22, cx = x0 + w / 2, cy = y0 + h / 2;
@@ -1849,53 +1835,6 @@ var DOOR_EVENTS = {
   iris: [[0.2, "unlock"], [0.35, "vent"], [0.6, "move"], [1.8, "open"]],
   double: [[0.25, "unlock"], [0.5, "vent"], [0.55, "move"], [1.75, "open"]]
 };
-var VENT = { plug: [0.35, 0.9], blast: [0.5, 1.3], iris: [0.35, 0.8], double: [0.5, 0.75] };
-function layer() {
-  const buf = new Array(W * H).fill(null);
-  return { buf, set(x, y, c) {
-    x |= 0;
-    y |= 0;
-    if (x >= 0 && y >= 0 && x < W && y < H) buf[y * W + x] = c;
-  }, get(x, y) {
-    return x >= 0 && y >= 0 && x < W && y < H ? buf[(y | 0) * W + (x | 0)] : null;
-  } };
-}
-function toCanvas(env, L) {
-  const c = env.createCanvas(W, H), cx = c.getContext("2d"), im = cx.getImageData(0, 0, W, H);
-  for (let i = 0; i < W * H; i++) {
-    const v = L.buf[i];
-    if (!v) continue;
-    im.data[i * 4] = v[0];
-    im.data[i * 4 + 1] = v[1];
-    im.data[i * 4 + 2] = v[2];
-    im.data[i * 4 + 3] = 255;
-  }
-  cx.putImageData(im, 0, 0);
-  return c;
-}
-var rivet = (L, x, y, R) => {
-  L.set(x + 1, y, R[0]);
-  L.set(x + 1, y + 1, R[0]);
-  L.set(x, y + 1, R[0]);
-  L.set(x, y, R[3]);
-  L.set(x - 1, y, R[5]);
-  L.set(x, y - 1, R[5]);
-  L.set(x - 1, y - 1, R[6]);
-};
-var hexBolt = (L, x, y, S, D) => {
-  L.set(x - 1, y - 1, S[5]);
-  L.set(x, y - 1, S[4]);
-  L.set(x + 1, y - 1, S[3]);
-  L.set(x - 1, y, S[4]);
-  L.set(x, y, S[2]);
-  L.set(x + 1, y, S[2]);
-  L.set(x - 1, y + 1, S[3]);
-  L.set(x, y + 1, S[2]);
-  L.set(x + 1, y + 1, S[1]);
-  L.set(x + 2, y + 2, D);
-};
-var tw = (s, sc = 1) => (String(s).length * 4 - 1) * sc;
-var stencil = (L, s, x, y, sc, c) => glyphs(String(s), x, y, (px, py) => L.set(px, py, c), sc);
 function ditherMask(env, lv) {
   const tile = env.createCanvas(4, 4), tx = tile.getContext("2d"), im = tx.createImageData(4, 4);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (BAYER[y][x] < lv) im.data[(y * 4 + x) * 4 + 3] = 255;
@@ -1909,511 +1848,6 @@ function palOf(k) {
   const K = KIT_STYLE[k] || KIT_STYLE.cockpit6, h = (r) => r.map(hex);
   const HH = h(K.H), B = K.body === "M" ? [HH[0], HH[2], HH[3], HH[4], HH[5], HH[6], hex(K.FR[3])] : h(K[K.body]);
   return { K, H: HH, FR: h(K.FR), S: h(K.S), B, HAZ: ENTRY[k].haz.map(hex), paint: hex(K.paint), light: hex(ENTRY[k].light) };
-}
-function* paintHull(k, O) {
-  const P = palOf(k), L = layer(), D = P.H[0], bolt = P.K.bolt === "rivet" ? (x, y) => rivet(L, x, y, P.FR) : (x, y) => hexBolt(L, x, y, P.S, D);
-  const field = new Float32Array(W * H), nx = new Float32Array(W * H), ny = new Float32Array(W * H);
-  for (let y = 0; y < H; y++) {
-    if (y && y % 25 === 0) yield;
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x, d = O.sd(x + 0.5, y + 0.5);
-      field[i] = d;
-      nx[i] = O.sd(x + 1.5, y + 0.5) - O.sd(x - 0.5, y + 0.5);
-      ny[i] = O.sd(x + 0.5, y + 1.5) - O.sd(x + 0.5, y - 0.5);
-    }
-  }
-  const step = (v) => v > 0.35 ? 2 : v > -0.35 ? 1 : 0;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!x && y % 60 === 0) yield;
-    const i = y * W + x, d = field[i];
-    if (d < 0) continue;
-    const l = Math.hypot(nx[i], ny[i]) || 1, lit = -(nx[i] / l * LV2[0] + ny[i] / l * LV2[1]);
-    if (d < 1.2) L.set(x, y, D);
-    else if (d < 3.2) L.set(x, y, [P.S[2], P.S[4], P.S[6]][step(lit)]);
-    else if (d < RIM - 1.5) L.set(x, y, ramp2(P.S.slice(2, 6), 0.55 - lit * 0.25 - y / 900, x, y));
-    else if (d < RIM - 0.4) L.set(x, y, [P.S[1], P.S[3], P.S[5]][step(-lit)]);
-    else if (d < RIM + 0.8) L.set(x, y, D);
-    else if (d < RIM + 6) L.set(x, y, (x + y) % 12 < 6 ? ramp2(P.HAZ.slice(1), 0.7 - y / 600, x, y) : P.HAZ[0]);
-    else if (d < RIM + 7) L.set(x, y, D);
-    else {
-      let c = ramp2(P.FR.slice(1, 6), 0.78 - y / 520 - Math.abs(x - CX) / 1100, x, y);
-      if (y > 196 && y < 207) c = ramp2(P.HAZ, 0.9 - (y - 196) / 14, x, y);
-      if (y === 196) c = P.HAZ[2];
-      L.set(x, y, c);
-    }
-  }
-  yield;
-  const clear = (x, y) => field[y * W + x] > RIM + 9;
-  for (const sy of [22, 114, 222]) for (let x = 0; x < W; x++) if (clear(x, sy)) {
-    L.set(x, sy, P.FR[1]);
-    L.set(x, sy + 1, P.FR[5]);
-    if (x % 16 === 6 && clear(x, sy + 5)) bolt(x, sy + 5);
-  }
-  for (const sx of [54, 346]) for (let y = 0; y < H; y++) if (clear(sx, y)) {
-    L.set(sx, y, P.FR[1]);
-    L.set(sx + 1, y, P.FR[5]);
-    if (y % 16 === 8) bolt(sx + 5, y);
-  }
-  yield;
-  {
-    const placed = [];
-    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-      const d = field[y * W + x];
-      if (Math.abs(d - (RIM - 1.5 + 3.2) / 2) > 0.5) continue;
-      if (placed.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < 300)) continue;
-      placed.push([x, y]);
-      bolt(x, y);
-    }
-  }
-  yield;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const d = field[y * W + x];
-    if (d >= 0 || d < -5) continue;
-    const top = ny[y * W + x] < -0.3 || nx[y * W + x] < -0.3;
-    if (top && dz3(x, y) < 0.55) L.set(x, y, D);
-  }
-  yield;
-  const name = SHIPS[k].name.toUpperCase();
-  stencil(L, name, 16, 36, 2, P.paint);
-  stencil(L, ENTRY[k].bay, 400 - 16 - tw(ENTRY[k].bay), 36, 1, P.paint);
-  for (let y = 120; y < 178; y++) for (let x = 322; x < 356; x++) L.set(x, y, x === 322 || y === 120 ? P.S[5] : x === 355 || y === 177 ? D : ramp2(P.S.slice(1, 5), 0.6 - (y - 120) / 120, x, y));
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) L.set(328 + c * 8 + i, 144 + r * 9 + j, j === 3 || i === 5 ? D : P.S[i === 0 || j === 0 ? 6 : 4]);
-  return { L, field };
-}
-function paintCorridor(k, phase = 0, L = layer(), y0 = 0, y1 = H) {
-  const P = palOf(k), E = ENTRY[k], D = P.H[0], FX = 36, FY = 28, VY = 146, B = P.B, light = P.light, warm = mix(B[5], light, 0.5);
-  for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) {
-    const dx = x + 0.5 - CX, dy = y + 0.5 - VY, sx = Math.abs(dx) / FX, sy = Math.abs(dy) / FY, s = Math.max(sx, sy);
-    if (s <= 1) {
-      const inner = Math.abs(dx) < FX - 6 && Math.abs(dy) < FY - 4;
-      L.set(x, y, inner ? ramp2([D, P.H[1], P.H[2]], 0.5 - dy / 60, x, y) : ramp2(B.slice(1, 5), 0.5, x, y));
-      continue;
-    }
-    const z = Math.log(s) * 3.4 - phase, rib = (z % 1 + 1) % 1, near = Math.min(1, (s - 1) / 4), wall = sx >= sy;
-    let c;
-    if (rib < 0.07 || rib > 0.97) c = rib < 0.035 ? B[5] : D;
-    else if (wall) {
-      const v = dy / (FY * s);
-      c = ramp2(B.slice(1, 6), 0.3 + near * 0.35 - Math.abs(v) * 0.15, x, y);
-      if (Math.abs(Math.abs(v) - 0.72) < 0.02 || Math.abs(rib - 0.1) < 0.02 || Math.abs(rib - 0.94) < 0.02) c = B[1];
-      if (E.lamps === "wall" && Math.abs(v + 0.4) < 0.1 && Math.abs(rib - 0.5) < 0.08) c = light;
-      if (E.lamps === "sconce" && Math.abs(v + 0.25) < 0.1 && Math.abs(rib - 0.5) < 0.05) c = light;
-      if (E.lamps === "sconce" && Math.abs(v + 0.25 + 0.2) < 0.18 && Math.abs(rib - 0.5) < 0.12 && dz3(x, y) < 0.4) c = warm;
-      if (E.lamps === "work" && (Math.abs(v - 0.3) < 0.035 || Math.abs(v - 0.45) < 0.035)) c = ramp2(P.S.slice(2, 6), 0.7 - (v - 0.3) * 4, x, y);
-      if (E.lamps === "strip" && v < -0.55 && dz3(x, y) < 0.3 * (1 + v)) c = warm;
-    } else if (dy < 0) {
-      const h = dx / (FX * s);
-      c = ramp2(B.slice(0, 4), 0.35 + near * 0.3, x, y);
-      if (E.lamps === "strip" && Math.abs(h) < 0.16) c = rib > 0.15 && rib < 0.85 ? light : B[2];
-      if (E.lamps === "work" && Math.abs(Math.abs(h) - 0.75) < 0.1 && Math.abs(rib - 0.5) < 0.1) c = light;
-      if (E.lamps === "wall" && Math.abs(h) < 0.5 && Math.round(h * 10) & 1) c = B[1];
-    } else {
-      const h = dx / (FX * s);
-      c = ramp2(B.slice(0, 4), 0.3 + near * 0.35, x, y);
-      if (E.lamps === "sconce" && Math.abs(h) < 0.6) c = ramp2([[40, 8, 12], [80, 16, 22], [120, 30, 34], [150, 50, 44]], 0.4 + near * 0.4, x, y);
-      else if ((Math.round(h * 12) + 100) % 2 === 0) c = B[0];
-    }
-    const glow = E.lamps === "work" ? 0.18 : 0.1;
-    if (dz3(x, y) < glow) c = mix(c, light, 0.3);
-    L.set(x, y, c);
-  }
-  return L;
-}
-function paintVestibule(k, L = layer(), y0 = 0, y1 = H) {
-  const P = palOf(k), E = ENTRY[k], D = P.H[0], B = P.B, light = P.light, warm = mix(B[5], light, 0.5), VY = 146, WT = 62, WB = 232, RIB = 58, RX0 = 200 - RIB * 2.5;
-  const ribAt = (x) => {
-    const r = ((x - RX0) % RIB + RIB) % RIB;
-    return r < 3 ? r : -1;
-  };
-  for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) {
-    let c;
-    if (y >= WT && y < WB) {
-      const v = (y - WT) / (WB - WT), r = ribAt(x);
-      c = ramp2(B.slice(1, 6), 0.62 - v * 0.38, x, y);
-      if (Math.abs(v - 0.3) < 6e-3 || Math.abs(v - 0.74) < 6e-3) c = B[1];
-      if ((x - RX0 + RIB * 10) % RIB === RIB >> 1 && v > 0.3 && v < 0.74) c = B[1];
-      if (E.lamps === "work" && (Math.abs(v - 0.8) < 0.012 || Math.abs(v - 0.86) < 0.012)) c = ramp2(P.S.slice(2, 6), 0.7 - (v - 0.8) * 6, x, y);
-      if (E.lamps === "sconce" && v > 0.74) c = ramp2([[60, 30, 20], [90, 50, 30], [120, 70, 40]], 0.4 + (1 - v) * 1.5, x, y);
-      if (Math.abs(v - 0.62) < 0.012) c = P.S[5];
-      else if (Math.abs(v - 0.62 - 0.018) < 6e-3) c = P.S[2];
-      if (r >= 0) c = r === 0 ? B[5] : r === 1 ? B[3] : D;
-      if (dz3(x, y) < 0.06) c = mix(c, light, 0.25);
-    } else {
-      const up = y < WT, edge = up ? WT : WB, q = (y - VY) / (edge - VY), xw = 200 + (x - 200) / q, near = Math.min(1, Math.abs(y - edge) / 60), r = ribAt(xw);
-      c = up ? ramp2(B.slice(0, 4), 0.55 - near * 0.4, x, y) : ramp2(B.slice(0, 4), 0.5 - near * 0.25, x, y);
-      if (!up && E.lamps === "sconce" && Math.abs(y - WB - 20) < 14) c = ramp2([[40, 8, 12], [80, 16, 22], [120, 30, 34], [150, 50, 44]], 0.6 - near * 0.4, x, y);
-      else if (!up && (Math.round((y - WB) / (1 + near * 4)) & 1) === 0 && near > 0.05) c = mix(c, B[0], 0.5);
-      if (up && E.lamps === "strip" && Math.abs(y - WT + 10) < 4) c = ribAt(xw) < 0 ? light : B[2];
-      if (r >= 0) c = r === 0 ? B[4] : D;
-    }
-    if (y >= WT - 1 && y <= WT) c = D;
-    if (y >= WB && y <= WB + 1) c = D;
-    L.set(x, y, c);
-  }
-  if (y1 < H) return L;
-  for (let i = -3; i < 4; i++) {
-    const lx = Math.round(RX0 + RIB * (i + 0.5)), ly = E.lamps === "sconce" ? WT + 52 : WT + 30;
-    if (lx < 4 || lx > W - 4) continue;
-    if (E.lamps === "wall" || E.lamps === "sconce") {
-      for (let y = -9; y <= 9; y++) for (let x = -10; x <= 10; x++) {
-        const d = Math.hypot(x, y * 1.3) / 11;
-        if (d < 1 && dz3(lx + x, ly + y) < (1 - d) * 0.5) L.set(lx + x, ly + y, warm);
-      }
-      for (let y = -3; y <= 3; y++) for (let x = -2; x <= 2; x++) L.set(lx + x, ly + y, Math.abs(x) === 2 || Math.abs(y) === 3 ? D : light);
-    }
-    if (E.lamps === "work") {
-      for (let x = -5; x <= 5; x++) {
-        L.set(lx + x, WT + 4, D);
-        L.set(lx + x, WT + 5, light);
-      }
-      for (let y = 6; y < 26; y++) for (let x = -14; x <= 14; x++) if (Math.abs(x) < 6 + y * 0.4 && dz3(lx + x, WT + y) < 0.22 * (1 - y / 26)) L.set(lx + x, WT + y, warm);
-    }
-  }
-  const lk = Math.round(RX0 + RIB * 0.5) - 12;
-  for (let y = WT + 70; y < WB - 6; y++) for (let x = lk; x < lk + 24; x++) L.set(x, y, x === lk || y === WT + 70 ? P.S[5] : x === lk + 23 || y === WB - 7 ? D : ramp2(P.S.slice(1, 5), 0.6 - (y - WT) / 300, x, y));
-  for (let y = WT + 76; y < WT + 96; y += 4) for (let x = lk + 4; x < lk + 20; x++) L.set(x, y, D);
-  const sx = 214, sy = WT + 10, sw = 80, sh = 14;
-  for (let y = sy; y < sy + sh; y++) for (let x = sx; x < sx + sw; x++) L.set(x, y, x === sx || y === sy || x === sx + sw - 1 || y === sy + sh - 1 ? D : P.HAZ[1]);
-  stencil(L, "COCKPIT", sx + 6, sy + 4, 1, P.HAZ[0]);
-  for (let i = 0; i < 5; i++) for (let j = i - 4; j <= 4 - i; j++) L.set(sx + sw - 10 + i, sy + 7 + j, P.HAZ[0]);
-  for (let x = sx + sw - 16; x < sx + sw - 10; x++) {
-    L.set(x, sy + 6, P.HAZ[0]);
-    L.set(x, sy + 7, P.HAZ[0]);
-    L.set(x, sy + 8, P.HAZ[0]);
-  }
-  const ax = 120;
-  stencil(L, "AFT", ax + 8, sy + 4, 1, B[1]);
-  for (let i = 0; i < 5; i++) for (let j = -i; j <= i; j++) L.set(ax + i, sy + 7 + j, B[1]);
-  stencil(L, String(E.bay || "").split(" ").pop(), 200 - 4, WB - 22, 2, B[1]);
-  return L;
-}
-function createDoor(env, k, o = {}) {
-  const E = ENTRY[k], type = E.door, O = OPENING[type], P = palOf(k), D = P.H[0];
-  let field = null, hullCv = null, corrCv = null, vestCv = null, built = false, keep = o.keep !== false;
-  const inside = (x, y) => field[y * W + x] < 0.5;
-  const leaf = (pick3, paint) => {
-    const L = layer();
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y) && pick3(x, y)) L.set(x, y, paint(x, y));
-    return L;
-  };
-  const plate = (x, y, R2) => ramp2(R2.slice(1, 6), 0.68 - (y - O.box[1]) / 520 - Math.abs(x - CX) / 900, x, y);
-  const parts = {}, polar = [], rim = [], walk = [];
-  let puffs = [];
-  const IX = 87, IY = 37, IS = 226, IR = 113, TAU = Math.PI * 2, BL = P.S.slice(1, 6);
-  const steps = (function* () {
-    const hull = yield* paintHull(k, O);
-    field = hull.field;
-    yield;
-    hullCv = toCanvas(env, hull.L);
-    yield;
-    {
-      const L = layer();
-      for (let y = 0; y < H; y += 60) {
-        paintCorridor(k, 0, L, y, Math.min(H, y + 60));
-        yield;
-      }
-      corrCv = walk[0] = toCanvas(env, L);
-      yield;
-    }
-    {
-      const L = layer();
-      for (let y = 0; y < H; y += 75) {
-        paintVestibule(k, L, y, Math.min(H, y + 75));
-        yield;
-      }
-      vestCv = toCanvas(env, L);
-      yield;
-    }
-    if (type === "plug") {
-      const L = leaf(() => true, (x, y) => plate(x, y, P.S));
-      yield;
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        if (!inside(x, y)) continue;
-        const d = field[y * W + x];
-        if (d > -3) L.set(x, y, d > -1.5 ? D : P.S[6]);
-        else if (Math.abs(d + 18) < 0.6) L.set(x, y, P.S[1]);
-        else if (Math.abs(d + 19) < 0.6) L.set(x, y, P.S[5]);
-      }
-      for (let y = 70; y < 120; y++) for (let x = 172; x < 228; x++) {
-        const r = Math.hypot((x - 200) / 26, (y - 95) / 22);
-        if (r < 1) L.set(x, y, r > 0.82 ? y < 95 ? P.S[1] : P.S[5] : ramp2([[8, 14, 28], [20, 36, 60], [44, 72, 104]], 0.6 - (y - 70) / 70, x, y));
-        else if (r < 1.1) L.set(x, y, D);
-      }
-      for (let a = 0; a < 6.28; a += 0.01) {
-        for (const rr of [16, 17]) L.set(Math.round(200 + Math.cos(a) * rr), Math.round(176 + Math.sin(a) * rr), rr === 16 ? P.S[6] : D);
-      }
-      for (let i = -16; i < 17; i++) {
-        L.set(200 + i, 176, P.S[5]);
-        L.set(200, 176 + i, P.S[5]);
-      }
-      parts.slab = toCanvas(env, L);
-    } else if (type === "blast") {
-      const seam = (y) => {
-        const t = ((y - O.box[1]) % 20 + 20) % 20 / 20;
-        return CX + Math.round((t < 0.5 ? t * 2 : 2 - t * 2) * 8 - 4);
-      };
-      const paint = (x, y) => {
-        const sx = seam(y), i = Math.abs(x - sx);
-        if (i < 1) return D;
-        if (i < 10) return (y - O.box[1] + i) % 12 < 6 ? ramp2(P.HAZ.slice(1), 0.75 - i / 24, x, y) : P.HAZ[0];
-        if (i < 11) return D;
-        if ((y - O.box[1]) % 58 === 40) return P.S[5];
-        if ((y - O.box[1]) % 58 === 41) return D;
-        return plate(x, y, P.S);
-      };
-      parts.left = toCanvas(env, leaf((x, y) => x < seam(y), paint));
-      yield;
-      parts.right = toCanvas(env, leaf((x, y) => x >= seam(y), paint));
-      parts.bars = [112, 186];
-    } else if (type === "double") {
-      const paint = (x, y) => {
-        const left = x < CX, ex = left ? x - 118 : 282 - x, d = field[y * W + x];
-        if (Math.abs(x - CX) < 1) return D;
-        if (d > -3) return d > -1.5 ? D : P.S[5];
-        if (d > -9 && d < -6) return ramp2(P.S.slice(3, 7), 0.6 - y / 600, x, y);
-        const px = left ? 159 : 241, r = Math.hypot((x - px) / 18, (y - 120) / 18);
-        if (r < 1) return r > 0.8 ? y < 120 ? P.S[3] : P.S[6] : ramp2([[30, 20, 10], [80, 56, 24], [160, 120, 60]], 0.6 - (y - 102) / 50, x, y);
-        if (y > 150 && y < 240 && ex > 14 && ex < 68 && (y === 151 || y === 239 || ex === 15 || ex === 67)) return P.S[4];
-        return plate(x, y, P.FR);
-      };
-      parts.left = toCanvas(env, leaf((x) => x < CX, paint));
-      yield;
-      parts.right = toCanvas(env, leaf((x) => x >= CX, paint));
-    }
-    yield;
-    if (type === "iris") for (let y = IY; y < IY + IS; y++) for (let x = IX; x < IX + IS; x++) {
-      if (x === IX && (y - IY) % 60 === 59) yield;
-      const dx = x + 0.5 - CX, dy = y + 0.5 - CY, d = Math.hypot(dx, dy);
-      if (d < IR) polar.push({ o: ((y - IY) * IS + (x - IX)) * 4, d, a0: Math.atan2(dy, dx) + (1 - d / IR) * 1.3, z: dz3(x, y) });
-    }
-    for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) {
-      const d = field[y * W + x];
-      if (d > -1 && d < 1.5) rim.push([x, y]);
-    }
-    let seed = 4711;
-    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    puffs = Array.from({ length: 30 }, () => {
-      const [x, y] = rim[rnd() * rim.length | 0];
-      return { x, y, tb: VENT[type][0] + rnd() * (VENT[type][1] - VENT[type][0]), vx: (x - CX) * 0.15 + (rnd() - 0.5) * 20, vy: -12 - rnd() * 20, life: 0.9 + rnd() * 0.9 };
-    });
-    for (const lv of [13, 4, 12, 2, 9, 5]) {
-      yield;
-      mask(lv);
-    }
-  })();
-  const more = () => {
-    if (!built && steps.next().done) built = true;
-    return built;
-  }, whole = () => {
-    while (!built) more();
-  };
-  const iris = type === "iris", IRIS_N = 24, irisFrames = [], irisIm = iris ? env.createCanvas(IS, IS).getContext("2d").createImageData(IS, IS) : null;
-  function paintIris(u) {
-    const d8 = irisIm.data, rr = IR * u, tw0 = u * 1.1;
-    d8.fill(0);
-    for (const q of polar) {
-      if (q.d < rr) continue;
-      const turns = (q.a0 + tw0) / TAU * 8, f = (turns % 1 + 1) % 1, idx = Math.floor((turns % 8 + 8) % 8);
-      let c;
-      if (q.d - rr < 1.5) c = P.S[6];
-      else if (f < 0.05) c = D;
-      else if (f < 0.1) c = P.S[5];
-      else {
-        const t = Math.max(0, Math.min(1, 0.35 + (idx & 1) * 0.25 + (1 - q.d / IR) * 0.2 - f * 0.15)) * (BL.length - 1), lo = Math.floor(t);
-        c = BL[Math.min(BL.length - 1, lo + (q.z < t - lo ? 1 : 0))];
-      }
-      d8[q.o] = c[0];
-      d8[q.o + 1] = c[1];
-      d8[q.o + 2] = c[2];
-      d8[q.o + 3] = 255;
-    }
-    const cv = env.createCanvas(IS, IS);
-    cv.getContext("2d").putImageData(irisIm, 0, 0);
-    return cv;
-  }
-  const irisFrame = (i) => irisFrames[i] || (irisFrames[i] = paintIris(i / IRIS_N));
-  const masks = [], mask = (lv) => masks[lv] || (masks[lv] = ditherMask(env, lv));
-  const moveAt = DOOR_EVENTS[type].find((e) => e[1] === "move")[0];
-  const lightsOut = (t) => {
-    const a = t - moveAt - 0.15;
-    if (a < 0) return 13;
-    const F = [[0.08, 4], [0.16, 12], [0.22, 2], [0.32, 9], [0.4, 0], [0.46, 5]];
-    for (const [until, lv] of F) if (a < until) return lv;
-    return 0;
-  };
-  const R = (c, col, x, y, w, h) => {
-    c.fillStyle = col;
-    c.fillRect(x, y, w, h);
-  };
-  const css5 = (c) => "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
-  const job = { i: 1, y: 0, L: null };
-  const PM = 8, PW = W + 2 * PM, PH = H + 2 * PM, STEAM = ["#eef4f8", "#b8c4d0", "#7a8696"], steamPx = new Uint32Array(3);
-  let puffCv = null, puffX = null, puffIm = null, puff32 = null, was = null;
-  function steam(c, t) {
-    let plain = !keep || typeof c.getTransform !== "function" || c.globalAlpha !== 1 || c.globalCompositeOperation !== "source-over";
-    if (!plain) {
-      const m = c.getTransform();
-      plain = m.a !== 1 || m.b !== 0 || m.c !== 0 || m.d !== 1 || m.e !== Math.round(m.e) || m.f !== Math.round(m.f) || Math.abs(m.e) > PM || Math.abs(m.f) > PM;
-    }
-    if (!plain && !puffCv) {
-      puffCv = env.createCanvas(PW, PH);
-      puffX = puffCv.getContext("2d");
-      puffIm = puffX.createImageData(PW, PH);
-      puff32 = new Uint32Array(puffIm.data.buffer, puffIm.data.byteOffset, PW * PH);
-      const b = new Uint8ClampedArray(4), w = new Uint32Array(b.buffer);
-      STEAM.forEach((h, i) => {
-        b[0] = parseInt(h.slice(1, 3), 16);
-        b[1] = parseInt(h.slice(3, 5), 16);
-        b[2] = parseInt(h.slice(5, 7), 16);
-        b[3] = 255;
-        steamPx[i] = w[0];
-      });
-    }
-    if (!plain && was) for (let y = was[1]; y <= was[3]; y++) puff32.fill(0, y * PW + was[0], y * PW + was[2] + 1);
-    let bx0 = PW, by0 = PH, bx1 = -1, by1 = -1;
-    for (const p of puffs) {
-      const age = t - p.tb;
-      if (age < 0 || age > p.life) continue;
-      const a = Math.min(1, (1 - age / p.life) * 1.3), r = Math.min(16, 4 + age * 18), x0 = p.x + p.vx * age, y0 = p.y + p.vy * age;
-      for (let y = Math.floor(y0 - r); y <= y0 + r; y++) for (let x = Math.floor(x0 - r); x <= x0 + r; x++) {
-        const q = Math.hypot(x - x0, y - y0) / r;
-        if (q > 1) continue;
-        const v = a * (1 - q * q);
-        if (dz3(x, y) >= v) continue;
-        const col = v > 0.45 ? 0 : v > 0.22 ? 1 : 2;
-        if (plain) {
-          R(c, STEAM[col], x, y, 1, 1);
-          continue;
-        }
-        const bx = x + PM, by = y + PM;
-        if (bx < 0 || by < 0 || bx >= PW || by >= PH) continue;
-        puff32[by * PW + bx] = steamPx[col];
-        if (bx < bx0) bx0 = bx;
-        if (bx > bx1) bx1 = bx;
-        if (by < by0) by0 = by;
-        if (by > by1) by1 = by;
-      }
-    }
-    if (plain) return;
-    const now = bx1 >= 0 ? [bx0, by0, bx1, by1] : null, ux0 = Math.min(bx0, was ? was[0] : PW), uy0 = Math.min(by0, was ? was[1] : PH), ux1 = Math.max(bx1, was ? was[2] : -1), uy1 = Math.max(by1, was ? was[3] : -1);
-    if (ux1 >= 0) puffX.putImageData(puffIm, 0, 0, ux0, uy0, ux1 - ux0 + 1, uy1 - uy0 + 1);
-    was = now;
-    if (now) c.drawImage(puffCv, bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1, bx0 - PM, by0 - PM, bx1 - bx0 + 1, by1 - by0 + 1);
-  }
-  function prepare(rows = 24) {
-    whole();
-    while (rows > 0 && job.i < WALK) {
-      if (!job.L) job.L = layer();
-      const y1 = Math.min(H, job.y + rows);
-      paintCorridor(k, job.i / WALK, job.L, job.y, y1);
-      rows -= y1 - job.y;
-      job.y = y1;
-      if (job.y >= H) {
-        walk[job.i] = toCanvas(env, job.L);
-        job.i++;
-        job.y = 0;
-        job.L = null;
-      }
-    }
-    return job.i >= WALK;
-  }
-  return {
-    /** Paint up to `rows` rows of the walk; true once every step of it is ready. */
-    prepare,
-    get walkReady() {
-      return built && job.i >= WALK;
-    },
-    /** True once her door is painted (warm() paints a step of it a call). */
-    get whole() {
-      return built;
-    },
-    /** false: steam is drawn a call a pixel, as it is where the view is scaled. */
-    setKeep(on2) {
-      keep = !!on2;
-    },
-    /** Paint one more step of the door's own opening ahead of time (the iris); true when there is nothing left to paint. */
-    warm() {
-      if (!built) {
-        more();
-        return false;
-      }
-      if (!iris) return true;
-      for (let i = 0; i < IRIS_N; i++) if (!irisFrames[i]) {
-        irisFrame(i);
-        return false;
-      }
-      return true;
-    },
-    /** The corridor `ribs` ribs further in (wraps), or null while the walk is still being painted. */
-    walkAt(ribs) {
-      whole();
-      if (job.i < WALK) return null;
-      const f = (ribs % 1 + 1) % 1;
-      return walk[Math.floor(f * WALK) % WALK];
-    },
-    type,
-    events: DOOR_EVENTS[type],
-    length: Math.max(...DOOR_EVENTS[type].map((e) => e[0])),
-    /** The doorway's centre (where the corridor's far end is). */
-    centre: { x: CX, y: CY },
-    box: O.box,
-    get hull() {
-      whole();
-      return hullCv;
-    },
-    get corridor() {
-      whole();
-      return corrCv;
-    },
-    get vestibule() {
-      whole();
-      return vestCv;
-    },
-    /** The door t seconds into opening: behind it the far wall of her corridor (close), the door, hull and frame, steam, the lamp. */
-    draw(c, t) {
-      whole();
-      c.drawImage(vestCv, 0, 0);
-      const lv = lightsOut(t);
-      if (lv) c.drawImage(mask(lv), 0, 0);
-      this.front(c, t);
-    },
-    /** Everything in front of the corridor: the door, the hull and frame, steam, the lamp (the doorway left clear). */
-    front(c, t) {
-      whole();
-      if (type === "plug") {
-        const p = ease((t - 0.5) / 0.3), s = ease((t - 0.85) / 1.15) * 200, k2 = 1 - 8 * p / O.box[3];
-        c.drawImage(parts.slab, 0, 0, W, H, Math.round(CX - CX * k2 - s), Math.round(CY - CY * k2), Math.round(W * k2), Math.round(H * k2));
-      } else if (type === "blast") {
-        const g = t < 0.9 ? 0 : t < 1 ? 3 * ease((t - 0.9) / 0.1) : 3 + 104 * ease((t - 1) / 1), b = ease(t / 0.45);
-        c.drawImage(parts.left, -Math.round(g), 0);
-        c.drawImage(parts.right, Math.round(g), 0);
-        if (g < 1) for (const y of parts.bars) {
-          const x = CX - 26 - Math.round(b * 24);
-          R(c, css5(D), x - 1, y - 5, 46, 11);
-          R(c, css5(P.S[4]), x, y - 4, 44, 9);
-          R(c, css5(P.S[6]), x, y - 4, 44, 1);
-          R(c, css5(P.S[1]), x, y + 3, 44, 1);
-          R(c, css5(P.HAZ[1]), x + 40, y - 1, 3, 3);
-        }
-      } else if (type === "iris") {
-        const i = Math.round(ease((t - 0.6) / 1.2) * IRIS_N);
-        if (i < IRIS_N) c.drawImage(irisFrame(i), IX, IY);
-      } else if (type === "double") {
-        const a = ease((t - 0.55) / 1.2), w = Math.max(6, Math.round(82 * Math.cos(a * 1.35))), dark2 = Math.round(a * 10);
-        c.drawImage(parts.left, 118, 0, 82, H, 118, 0, w, H);
-        c.drawImage(parts.right, 200, 0, 82, H, 282 - w, 0, w, H);
-        if (dark2) for (const x0 of [118, 282 - w]) c.drawImage(mask(dark2), x0, 36, w, 230, x0, 36, w, 230);
-      }
-      c.drawImage(hullCv, 0, 0);
-      steam(c, t);
-      const done = DOOR_EVENTS[type].find((e) => e[1] === "move")[0], lamp = t < 0.05 ? "#a01c10" : t < done ? "#ffb030" : "#5aff7a";
-      R(c, css5(D), 186, 4, 28, 12);
-      R(c, css5(P.S[2]), 187, 5, 26, 10);
-      R(c, lamp, 189, 7, 22, 6);
-      R(c, "#ffffff", 190, 7, 6, 1);
-      R(c, t < done ? "#ff3a28" : "#5aff7a", 330, 128, 18, 8);
-    }
-  };
 }
 
 // src/blast.js
@@ -2430,7 +1864,7 @@ var RECIPE_NAMES = ["pop", "burst", "fuel", "string", "reactor", "crackle", "rup
 var variants = (R) => R >= 48 ? 2 : 3;
 var shapeOf = (R, v) => (R >= 48 ? ["billow", "lopsided"] : R >= 24 ? ["round", "lopsided", "billow"] : ["burst", "round", "lopsided"])[v];
 var framesOf = (R) => R >= 48 ? 16 : R >= 24 ? 14 : 10;
-var dz4 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+var dz3 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
 var css2 = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 function painter2(K, flav, R, v, f) {
   const F = FLAVOURS[flav], shape2 = shapeOf(R, v), N = framesOf(R), seed = R * 7919 + v * 104729 + flav.length * 31 + flav.charCodeAt(0) * 977 | 0;
@@ -2445,7 +1879,7 @@ function painter2(K, flav, R, v, f) {
     ly[k] = Math.sin(la) * lr * rad;
     lw[k] = ls * rad * 1.6;
   });
-  const ramp5 = [...F.pal, ...F.smoke], last = ramp5.length - 1, burnt = (t - 0.55) * 1.8;
+  const ramp4 = [...F.pal, ...F.smoke], last = ramp4.length - 1, burnt = (t - 0.55) * 1.8;
   const canvas = K.canvasOf(S, S), cx = canvas.getContext("2d"), im = cx.createImageData(S, S), px = im.data;
   let y = 0;
   return { canvas, rows(count) {
@@ -2464,10 +1898,10 @@ function painter2(K, flav, R, v, f) {
         d = Math.min(d, 0.55 + ld * 0.5);
       }
       if (d > 1) continue;
-      const z = dz4(x, y);
+      const z = dz3(x, y);
       if (t > 0.55 && d < burnt && z < 0.9) continue;
       if (t > 0.6 && z > 1.4 - t) continue;
-      const val = d * 0.7 + (1 - heat) * 0.9 + (z - 0.5) * 0.3, c = ramp5[Math.max(0, Math.min(last, Math.floor(val * ramp5.length * 0.6)))], o = (y * S + x) * 4;
+      const val = d * 0.7 + (1 - heat) * 0.9 + (z - 0.5) * 0.3, c = ramp4[Math.max(0, Math.min(last, Math.floor(val * ramp4.length * 0.6)))], o = (y * S + x) * 4;
       px[o] = c[0];
       px[o + 1] = c[1];
       px[o + 2] = c[2];
@@ -2681,9 +2115,9 @@ function createBlasts(K, onBlast) {
     list.push(B);
     return B;
   }
-  function puff(x, y, flav, vx = 0, vy = 0, si = 1, max = 50, layer3 = "in") {
+  function puff(x, y, flav, vx = 0, vy = 0, si = 1, max = 50, layer2 = "in") {
     if (puffs.length > 160) return;
-    puffs.push({ x, y, vx, vy, flav: FLAVOURS[flav] ? flav : "fuel", si, s0: si, life: 0, max, layer: layer3 });
+    puffs.push({ x, y, vx, vy, flav: FLAVOURS[flav] ? flav : "fuel", si, s0: si, life: 0, max, layer: layer2 });
   }
   function step() {
     frame++;
@@ -2781,20 +2215,20 @@ function createBlasts(K, onBlast) {
       const ca = Math.cos(g.rot), sa = Math.sin(g.rot), stp = Math.max(0.012, 1.6 / R);
       for (let a = 0; a < 6.283; a += stp) {
         const ex = Math.cos(a) * R, ey = Math.sin(a) * R * g.ratio, x = Math.round(B.x + ex * ca - ey * sa), y = Math.round(B.y + ex * sa + ey * ca);
-        if (dz4(x, y) < keep) vx.fillRect(x, y, size, size);
+        if (dz3(x, y) < keep) vx.fillRect(x, y, size, size);
       }
     }
   }
-  function draw(vx, layer3, which = "all") {
+  function draw(vx, layer2, which = "all") {
     const calm = K.calm && K.calm();
     if (which !== "young") for (const p of puffs) {
-      if (p.layer !== layer3) continue;
+      if (p.layer !== layer2) continue;
       const lv = 4 - Math.floor(p.life / p.max * 4);
       if (lv < 1) continue;
       blit(vx, puffOf(p.flav, p.si, lv), Math.round(p.x), Math.round(p.y), false, 0);
     }
     for (const B of list) {
-      if (B.layer !== layer3 || B.t < 1) continue;
+      if (B.layer !== layer2 || B.t < 1) continue;
       if (which === "young" && B.t >= 30) continue;
       if (which === "old" && B.t < 30) continue;
       const pal2 = FLAVOURS[B.flav].pal;
@@ -2818,7 +2252,7 @@ function createBlasts(K, onBlast) {
           vx.fillStyle = css2(pal2[ci]);
           for (let q = 0; q < n; q++) {
             const px = Math.round(B.x + x0 + (x1 - x0) * q / n), py = Math.round(B.y + y0 + (y1 - y0) * q / n);
-            if (u > 0.5 && dz4(px, py) > 1.5 - u) continue;
+            if (u > 0.5 && dz3(px, py) > 1.5 - u) continue;
             vx.fillRect(px, py, w, w);
           }
         }
@@ -2884,11 +2318,11 @@ var WARM = {
   hulk: [["electric", 8], ["electric", 12], ["fuel", 16], ["oil", 16], ["fuel", 24], ["fuel", 8]]
 };
 var WARM_BUDGET = 12e3;
-var dz5 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
-var ramp3 = (r, t, x, y) => {
+var dz4 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+var ramp2 = (r, t, x, y) => {
   t = Math.max(0, Math.min(1, t)) * (r.length - 1);
   const b = Math.floor(t);
-  return r[Math.min(r.length - 1, b + (dz5(x, y) < t - b ? 1 : 0))];
+  return r[Math.min(r.length - 1, b + (dz4(x, y) < t - b ? 1 : 0))];
 };
 var HOT = [255, 176, 64];
 var WHITE = [255, 250, 230];
@@ -2932,10 +2366,10 @@ var PARTS = {
   plate(K, P, r) {
     const w = 16 + (r() * 18 | 0), h = 9 + (r() * 11 | 0), vs = torn(r, w, h, 9, 0.45), stripe = r() < 0.35, seam = 6 + (r() * 5 | 0);
     return sprite(K, w, h, shadeMask(w, h, (x, y) => inPoly(vs, x + 0.5, y + 0.5), (x, y) => {
-      if (stripe && y > h * 0.55 && y < h * 0.8) return ramp3(P.HAZ, (x + y) % 8 < 4 ? 0.9 : 0.1, x, y);
+      if (stripe && y > h * 0.55 && y < h * 0.8) return ramp2(P.HAZ, (x + y) % 8 < 4 ? 0.9 : 0.1, x, y);
       if (x % seam === 0) return P.FR[1];
       if (x % seam === 2 && y % 4 === 2) return P.S[5];
-      return ramp3(P.FR.slice(1, 6), 0.75 - y / (h * 1.6) - x / (w * 4), x, y);
+      return ramp2(P.FR.slice(1, 6), 0.75 - y / (h * 1.6) - x / (w * 4), x, y);
     }, P, true, r));
   },
   slab(K, P, r) {
@@ -2944,8 +2378,8 @@ var PARTS = {
       if (y % ribs === 0) return P.FR[1];
       if (y % ribs === 1) return P.FR[5];
       if (x % 5 === 0 && y % ribs === 3) return P.S[5];
-      if (y > h * 0.45 && y < h * 0.58) return ramp3(P.HAZ, (x + y) % 10 < 5 ? 0.9 : 0.15, x, y);
-      return ramp3(P.FR.slice(1, 6), 0.7 - y / (h * 1.5), x, y);
+      if (y > h * 0.45 && y < h * 0.58) return ramp2(P.HAZ, (x + y) % 10 < 5 ? 0.9 : 0.15, x, y);
+      return ramp2(P.FR.slice(1, 6), 0.7 - y / (h * 1.5), x, y);
     }, P, true, r));
   },
   girder(K, P, r) {
@@ -2965,7 +2399,7 @@ var PARTS = {
     return sprite(K, w, h, (x, y) => {
       if (x < 9) {
         if (y < 1 || y > 8) return null;
-        return ramp3(P.S.slice(1, 6), 0.8 - y / 10 - (x === 8 ? 0.4 : 0), x, y);
+        return ramp2(P.S.slice(1, 6), 0.8 - y / 10 - (x === 8 ? 0.4 : 0), x, y);
       }
       if (y < 3 || y > 6) return x > w - 3 && (y === 2 || y === 7) ? P.S[3] : null;
       if (x >= w - 2) return P.S[0];
@@ -2978,8 +2412,8 @@ var PARTS = {
       const u = x / w, half = h / 2 * (1 - u * u * 0.85);
       return Math.abs(y - h / 2) < half && !(x < 4 && y * 5 % 7 < 3);
     }, (x, y) => {
-      if (Math.abs(x - w * 0.55) < 2) return ramp3(P.HAZ, 0.8, x, y);
-      return ramp3(P.FR.slice(1, 7), 0.85 - y / h * 0.8, x, y);
+      if (Math.abs(x - w * 0.55) < 2) return ramp2(P.HAZ, 0.8, x, y);
+      return ramp2(P.FR.slice(1, 7), 0.85 - y / h * 0.8, x, y);
     }, P, true, r));
   },
   pod(K, P, r) {
@@ -2989,7 +2423,7 @@ var PARTS = {
       if (e > 1) return null;
       if (x < 4) return e < 0.6 ? x < 2 ? HOT : [255, 236, 170] : P.H[2];
       if (x % 7 === 0) return P.FR[1];
-      return ramp3(P.FR.slice(1, 6), 0.85 - e * 0.5 - (y > 6 ? 0.3 : 0), x, y);
+      return ramp2(P.FR.slice(1, 6), 0.85 - e * 0.5 - (y > 6 ? 0.3 : 0), x, y);
     });
   },
   dish(K, P, r) {
@@ -3000,7 +2434,7 @@ var PARTS = {
       if (d > 6) return P.S[5];
       if (d < 1.2) return P.S[6];
       if (Math.abs(x - y) < 0.6 || Math.abs(x + y - 14) < 0.6) return P.S[2];
-      return ramp3(P.S.slice(1, 5), 0.7 - (x + y) / 30, x, y);
+      return ramp2(P.S.slice(1, 5), 0.7 - (x + y) / 30, x, y);
     });
   },
   // the rest of her, which the cockpit never shows: what was behind us, thrown past when she goes
@@ -3009,9 +2443,9 @@ var PARTS = {
     return sprite(K, w, h, (x, y) => {
       const e = Math.abs(y - (h - 1) / 2) / (h / 2), end = Math.min(x, w - 1 - x);
       if (e > 1 || end < 2 && e > 0.75) return null;
-      if (Math.abs(x - haz) < 2) return ramp3(P.HAZ, y >> 1 & 1 ? 0.9 : 0.1, x, y);
+      if (Math.abs(x - haz) < 2) return ramp2(P.HAZ, y >> 1 & 1 ? 0.9 : 0.1, x, y);
       if (x % band === 0) return P.S[1];
-      return ramp3(P.S.slice(1, 7), 0.92 - e * 0.55 - (y > h / 2 ? 0.25 : 0) - (end < 2 ? 0.2 : 0), x, y);
+      return ramp2(P.S.slice(1, 7), 0.92 - e * 0.55 - (y > h / 2 ? 0.25 : 0) - (end < 2 ? 0.2 : 0), x, y);
     });
   },
   crate(K, P, r) {
@@ -3021,8 +2455,8 @@ var PARTS = {
       if (x === w - 1 || y === h - 1) return P.H[1];
       if (x === 1 || y === 1 || x === w - 2 || y === h - 2) return P.FR[2];
       if (Math.abs(x * h - y * w) < w || Math.abs((w - x) * h - y * w) < w) return P.FR[2];
-      if (st && y > h * 0.4 && y < h * 0.6) return ramp3(P.HAZ, (x + y) % 6 < 3 ? 0.9 : 0.1, x, y);
-      return ramp3(P.FR.slice(2, 6), 0.7 - y / (h * 2), x, y);
+      if (st && y > h * 0.4 && y < h * 0.6) return ramp2(P.HAZ, (x + y) % 6 < 3 ? 0.9 : 0.1, x, y);
+      return ramp2(P.FR.slice(2, 6), 0.7 - y / (h * 2), x, y);
     });
   },
   engine(K, P, r) {
@@ -3032,7 +2466,7 @@ var PARTS = {
         if (y < 2 || y > h - 3) return x % 6 < 3 ? P.S[3] : null;
         if (x % 5 === 0) return P.H[2];
         if (y === 2) return P.S[5];
-        return ramp3(P.S.slice(1, 5), 0.75 - y / h * 0.6, x, y);
+        return ramp2(P.S.slice(1, 5), 0.75 - y / h * 0.6, x, y);
       }
       const u = (x - bw) / 10, half = 4 + u * 5;
       if (Math.abs(y - h / 2) > half) return null;
@@ -3044,7 +2478,7 @@ var PARTS = {
   fins(K, P, r) {
     const w = 24 + (r() * 10 | 0), h = 13 + (r() * 5 | 0);
     return sprite(K, w, h, (x, y) => {
-      if (y < 3) return y === 0 ? P.S[6] : ramp3(P.S.slice(2, 6), 0.6, x, y);
+      if (y < 3) return y === 0 ? P.S[6] : ramp2(P.S.slice(2, 6), 0.6, x, y);
       if (x % 3 === 2) return null;
       if ((x * 7 + y) % 11 === 0 && y > h - 4) return null;
       return x % 3 === 0 ? P.S[5] : P.S[2];
@@ -3067,7 +2501,7 @@ var PARTS = {
       if (d > R || d < R - 4 || y > R) return null;
       const a = Math.atan2(y - R, x - R);
       if (d > R - 3 && d < R - 1 && Math.round(a * 6) % 2 === 0 && (x + y) % 4 === 0) return P.H[1];
-      return d > R - 1.2 ? P.FR[5] : ramp3(P.FR.slice(1, 5), 0.6 - (R - d) / 8, x, y);
+      return d > R - 1.2 ? P.FR[5] : ramp2(P.FR.slice(1, 5), 0.6 - (R - d) / 8, x, y);
     });
   },
   core(K, P, r) {
@@ -3083,7 +2517,7 @@ var PARTS = {
   // the reactor's heart, still glowing
   bit(K, P, r) {
     const w = 3 + (r() * 5 | 0), h = 2 + (r() * 4 | 0), vs = torn(r, w, h, 6, 0.5), hot = r() < 0.4;
-    return sprite(K, w, h, (x, y) => inPoly(vs, x + 0.5, y + 0.5) || x === w >> 1 && y === h >> 1 ? hot && r() < 0.5 ? HOT : ramp3(P.FR.slice(1, 6), 0.6 - y / h * 0.5, x, y) : null);
+    return sprite(K, w, h, (x, y) => inPoly(vs, x + 0.5, y + 0.5) || x === w >> 1 && y === h >> 1 ? hot && r() < 0.5 ? HOT : ramp2(P.FR.slice(1, 6), 0.6 - y / h * 0.5, x, y) : null);
   }
 };
 function fadeTiles(K) {
@@ -3097,7 +2531,7 @@ function createAnnihilation(K) {
   let tiles = C.tiles;
   const rnd = K.rnd, vx = K.vx;
   const toScreen = (o) => [VPX + o.X / o.z, VPY + o.Y / o.z];
-  const kit = createBlasts({ envKey: K.envKey, canvasOf: K.canvasOf, emit: K.emit, calm: K.calm }, (x, y, str, reach, flav, layer3) => A && kick(x, y, str, reach, flav, layer3));
+  const kit = createBlasts({ envKey: K.envKey, canvasOf: K.canvasOf, emit: K.emit, calm: K.calm }, (x, y, str, reach, flav, layer2) => A && kick(x, y, str, reach, flav, layer2));
   const seed = () => rnd() * 4294967296 >>> 0;
   function start(o = {}) {
     if (A) return A.kind;
@@ -3287,8 +2721,8 @@ function createAnnihilation(K) {
       add("fuel", x - s * (110 + rnd() * 40), y + (rnd() - 0.5) * 80, { R: 32, flav: "oil", delay: 12 + rnd() * 10 });
     }
   }
-  function kick(x, y, str, reach, flav, layer3) {
-    if (layer3 === "in" && A.pieces) for (const p of A.pieces) {
+  function kick(x, y, str, reach, flav, layer2) {
+    if (layer2 === "in" && A.pieces) for (const p of A.pieces) {
       const dx = p.x - x, dy = p.y - y, d = hyp(dx, dy) || 1;
       if (d > reach) continue;
       const k = str * (1 - d / reach) * (p.cls === "stay" ? 0.35 : 1) * 1.4;
@@ -4003,13 +3437,13 @@ function createCockpit(o = {}) {
       if (Y < by0) by0 = Y;
       if (Y > by1) by1 = Y;
     }
-    const e = Math.ceil(sc) + 1, N = 2 * e + 3, x0 = Math.round(p.x), y0 = Math.round(p.y), flat = Math.abs(Math.cos(p.a * 1.7)), sa = Math.sin(p.a), ca = Math.cos(p.a);
+    const e = Math.ceil(sc) + 1, N = 2 * e + 3, x0 = Math.round(p.x), y0 = Math.round(p.y), flat2 = Math.abs(Math.cos(p.a * 1.7)), sa = Math.sin(p.a), ca = Math.cos(p.a);
     const g = N * N <= chunkG.length ? chunkG : new Uint8Array(N * N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const di = i - e - 1, dj = j - e - 1;
       let c = false;
       const x = x0 + di + 0.5, y = y0 + dj + 0.5;
-      if (x >= bx0 && x <= bx1 && y >= by0 && y <= by1 && (flat >= 0.25 || Math.abs(di * sa - dj * ca) <= 0.8)) {
+      if (x >= bx0 && x <= bx1 && y >= by0 && y <= by1 && (flat2 >= 0.25 || Math.abs(di * sa - dj * ca) <= 0.8)) {
         for (let a = 0, b = nv - 1; a < nv; b = a++) {
           const xi = vxs[a], yi = vys[a], xj = vxs[b], yj = vys[b];
           if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
@@ -4031,7 +3465,7 @@ function createCockpit(o = {}) {
         vx.fillRect(x0 + i - e - 1, y0 + j - e - 1, 1, 1);
       }
     };
-    vx.globalAlpha = 0.45 + 0.35 * flat;
+    vx.globalAlpha = 0.45 + 0.35 * flat2;
     pass(0, "#a8c0e4");
     vx.globalAlpha = 1;
     pass(1, "#4a5a7a");
@@ -4121,11 +3555,11 @@ function createCockpit(o = {}) {
     return x >= 0 && y >= 0 && x < W && y < H && pane[y * W + x] < 0;
   };
   const paneAt = (x, y) => glassAt(x, y) ? pane[(y | 0) * W + (x | 0)] : -1;
-  const layer3 = () => {
+  const layer2 = () => {
     const c = canvasOf();
     return { img: imageData(), c, x: c.getContext("2d"), dirty: false, ink: false, part: false, x0: W, y0: H, x1: -1, y1: -1 };
   };
-  const L = { glass: layer3(), fluid: layer3(), frame: layer3(), burn: layer3(), screen: layer3() };
+  const L = { glass: layer2(), fluid: layer2(), frame: layer2(), burn: layer2(), screen: layer2() };
   const px32 = (l) => l.u32 || (l.u32 = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, W * H));
   function put(lay, x, y, c) {
     x |= 0;
@@ -6663,11 +6097,11 @@ function createCockpit(o = {}) {
   }, calm: () => calm });
   const hbOn = o.hitBlasts !== false;
   let hbLast = -99;
-  function heavyBlast(recipe, x, y, R2, flav, layer4, dir) {
+  function heavyBlast(recipe, x, y, R2, flav, layer3, dir) {
     if (!hbOn || AN.active || HB.count >= HB_MAX || frame - hbLast < HB_GAP) return null;
     hbLast = frame;
-    const B = HB.add(recipe, x, y, { R: R2, flav, layer: layer4, dir, quiet: true });
-    emit("blast", { x: B.x, y: B.y, recipe, flavour: B.flav, size: +(B.R / 24).toFixed(2), outside: layer4 === "out" });
+    const B = HB.add(recipe, x, y, { R: R2, flav, layer: layer3, dir, quiet: true });
+    emit("blast", { x: B.x, y: B.y, recipe, flavour: B.flav, size: +(B.R / 24).toFixed(2), outside: layer3 === "out" });
     return B;
   }
   function hitBlast(type, x, y, angle) {
@@ -6971,16 +6405,16 @@ function createCockpit(o = {}) {
 }
 
 // src/popout.js
-var LV3 = [-0.55, -0.83];
+var LV2 = [-0.55, -0.83];
 var INSET = 4;
 var OUT = 4;
 var SHADOW = 3;
 var hex2 = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-var dz6 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+var dz5 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
 var pick2 = (r, t, x, y) => {
   t = Math.max(0, Math.min(1, t)) * (r.length - 1);
   const b = Math.floor(t);
-  return r[Math.min(r.length - 1, b + (dz6(x, y) < t - b ? 1 : 0))];
+  return r[Math.min(r.length - 1, b + (dz5(x, y) < t - b ? 1 : 0))];
 };
 function createPopout(o = {}) {
   const env = o.env || { createCanvas: (w, h) => {
@@ -7014,12 +6448,12 @@ function createPopout(o = {}) {
     const G = OUT + INSET, scr = (px, py) => px >= G && px < w - G && py >= G && py < h - G;
     for (let py = 0; py < ch; py++) for (let px = 0; px < cw; px++) {
       if (sd(px, py) <= 0) continue;
-      if (sd(px - SHADOW + 1, py - SHADOW + 1) <= 0 && dz6(px, py) < 0.6) set(px, py, P.H[0]);
+      if (sd(px - SHADOW + 1, py - SHADOW + 1) <= 0 && dz5(px, py) < 0.6) set(px, py, P.H[0]);
     }
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
       const s = sd(px, py);
       if (s > 0) continue;
-      const nx = sd(px + 1, py) - sd(px - 1, py), ny = sd(px, py + 1) - sd(px, py - 1), l = Math.hypot(nx, ny) || 1, lit = -(nx / l * LV3[0] + ny / l * LV3[1]);
+      const nx = sd(px + 1, py) - sd(px - 1, py), ny = sd(px, py + 1) - sd(px, py - 1), l = Math.hypot(nx, ny) || 1, lit = -(nx / l * LV2[0] + ny / l * LV2[1]);
       if (s > -1.2) set(px, py, P.H[0]);
       else if (s > -3.2) set(px, py, P.B[lit > 0.35 ? 6 : lit > -0.35 ? 4 : 2]);
       else if (scr(px, py)) set(px, py, [4, 6, 10]);
@@ -7079,7 +6513,7 @@ function createPopout(o = {}) {
       if (o.glare !== false) sx.fillStyle = "#cfe0f0";
       if (o.glare !== false) for (let k = 0; k < s.h * 0.6; k++) for (let j = 0; j < 4; j++) {
         const gx = s.x + s.w - 18 - k + j, gy = s.y + k;
-        if (gx > s.x && dz6(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1);
+        if (gx > s.x && dz5(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1);
       }
       sx.fillStyle = n >> 4 & 1 ? "#7dffa0" : "#1f5a34";
       sx.fillRect(m.x + m.w - 10, m.y + m.h + 1, 3, 1);
@@ -7121,38 +6555,480 @@ function dark(ctx, x, y, w, h, e) {
   if (e >= 1) return;
   const a = (1 - e) * 0.8;
   ctx.fillStyle = "#03030a";
-  for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) if (dz6(px, py) < a) ctx.fillRect(px, py, 1, 1);
+  for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) if (dz5(px, py) < a) ctx.fillRect(px, py, 1, 1);
+}
+
+// src/bay.js
+var FLOOR = 236;
+var GROUND = 250;
+var TERM_X = 26;
+var MAN_X = 31;
+var LIFT_W = 20;
+var LAMPS = [70, 200, 330];
+var LAMPC = "255,226,162";
+var DECK = ["#05060a", "#0b0d13", "#12151d", "#1a1e28", "#242a36", "#313847", "#454e60", "#6a748a"];
+var HZ = ["#c8961e", "#141008"];
+var hexA = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+var DK = DECK.map(hexA);
+var hash = (a, b) => {
+  let h = a * 374761393 + b * 668265263 | 0;
+  h = (h ^ h >>> 13) * 1274126177;
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+};
+var mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
+var flat = (r, t) => r[Math.max(0, Math.min(r.length - 1, Math.round(Math.max(0, Math.min(1, t)) * (r.length - 1))))];
+function paintBay(L) {
+  let seed = 91;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const WALL = DK.slice(1, 5), DK0 = DK.slice(0, 5);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) L.set(x, y, y < FLOOR ? flat(WALL, 0.2 + y / 560 - Math.abs(x - 200) / 1600) : flat(DK0, 0.6 - (y - FLOOR) / 150));
+  for (let y = 40; y < FLOOR; y += 48) for (let x = 0; x < W; x++) {
+    L.set(x, y, DK[0]);
+    L.set(x, y + 1, DK[4]);
+  }
+  for (let x = 0; x < W; x += 64) for (let y = 0; y < FLOOR; y++) if (y % 48 > 1) L.set(x + (y / 48 | 0) * 9, y, DK[1]);
+  for (const gx of [20, 120, 280, 380]) for (let y = 0; y < FLOOR; y++) for (let i = 0; i < 12; i++) L.set(gx - 6 + i, y, i === 0 || i === 11 ? DK[0] : flat(DK.slice(2, 7), 0.9 - i / 14));
+  for (const gx of [20, 120, 280, 380]) for (let y = 10; y < FLOOR; y += 22) {
+    L.set(gx, y, DK[6]);
+    L.set(gx + 1, y + 1, DK[0]);
+  }
+  for (const lx of LAMPS) for (let i = -12; i < 12; i++) {
+    L.set(lx + i, 7, DK[0]);
+    L.set(lx + i, 8, DK[5]);
+    L.set(lx + i, 10, [230, 200, 140]);
+    L.set(lx + i, 11, DK[0]);
+  }
+  for (let x = 0; x < W; x++) {
+    L.set(x, 111, DK[0]);
+    L.set(x, 112, DK[6]);
+    L.set(x, 113, DK[4]);
+    L.set(x, 114, DK[0]);
+  }
+  for (let x = 8; x < W; x += 52) for (let j = 0; j < 8; j++) {
+    L.set(x + j, 115 + j, DK[0]);
+    L.set(x + j, 114 + j, DK[3]);
+  }
+  for (let y = 56; y < 84; y++) for (let x = 136; x < 264; x++) L.set(x, y, y === 56 || y === 83 || x === 136 || x === 263 ? DK[0] : y === 57 ? DK[6] : DK[3]);
+  for (let x = 0; x < W; x++) {
+    L.set(x, 196, DK[0]);
+    L.set(x, 197, DK[6]);
+    L.set(x, 198, DK[4]);
+    L.set(x, 199, DK[3]);
+    L.set(x, 200, DK[0]);
+    if (x % 46 === 0) for (let j = 195; j < 202; j++) {
+      L.set(x, j, DK[0]);
+      L.set(x + 1, j, DK[5]);
+    }
+  }
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) L.set(306 + i, 190 + j, i === 0 || j === 0 ? DK[0] : [150, 40, 28]);
+  const box = (x, y, w, h, c0, c1) => {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) L.set(x + i, y + j, i === 0 || j === 0 || i === w - 1 || j === h - 1 ? DK[0] : j === 1 ? c1 : (j + i * 3) % 11 === 0 ? DK[0] : c0);
+  };
+  box(2, 218, 20, 18, [58, 74, 62], [92, 116, 98]);
+  box(4, 204, 16, 14, [74, 66, 44], [112, 100, 68]);
+  box(372, 222, 24, 14, [58, 74, 62], [92, 116, 98]);
+  for (const dx of [356, 364]) for (let j = 0; j < 14; j++) for (let i = 0; i < 7; i++) L.set(dx + i, 222 + j, i === 0 || i === 6 ? DK[0] : j % 5 === 0 ? DK[1] : [44, 70, 120]);
+  for (let x = 0; x < W; x++) {
+    L.set(x, FLOOR, DK[6]);
+    L.set(x, FLOOR + 1, DK[0]);
+    for (let y = FLOOR + 2; y < FLOOR + 6; y++) L.set(x, y, (x + y) % 14 < 7 ? [200, 150, 40] : DK[0]);
+  }
+  for (let x = 0; x < W; x += 40) for (let y = FLOOR + 6; y < H; y++) L.set(x + Math.round((y - FLOOR) * (x - 200) / 300), y, DK[0]);
+  for (let x = 0; x < W; x++) if ((x >> 3 & 1) === 0) L.set(x, GROUND + 4, DK[3]);
+  for (let i = 0; i < 180; i++) {
+    const x = rnd() * W | 0, y = rnd() * H | 0, c = L.get(x, y);
+    if (c && c !== DK[0]) L.set(x, y, DK[rnd() < 0.5 ? 1 : 3]);
+  }
+  for (const gx of [20, 380]) for (const y of [60, 150]) {
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) L.set(gx - 3 + i, y + j, i === 0 || i === 5 || j === 0 || j === 3 ? DK[0] : [70, 20, 14]);
+  }
+}
+function oval(env, rx, ry, col) {
+  const c = env.createCanvas(rx * 2 + 2, ry * 2 + 2), x = c.getContext("2d");
+  for (let yy = -ry; yy <= ry; yy++) {
+    const tt = 1 - (yy / ry) ** 2;
+    if (tt <= 0) continue;
+    const hw = rx * Math.sqrt(tt);
+    for (const [k, m] of [[1, 0.35], [0.7, 0.35], [0.4, 0.4]]) {
+      x.fillStyle = "rgba(" + col + "," + m + ")";
+      x.fillRect(Math.round(rx + 1 - hw * k), ry + 1 + yy, Math.round(hw * k * 2), 1);
+    }
+  }
+  return c;
+}
+function createBay(env, person) {
+  const ovals = {}, ov = (rx, ry, col) => ovals[rx + "," + ry + "," + col] || (ovals[rx + "," + ry + "," + col] = oval(env, rx, ry, col));
+  const glow = (c, cx, cy, rx, ry, col, a) => {
+    if (a <= 4e-3) return;
+    c.globalAlpha = Math.min(1, a);
+    c.drawImage(ov(rx, ry, col), Math.round(cx - rx - 1), Math.round(cy - ry - 1));
+    c.globalAlpha = 1;
+  };
+  const cone = (() => {
+    const c = env.createCanvas(200, FLOOR + 10), x = c.getContext("2d"), ly = 7, y1 = FLOOR + 8, n = y1 - ly - 5;
+    for (let y = ly + 5; y < y1; y++) {
+      const f = (y - ly - 5) / n, hw = 12 + (y - ly) * 0.42, a = 0.12 * (1 - f) + 0.02;
+      x.fillStyle = "rgba(" + LAMPC + "," + a.toFixed(3) + ")";
+      x.fillRect(Math.round(100 - hw), y, Math.round(hw * 2), 1);
+      x.fillStyle = "rgba(" + LAMPC + "," + (a * 0.8).toFixed(3) + ")";
+      x.fillRect(Math.round(100 - hw * 0.5), y, Math.round(hw), 1);
+    }
+    return c;
+  })();
+  const level = (i, t) => {
+    const ph = Math.floor(t * 14 + i * 31);
+    if (i === 2 && (ph % 53 === 3 || ph % 53 === 5 || ph % 53 === 6)) return 0.35;
+    return 0.9 + 0.1 * Math.sin(t * 1.3 + i * 2.1);
+  };
+  const R = (c, col, x, y, w = 1, h = 1) => {
+    c.fillStyle = col;
+    c.fillRect(Math.round(x), Math.round(y), w, h);
+  };
+  const who = (c, id, x, y, pose) => {
+    if (person) person(c, id, Math.round(x), Math.round(y), pose);
+  };
+  let arc = null;
+  const B = {
+    /** Behind her: the control room, the gallery and its crew, the lamps' cones, a hoist, steam, the warning lamps. */
+    back(c, t) {
+      R(c, "#3a2e1c", 138, 60, 124, 18);
+      for (let i = 0; i < 5; i++) {
+        const sx = 142 + i * 24, on2 = Math.floor(t * (0.7 + i * 0.3) + i) % 3;
+        R(c, "#0a1a14", sx, 63, 12, 7);
+        R(c, ["#5aff8a", "#58c8ff", "#ffb040"][(i + on2) % 3], sx + 1, 64 + on2, 10 - on2 * 2, 1);
+        R(c, "#1e7a40", sx + 1, 68, 4 + (on2 * 3 + i) % 6, 1);
+      }
+      {
+        const ox = 200 + Math.sin(t * 0.35) * 40 + Math.sin(t * 0.9) * 6, walking = Math.abs(Math.cos(t * 0.35)) > 0.3;
+        c.save();
+        c.beginPath();
+        c.rect(138, 60, 124, 18);
+        c.clip();
+        who(c, "crew4", ox, 84, { facing: walking ? Math.cos(t * 0.35) > 0 ? "right" : "left" : "front", walk: walking ? t * 1.8 % 1 : null });
+        c.restore();
+      }
+      for (const x of [138, 168, 199, 230, 261]) R(c, "#05060a", x, 60, 1, 18);
+      {
+        const span = 220, ph = t * 12 % (span * 2), x = 70 + (ph < span ? ph : span * 2 - ph);
+        who(c, "crew0", x, 111, { facing: ph < span ? "right" : "left", walk: t * 1.8 % 1 });
+        who(c, "crew1", 344 + Math.round(Math.sin(t * 0.5)), 111, { facing: "front", walk: null });
+      }
+      for (let x = 0; x < W; x += 7) R(c, "#242a36", x, 101, 1, 10);
+      R(c, "#454e60", 0, 100, W, 1);
+      LAMPS.forEach((lx, i) => {
+        const lv = level(i, t);
+        c.globalAlpha = lv;
+        c.drawImage(cone, lx - 100, 0);
+        c.globalAlpha = 1;
+        R(c, lv < 0.6 ? "#8a6a3a" : "#fff2c8", lx - 12, 9, 24, 1);
+      });
+      glow(c, 200, 70, 70, 16, "90,255,150", 0.08 + 0.03 * Math.sin(t * 2.2));
+      {
+        const hx = 352, sw = Math.sin(t * 1.1) * 3;
+        R(c, "#05060a", hx - 5, 12, 11, 4);
+        R(c, "#454e60", hx - 4, 13, 9, 1);
+        for (let y = 16; y < 84; y += 2) R(c, y % 4 ? "#454e60" : "#1a1e28", hx + sw * (y - 16) / 68, y, 1, 2);
+        const bx = hx + sw;
+        R(c, "#05060a", bx - 3, 84, 7, 5);
+        R(c, "#c8961e", bx - 2, 85, 5, 3);
+        R(c, "#454e60", bx, 89, 1, 4);
+        R(c, "#454e60", bx - 2, 92, 3, 1);
+      }
+      {
+        const s = (t + 1.5) % 5.5;
+        if (s < 2.2) for (let n = 0; n < 6; n++) {
+          const a = s - n * 0.12;
+          if (a < 0) continue;
+          const px = 308 + Math.sin(n * 2.1 + a * 2) * (2 + a * 4), py = 190 - a * 22, r = 1.5 + a * 3.5;
+          c.globalAlpha = Math.max(0, 0.5 * (1 - a / 2.2));
+          c.fillStyle = "#aab4c4";
+          c.beginPath();
+          c.arc(px, py, r, 0, 6.283);
+          c.fill();
+          c.globalAlpha = 1;
+        }
+      }
+      for (const [gx, o] of [[20, 0], [380, 1]]) for (const y of [60, 150]) {
+        const lit = (t + o + (y > 100 ? 0.5 : 0)) % 2 < 1;
+        R(c, lit ? "#ff5a30" : "#46140c", gx - 2, y + 1, 4, 2);
+        if (lit) R(c, "#ffd0b0", gx - 1, y + 1, 2, 1);
+      }
+    },
+    /** Her own lights: red on her tail, green at her nose, a strobe under her; her engines only when eng > 0 (never at the dock). */
+    lamps(c, A, ox, t, eng = 0) {
+      const lamp = (x, y, core, halo, lit) => {
+        if (!lit) {
+          R(c, halo, ox + x - 1, y - 1, 3, 3);
+          return;
+        }
+        R(c, core, ox + x - 1, y - 1, 3, 3);
+        R(c, "#ffffff", ox + x, y);
+        glow(c, ox + x, y, 6, 6, halo === "#b02414" ? "255,74,48" : halo === "#1a9a44" ? "90,255,138" : "200,220,255", 0.5);
+      };
+      if (A.tail) lamp(A.tail[0], A.tail[1], "#ff4a30", "#b02414", t % 1.2 < 0.5);
+      if (A.nose) lamp(A.nose[0], A.nose[1], "#5aff8a", "#1a9a44", (t + 0.6) % 1.2 < 0.5);
+      const st = t % 1.6;
+      if (A.belly && (st < 0.08 || st > 0.16 && st < 0.24)) lamp(A.belly[0], A.belly[1], "#ffffff", "#8aa8d8", true);
+      if (eng > 0) for (const [ex, ey] of A.engines || []) {
+        const f = (Math.sin(t * 23 + ey) + 1) / 2;
+        for (let i = 0; i < 16; i++) for (let j = -3; j <= 3; j++) {
+          const a = eng * (1 - i / (10 + f * 5)) * (1 - Math.abs(j) / 4);
+          if (a > 0.15) R(c, a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a", ox + ex - i, ey + j);
+        }
+        glow(c, ox + ex - 10, ey, 22, 8, "120,196,255", 0.35 * eng);
+        glow(c, ox + ex - 14, FLOOR + 4, 34, 5, "120,196,255", 0.25 * eng);
+      }
+    },
+    /** The bay's terminal: a short post with a slanted head and a lit screen (which ship is picked: n of count). The pilot stands in front with his back to us and hides most of it. */
+    terminal(c, t, n, count, busy) {
+      const x = TERM_X, y = GROUND - 1;
+      R(c, DECK[0], x - 2, y + 1, 16, 2);
+      R(c, DECK[0], x, y - 1, 10, 2);
+      R(c, DECK[5], x + 1, y - 1, 8, 1);
+      R(c, DECK[0], x + 3, y - 12, 4, 11);
+      R(c, DECK[4], x + 4, y - 12, 2, 11);
+      R(c, DECK[6], x + 4, y - 12, 1, 11);
+      R(c, DECK[0], x - 2, y - 21, 14, 10);
+      R(c, DECK[5], x - 1, y - 20, 12, 8);
+      R(c, DECK[7], x - 1, y - 20, 12, 1);
+      R(c, "#06140c", x, y - 19, 10, 5);
+      R(c, busy && Math.floor(t * 10) % 2 ? "#d8ffe0" : "#5aff8a", x + 1, y - 18, 8, 1);
+      for (let i = 0; i < count; i++) R(c, i === n ? "#d8ffe0" : "#1e7a40", x + 1 + i * 2, y - 16, 1, 2);
+      R(c, Math.floor(t * 2) % 2 ? "#ffc030" : "#6a4810", x + 9, y - 12, 1, 1);
+    },
+    /** The lift: a base on the deck in front of her door, a piston and guide rods, a platform with a rail. x: its left edge; top: the platform's deck (where soles stand). */
+    lift(c, x, top, moving, t) {
+      const w = LIFT_W, by = GROUND + 1, gap = by - 3 - (top + 2);
+      R(c, DECK[0], x - 1, by - 3, w + 2, 4);
+      R(c, DECK[5], x, by - 2, w, 2);
+      R(c, DECK[7], x, by - 2, w, 1);
+      for (let i = 0; i < w; i++) if (i >> 1 & 1) R(c, HZ[0], x + i, by - 1, 1, 1);
+      if (gap > 0) {
+        for (const gx of [x + 2, x + w - 4]) {
+          R(c, DECK[0], gx, top + 2, 2, gap);
+          R(c, DECK[6], gx, top + 2, 1, gap);
+        }
+        const sl = Math.min(gap, 8);
+        R(c, DECK[0], x + w / 2 - 3, by - 3 - sl, 6, sl);
+        R(c, DECK[4], x + w / 2 - 2, by - 3 - sl, 4, sl);
+        if (gap > 8) {
+          R(c, "#aab8c8", x + w / 2 - 1, top + 2, 2, gap - 8);
+          R(c, "#e6f0fa", x + w / 2 - 1, top + 2, 1, gap - 8);
+        }
+      }
+      R(c, DECK[0], x - 1, top, w + 2, 3);
+      R(c, DECK[6], x, top, w, 1);
+      R(c, DECK[4], x, top + 1, w, 1);
+      for (let i = 0; i < w; i++) if (i + 1 >> 1 & 1) R(c, HZ[0], x + i, top + 2, 1, 1);
+      R(c, DECK[0], x, top - 9, 1, 9);
+      R(c, DECK[0], x, top - 9, 7, 1);
+      R(c, DECK[6], x, top - 8, 1, 8);
+      R(c, DECK[5], x + 1, top - 5, 6, 1);
+      if (moving && Math.floor(t * 6) % 2) {
+        R(c, "#ffc030", x - 1, top - 11, 2, 2);
+        glow(c, x, top - 10, 8, 6, "255,192,48", 0.4);
+      }
+    },
+    /** In front: a welder at her forward leg (wx), two crew talking, one going through the crates, a deck tug crossing. */
+    front(c, t, wx) {
+      {
+        const burst = t % 3.4 < 2.1, on2 = burst && hash(Math.floor(t * 18), 3) > 0.35;
+        arc = on2 ? [wx + 5, GROUND - 6] : null;
+        who(c, "crew2", wx, GROUND, { facing: "right", walk: null, act: "weld" });
+        if (on2) {
+          const [ax, ay] = arc;
+          R(c, "#ffffff", ax - 1, ay - 1, 2, 2);
+          for (let n = 0; n < 7; n++) {
+            const a = hash(Math.floor(t * 18), n + 9) * 3.14, d = 2 + hash(Math.floor(t * 18), n + 40) * 9;
+            R(c, n % 3 ? "#ffd070" : "#ffffff", ax + Math.cos(a) * d, ay - Math.sin(a) * d * 0.7 + d * d * 0.03);
+          }
+        }
+      }
+      who(c, "crew0b", 336, GROUND + 3, { facing: "right", walk: null, act: "chat", bob: Math.floor(t * 1.6) % 2 });
+      who(c, "crew1b", 346, GROUND + 3, { facing: "left", walk: null, act: "chat", bob: Math.floor(t * 1.6 + 1) % 2 });
+      who(c, "crew3", 14, GROUND - 14, { facing: "back", walk: null, act: "search", bob: Math.floor(t * 1.3) % 2 });
+      {
+        const x = (t * 30 + 300) % 640 - 120, y = H - 16, bob = Math.floor(t * 8) % 2;
+        R(c, "#05060a", x, y + 3, 26, 8);
+        R(c, "#c8961e", x + 1, y + 4, 24, 6);
+        R(c, "#f2c040", x + 1, y + 4, 24, 1);
+        for (let i = 2; i < 24; i += 6) R(c, "#141008", x + i, y + 7, 3, 2);
+        R(c, "#05060a", x + 17, y - 4, 9, 8);
+        R(c, "#313847", x + 18, y - 3, 7, 6);
+        R(c, "#58c8ff", x + 19, y - 2, 4, 3);
+        R(c, "#05060a", x + 1, y - 5, 14, 9);
+        R(c, "#4e6258", x + 2, y - 4, 12, 7);
+        R(c, "#aa3c28", x + 2, y - 1, 12, 1);
+        for (const ux of [x + 4, x + 20]) {
+          R(c, "#05060a", ux - 2, y + 9, 5, 4);
+          R(c, "#454e60", ux - 1 + bob, y + 10, 2, 2);
+        }
+        const lit = Math.floor(t * 4) % 2;
+        R(c, lit ? "#ffc030" : "#6a4810", x + 20, y - 6, 2, 2);
+        if (lit) glow(c, x + 21, y - 5, 7, 6, "255,192,48", 0.45);
+      }
+    },
+    /** Over everything: the pools on the deck, dust in the lamps, the warning lamps' red, the terminal's green, the welder's blue, her door's light, the lift's lamp. */
+    over(c, t, st) {
+      LAMPS.forEach((lx, i) => {
+        const lv = level(i, t);
+        glow(c, lx, FLOOR + 22, 80, 14, LAMPC, 0.22 * lv);
+        glow(c, lx, 60, 50, 40, LAMPC, 0.05 * lv);
+        for (let m = 0; m < 12; m++) {
+          const s1 = (m * 2654435761 + i * 977 >>> 0) % 1e3 / 1e3, s2 = (m * 40503 + i * 131 >>> 0) % 997 / 997, n = FLOOR - 20, y = 14 + (s1 * n + t * (3 + s2 * 5)) % n, hw = (12 + y * 0.42) * 0.85, x = lx + (s2 * 2 - 1) * hw + Math.sin(t * 0.9 + m) * 2, tw2 = 0.5 + 0.5 * Math.sin(t * 3 + m * 1.7);
+          c.fillStyle = "rgba(" + LAMPC + "," + (lv * (0.15 + 0.35 * tw2 * (1 - y / n))).toFixed(3) + ")";
+          c.fillRect(Math.round(x), Math.round(y), 1, 1);
+        }
+      });
+      for (const [gx, o] of [[20, 0], [380, 1]]) for (const y of [60, 150]) {
+        const ph = (t + o + (y > 100 ? 0.5 : 0)) % 2, a = ph < 1 ? Math.sin(ph * Math.PI) : 0;
+        glow(c, gx, y + 2, 14, 10, "255,80,40", 0.2 * a);
+      }
+      glow(c, TERM_X + 5, GROUND - 16, 14, 12, "90,255,138", 0.12 + 0.04 * Math.sin(t * 5) + (st.busy ? 0.1 : 0));
+      if (arc) {
+        glow(c, arc[0], arc[1], 12, 9, "150,200,255", 0.3);
+        glow(c, arc[0], GROUND + 2, 14, 3, "150,200,255", 0.25);
+      }
+      if (st.door > 0.02 && st.d) {
+        const d = st.d;
+        glow(c, d.x + d.w / 2, d.y + d.h / 2, Math.round(d.w * 1.5), Math.round(d.h * 0.9), st.light, 0.14 * st.door);
+        glow(c, d.x + d.w / 2 - 4, d.y + d.h + 3, 22, 4, st.light, 0.24 * st.door);
+      }
+    },
+    /** The deck shines a little: a faint mirror of what stands on it. */
+    mirror(c) {
+      const src = c.canvas;
+      for (let r = 0; r < 22; r++) {
+        c.globalAlpha = 0.14 * (1 - r / 22);
+        c.drawImage(src, 0, FLOOR - 1 - r, W, 1, 0, FLOOR + 7 + r, W, 1);
+      }
+      c.globalAlpha = 1;
+    }
+  };
+  return B;
+}
+var doorShape = (type, d) => {
+  const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+  return (x, y, g = 0) => {
+    x += 0.5;
+    y += 0.5;
+    if (type === "iris") return Math.hypot((x - cx) / (d.w / 2 + g), (y - cy) / (d.h / 2 + g)) <= 1;
+    if (type === "double") {
+      const ry = d.y + d.w / 2;
+      return x >= d.x - g && x < d.x + d.w + g && y < d.y + d.h + g && (y >= ry || Math.hypot(x - cx, y - ry) <= d.w / 2 + g);
+    }
+    const r = type === "plug" ? Math.min(6, d.w / 3) + g : 1, qx = Math.max(0, Math.abs(x - cx) - (d.w / 2 + g - r)), qy = Math.max(0, Math.abs(y - cy) - (d.h / 2 + g - r));
+    return Math.hypot(qx, qy) <= r;
+  };
+};
+function openDoor(env, src, d, type, light, D, a, push, puff) {
+  const m = 10, X = d.x - m, Y = d.y - m, w = d.w + m * 2, h = d.h + m * 2, s = src.getContext("2d").getImageData(X, Y, w, h);
+  const oc = env.createCanvas(w, h), ox = oc.getContext("2d"), out = ox.createImageData(w, h), om = ox.createImageData(w, h);
+  out.data.set(s.data);
+  const inDoor = doorShape(type, d), cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+  const get = (x, y) => {
+    x = Math.round(x) - X;
+    y = y - Y;
+    if (x < 0 || y < 0 || x >= w || y >= h) return D;
+    const i = (y * w + x) * 4;
+    return [s.data[i], s.data[i + 1], s.data[i + 2]];
+  };
+  const set = (x, y, v, open) => {
+    const i = ((y - Y) * w + (x - X)) * 4;
+    out.data[i] = v[0];
+    out.data[i + 1] = v[1];
+    out.data[i + 2] = v[2];
+    out.data[i + 3] = 255;
+    if (open) om.data[i + 3] = 255;
+  };
+  const inside = (x, y) => {
+    const u = (x - d.x) / d.w, v = (y - d.y) / d.h;
+    let col = mix(light, D, 0.3 + 0.45 * v);
+    if (v < 0.16 && v > 0.08) col = mix(light, [255, 255, 255], 0.5);
+    if (Math.abs(u - 0.5) < 0.06) col = mix(col, D, 0.45);
+    if (v > 0.84) col = mix(light, D, 0.78);
+    return col;
+  };
+  if (a > 0 || push > 0) for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) {
+    if (!inDoor(x, y)) continue;
+    let v, open = false;
+    if (type === "blast") {
+      const hw = d.w / 2, sx = x < cx ? x + a * hw : x - a * hw;
+      if (x < cx ? sx < cx : sx >= cx) v = get(sx, y);
+      else {
+        v = inside(x, y);
+        open = true;
+      }
+    } else if (type === "plug") {
+      const sx = x + a * (d.w + 1);
+      if (sx < d.x + d.w) {
+        v = mix(get(sx, y), D, 0.3 * push);
+        if (a > 0 && sx > d.x + d.w - 1.5) v = D;
+      } else {
+        v = inside(x, y);
+        open = true;
+      }
+    } else if (type === "iris") {
+      const r = Math.hypot((x + 0.5 - cx) / (d.w / 2), (y + 0.5 - cy) / (d.h / 2)), an = Math.atan2(y - cy, x - cx) + a * 1.6, blade = 0.06 * Math.sin(an * 8);
+      if (r < a * 1.05 + blade) {
+        v = inside(x, y);
+        open = true;
+      } else v = r < a * 1.05 + blade + 0.12 ? D : get(x, y);
+    } else {
+      const k2 = 1 - a * 0.82, left = x < cx, hx = left ? d.x : d.x + d.w - 1, off = Math.abs(x - hx) / k2;
+      if (off < d.w / 2) v = mix(get(left ? hx + off : hx - off, y), D, a * 0.45);
+      else {
+        v = inside(x, y);
+        open = true;
+      }
+    }
+    set(x, y, v, open);
+  }
+  if (puff > 0 && puff < 1.1) for (let q = 0; q < 7; q++) {
+    const an = q * 0.9 + 0.3, px = cx + Math.cos(an) * (d.w / 2 + 1 + puff * 5), py = cy + Math.sin(an) * (d.h / 2 + 1) - puff * 6, r = 1 + puff * 2.5, fade = 1 - puff / 1.1;
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+      const X2 = Math.round(px + i), Y2 = Math.round(py + j), qq = Math.hypot(i, j) / r;
+      if (qq < 1 && X2 >= X && Y2 >= Y && X2 < X + w && Y2 < Y + h && hash(X2 * 7 + q, Y2 + Math.floor(puff * 20)) < (1 - qq) * fade * 0.8) {
+        const k = ((Y2 - Y) * w + (X2 - X)) * 4;
+        const v = mix([out.data[k], out.data[k + 1], out.data[k + 2]], [214, 226, 236], 0.8);
+        set(X2, Y2, v, false);
+      }
+    }
+  }
+  ox.putImageData(out, 0, 0);
+  const oc2 = env.createCanvas(w, h);
+  oc2.getContext("2d").putImageData(om, 0, 0);
+  return { cv: oc, x: X, y: Y, open: oc2 };
 }
 
 // src/entry.js
 var hex3 = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-var dz7 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
-var ramp4 = (r, t, x, y) => {
+var dz6 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+var ramp3 = (r, t, x, y) => {
   t = Math.max(0, Math.min(1, t)) * (r.length - 1);
   const b = Math.floor(t);
-  return r[Math.min(r.length - 1, b + (dz7(x, y) < t - b ? 1 : 0))];
+  return r[Math.min(r.length - 1, b + (dz6(x, y) < t - b ? 1 : 0))];
 };
-var tw2 = (s, sc = 1) => (String(s).length * 4 - 1) * sc;
-var ease2 = (t) => {
+var tw = (s, sc = 1) => (String(s).length * 4 - 1) * sc;
+var ease = (t) => {
   t = Math.max(0, Math.min(1, t));
   return t * t * (3 - 2 * t);
 };
 var css4 = (c) => "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
-var DECK = ["#05060a", "#0b0d13", "#12151d", "#1a1e28", "#242a36", "#313847", "#454e60"].map(hex3);
+var DECK2 = ["#05060a", "#0b0d13", "#12151d", "#1a1e28", "#242a36", "#313847", "#454e60"].map(hex3);
 var X0 = 46;
 var LEN = 300;
-var FLOOR = 236;
+var FLOOR2 = 236;
 var DOOR_U = 0.42;
-var STEPS = 1.8;
 var SHIP_KEYS = () => Object.keys(ENTRY);
 var ENTRY_BUTTONS = { prev: { x: 6, y: 112, w: 30, h: 56 }, next: { x: 364, y: 112, w: 30, h: 56 }, board: { x: 150, y: 258, w: 100, h: 30 } };
 var ENTRY_TIMES = {
-  slide: 0.3,
-  approach: 1,
-  doors: 2.2,
+  slide: 0.6,
+  approach: 3.4,
+  doors: 4,
   inside: 0,
-  // no walk: the door opens, we step in, it goes dark
-  dark: 0.6,
+  // approach: he walks from the terminal to the lift and rides up; doors: her door opens on the ship, he steps in, it shuts, her engines light (both about: the walk follows the deck he crosses)
+  dark: 0.7,
   awake: 1.1
 };
 var on = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -7179,7 +7055,7 @@ var inPoly2 = (P, x, y) => {
   }
   return c;
 };
-function layer2() {
+function layer() {
   const buf = new Array(W * H).fill(null);
   return { buf, set(x, y, c) {
     x |= 0;
@@ -7189,7 +7065,7 @@ function layer2() {
     return x >= 0 && y >= 0 && x < W && y < H ? buf[(y | 0) * W + (x | 0)] : null;
   } };
 }
-function toCanvas2(env, L) {
+function toCanvas(env, L) {
   const c = env.createCanvas(W, H), cx = c.getContext("2d"), im = cx.getImageData(0, 0, W, H);
   for (let i = 0; i < W * H; i++) {
     const v = L.buf[i];
@@ -7206,7 +7082,7 @@ var pal = (k) => {
   const K = KIT_STYLE[k] || KIT_STYLE.cockpit6;
   return { K, H: K.H.map(hex3), FR: K.FR.map(hex3), S: K.S.map(hex3), HAZ: ENTRY[k].haz.map(hex3), paint: hex3(K.paint) };
 };
-var rivet2 = (L, x, y, R) => {
+var rivet = (L, x, y, R) => {
   L.set(x + 1, y, R[0]);
   L.set(x + 1, y + 1, R[0]);
   L.set(x, y + 1, R[0]);
@@ -7215,7 +7091,7 @@ var rivet2 = (L, x, y, R) => {
   L.set(x, y - 1, R[5]);
   L.set(x - 1, y - 1, R[6]);
 };
-var hexBolt2 = (L, x, y, S, D) => {
+var hexBolt = (L, x, y, S, D) => {
   L.set(x - 1, y - 1, S[5]);
   L.set(x, y - 1, S[4]);
   L.set(x + 1, y - 1, S[3]);
@@ -7227,88 +7103,21 @@ var hexBolt2 = (L, x, y, S, D) => {
   L.set(x + 1, y + 1, S[1]);
   L.set(x + 2, y + 2, D);
 };
-var stencil2 = (L, s, x, y, sc, c) => glyphs(String(s), x, y, (px, py) => L.set(px, py, c), sc);
-function paintHangar(L) {
-  let seed = 91;
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) L.set(x, y, y < FLOOR ? ramp4(DECK.slice(1, 5), 0.25 + y / 520 - Math.abs(x - 200) / 1400, x, y) : ramp4(DECK.slice(0, 5), 0.55 - (y - FLOOR) / 160, x, y));
-  for (let y = 40; y < FLOOR; y += 48) for (let x = 0; x < W; x++) {
-    L.set(x, y, DECK[0]);
-    L.set(x, y + 1, DECK[4]);
-  }
-  for (const gx of [20, 120, 280, 380]) for (let y = 0; y < FLOOR; y++) for (let i = 0; i < 12; i++) L.set(gx - 6 + i, y, i === 0 || i === 11 ? DECK[0] : ramp4(DECK.slice(2, 7), 0.9 - i / 14, gx + i, y));
-  for (const gx of [20, 120, 280, 380]) for (let y = 10; y < FLOOR; y += 22) rivet2(L, gx, y, DECK);
-  const WARM2 = [[58, 52, 44], [92, 82, 64], [140, 124, 92], [210, 190, 140]];
-  for (const lx of [70, 200, 330]) {
-    for (let i = -12; i < 12; i++) {
-      L.set(lx + i, 7, DECK[0]);
-      L.set(lx + i, 8, DECK[5]);
-      L.set(lx + i, 9, [255, 240, 200]);
-      L.set(lx + i, 10, [230, 200, 140]);
-      L.set(lx + i, 11, DECK[0]);
-    }
-    for (let y = 12; y < FLOOR; y++) {
-      const w = 12 + (y - 12) * 0.85;
-      for (let x = Math.floor(lx - w); x <= lx + w; x++) {
-        const e = Math.abs(x - lx) / w, a = 0.34 * (1 - (y - 12) / (FLOOR + 30)) * (1 - e * e * e);
-        if (dz7(x, y) < a) {
-          const c = L.get(x, y);
-          if (c) L.set(x, y, a > 0.27 ? WARM2[2] : a > 0.17 ? WARM2[1] : WARM2[0]);
-        }
-      }
-    }
-    for (let y = FLOOR + 2; y < H; y++) for (let x = lx - 70; x < lx + 70; x++) {
-      const q = ((x - lx) / 70) ** 2 + ((y - FLOOR - 22) / 26) ** 2;
-      if (q < 1 && dz7(x, y) < 0.55 * (1 - q)) L.set(x, y, q < 0.3 ? WARM2[1] : WARM2[0]);
-    }
-  }
-  for (let x = 0; x < W; x++) {
-    L.set(x, FLOOR, DECK[6]);
-    L.set(x, FLOOR + 1, DECK[0]);
-    for (let y = FLOOR + 2; y < FLOOR + 6; y++) L.set(x, y, (x + y) % 14 < 7 ? [200, 150, 40] : DECK[0]);
-  }
-  for (let x = 0; x < W; x += 40) for (let y = FLOOR + 6; y < H; y++) L.set(x + Math.round((y - FLOOR) * (x - 200) / 300), y, DECK[0]);
-  for (let i = 0; i < 160; i++) {
-    const x = rnd() * W | 0, y = rnd() * H | 0, c = L.get(x, y);
-    if (c && c !== DECK[0]) L.set(x, y, DECK[rnd() < 0.5 ? 1 : 3]);
-  }
-  for (const gx of [20, 380]) for (const y of [60, 150]) {
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) L.set(gx - 3 + i, y + j, i === 0 || i === 5 || j === 0 || j === 3 ? DECK[0] : [70, 20, 14]);
-  }
-}
+var stencil = (L, s, x, y, sc, c) => glyphs(String(s), x, y, (px, py) => L.set(px, py, c), sc);
 function paintShip(L, k) {
   const P = pal(k), S = shape(k), { top, bot, door } = S, D = P.H[0], HULL = P.FR, TRIM = P.S;
-  for (let y = FLOOR + 6; y < FLOOR + 22; y++) for (let x = X0 - 10; x < X0 + LEN + 6; x++) {
-    const q = Math.abs((x - (X0 + LEN / 2)) / (LEN * 0.55)) ** 2 + ((y - FLOOR - 12) / 9) ** 2;
-    if (q < 1 && dz7(x, y) < 0.7 - q * 0.5) L.set(x, y, DECK[0]);
+  for (let y = FLOOR2 + 6; y < FLOOR2 + 22; y++) for (let x = X0 - 10; x < X0 + LEN + 6; x++) {
+    const q = Math.abs((x - (X0 + LEN / 2)) / (LEN * 0.55)) ** 2 + ((y - FLOOR2 - 12) / 9) ** 2;
+    if (q < 1 && dz6(x, y) < 0.7 - q * 0.5) L.set(x, y, DECK2[0]);
   }
   for (const u of [0.22, 0.74]) gear(L, Math.round(X0 + u * LEN), Math.round(bot(Math.round(X0 + u * LEN))), P, u < 0.5 ? -1 : 1);
   umbilical(L, Math.round(X0 + 0.12 * LEN), bot, P);
-  const gx = door.x - 22, wy = door.y + door.h;
-  for (let y = wy; y < FLOOR + 6; y++) {
-    for (const ox of [0, 14]) {
-      L.set(gx + ox, y, D);
-      L.set(gx + ox + 1, y, DECK[5]);
-      L.set(gx + ox + 2, y, D);
-    }
-    if ((y - wy) % 10 === 0) for (let x = gx; x < gx + 17; x++) {
-      L.set(x, y, DECK[5]);
-      L.set(x, y + 1, D);
-    }
-  }
-  for (let x = gx; x < door.x + 2; x++) {
-    L.set(x, wy, DECK[6]);
-    L.set(x, wy + 1, DECK[3]);
-    L.set(x, wy + 2, D);
-    L.set(x, wy - 10, DECK[5]);
-    if ((x - gx) % 6 === 0) for (let y = wy - 10; y < wy; y++) L.set(x, y, DECK[4]);
-  }
   const fill = (pn, R, after) => {
     const xs = pn.map((p) => p[0]), ys = pn.map((p) => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
     for (let y = Math.floor(y0) - 1; y <= Math.ceil(y1) + 1; y++) for (let x = Math.floor(Math.min(...xs)) - 1; x <= Math.ceil(Math.max(...xs)) + 1; x++) {
       if (inPoly2(pn, x + 0.5, y + 0.5)) {
         const lit = !inPoly2(pn, x + 0.5, y - 1.5) ? 0.95 : !inPoly2(pn, x - 1.5, y + 0.5) ? 0.8 : !inPoly2(pn, x + 0.5, y + 2.5) || !inPoly2(pn, x + 2.5, y + 0.5) ? 0.12 : 0.62 - (y - y0) / ((y1 - y0 + 1) * 2.2);
-        L.set(x, y, ramp4(R.slice(1, 7), lit, x, y));
+        L.set(x, y, ramp3(R.slice(1, 7), lit, x, y));
       } else if (!after && (inPoly2(pn, x + 1.5, y + 0.5) || inPoly2(pn, x - 0.5, y + 0.5) || inPoly2(pn, x + 0.5, y + 1.5) || inPoly2(pn, x + 0.5, y - 0.5))) L.set(x, y, D);
     }
   };
@@ -7318,9 +7127,9 @@ function paintShip(L, k) {
     for (let y = Math.floor(t0); y <= Math.ceil(b0); y++) {
       if (y < t0 - 0.5 || y > b0 + 0.5) continue;
       const v = (y - t0) / Math.max(1, b0 - t0);
-      let c = ramp4(HULL.slice(1, 7), 0.98 - Math.abs(v - 0.2) * 1.15 - (x - X0) / (LEN * 6), x, y);
-      if (v > 0.84) c = ramp4(TRIM.slice(0, 4), 0.7 - (v - 0.84) * 4, x, y);
-      if (v > 0.55 && v < 0.62) c = ramp4(P.HAZ, 0.85 - (v - 0.55) * 8, x, y);
+      let c = ramp3(HULL.slice(1, 7), 0.98 - Math.abs(v - 0.2) * 1.15 - (x - X0) / (LEN * 6), x, y);
+      if (v > 0.84) c = ramp3(TRIM.slice(0, 4), 0.7 - (v - 0.84) * 4, x, y);
+      if (v > 0.55 && v < 0.62) c = ramp3(P.HAZ, 0.85 - (v - 0.55) * 8, x, y);
       if (v > 0.54 && v <= 0.55) c = P.HAZ[2];
       L.set(x, y, c);
     }
@@ -7331,13 +7140,13 @@ function paintShip(L, k) {
   for (const q of S.parts) if (q.armour) {
     const hb = (xx, yy) => yy >= top(xx) && yy <= bot(xx);
     const xs = q.p.map((p) => p[0]), ys = q.p.map((p) => p[1]);
-    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) if (inPoly2(q.p, x + 0.5, y + 0.5) && hb(x, y)) L.set(x, y, x % 22 === 0 ? D : ramp4(P.H.slice(2, 7), 0.75 - (y - Math.min(...ys)) / 40, x, y));
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) if (inPoly2(q.p, x + 0.5, y + 0.5) && hb(x, y)) L.set(x, y, x % 22 === 0 ? D : ramp3(P.H.slice(2, 7), 0.75 - (y - Math.min(...ys)) / 40, x, y));
   }
   for (let x = X0 + 30; x < X0 + LEN - 30; x += 34) for (let y = Math.round(top(x)) + 2; y < Math.round(bot(x)) - 1; y++) {
     if (P.HAZ.includes(L.get(x, y))) continue;
     L.set(x, y, HULL[1]);
     L.set(x + 1, y, HULL[5]);
-    if ((y & 7) === 3) (P.K.bolt === "rivet" ? rivet2 : (L2, a, b) => hexBolt2(L2, a, b, TRIM, D))(L, x + 4, y, HULL);
+    if ((y & 7) === 3) (P.K.bolt === "rivet" ? rivet : (L2, a, b) => hexBolt(L2, a, b, TRIM, D))(L, x + 4, y, HULL);
   }
   for (const v of [0.3, 0.7]) {
     const y = Math.round(top(X0) + (bot(X0) - top(X0)) * v);
@@ -7345,21 +7154,21 @@ function paintShip(L, k) {
       const f = (X0 - x) / 14, r = Math.round(4 + f * 3);
       for (let i = -r; i <= r; i++) {
         const e = Math.abs(i) === r;
-        let c = e ? D : ramp4(TRIM.slice(1, 6), 0.85 - (i + r) / (r * 2.4), x, y + i);
+        let c = e ? D : ramp3(TRIM.slice(1, 6), 0.85 - (i + r) / (r * 2.4), x, y + i);
         if (!e && (x - X0) % 4 === 0) c = D;
-        if (!e && x > X0 - 4 && dz7(x, y + i) < 0.5) c = mix2(c, [150, 80, 40], 0.45);
+        if (!e && x > X0 - 4 && dz6(x, y + i) < 0.5) c = mix2(c, [150, 80, 40], 0.45);
         L.set(x, y + i, c);
       }
     }
     for (let i = -4; i <= 4; i++) {
       const g = 1 - Math.abs(i) / 5;
       L.set(X0 - 14, y + i, D);
-      L.set(X0 - 13, y + i, g > 0.6 ? [200, 240, 255] : g > 0.3 ? [120, 200, 255] : [40, 90, 160]);
+      L.set(X0 - 13, y + i, g > 0.6 ? [34, 36, 42] : g > 0.3 ? [22, 24, 30] : [12, 13, 18]);
     }
   }
   for (const v of [0.3, 0.7]) {
     const y = Math.round(top(X0) + (bot(X0) - top(X0)) * v);
-    for (let x = X0 - 12; x < X0; x++) for (let i = -5; i <= 5; i++) L.set(x, y + i, Math.abs(i) === 5 ? D : x < X0 - 10 ? [120, 200, 255] : ramp4(TRIM.slice(1, 6), 0.8 - Math.abs(i) / 7, x, y + i));
+    for (let x = X0 - 12; x < X0; x++) for (let i = -5; i <= 5; i++) L.set(x, y + i, Math.abs(i) === 5 ? D : x < X0 - 10 ? [18, 20, 26] : ramp3(TRIM.slice(1, 6), 0.8 - Math.abs(i) / 7, x, y + i));
   }
   for (const pn of S.panes) {
     const xs = pn.map((p) => p[0]), ys = pn.map((p) => p[1]);
@@ -7369,16 +7178,16 @@ function paintShip(L, k) {
         if (inPoly2(pn, x + 1.5, y + 0.5) || inPoly2(pn, x - 0.5, y + 0.5) || inPoly2(pn, x + 0.5, y + 1.5) || inPoly2(pn, x + 0.5, y - 0.5)) L.set(x, y, D);
         continue;
       }
-      L.set(x, y, ramp4([[6, 10, 20], [14, 24, 44], [30, 52, 84], [70, 110, 150]], 0.25 + (y - Math.min(...ys)) / -60 + 0.3, x, y));
-      if ((x - y) % 9 === 0 && dz7(x, y) < 0.5) L.set(x, y, [170, 210, 240]);
+      L.set(x, y, ramp3([[6, 10, 20], [14, 24, 44], [30, 52, 84], [70, 110, 150]], 0.25 + (y - Math.min(...ys)) / -60 + 0.3, x, y));
+      if ((x - y) % 9 === 0 && dz6(x, y) < 0.5) L.set(x, y, [170, 210, 240]);
     }
   }
   detail(L, k, S, P);
   paintDoorSmall(L, k, door, P);
-  stencil2(L, SHIPS[k].name.toUpperCase(), Math.round(X0 + 0.52 * LEN), Math.round(top(X0 + 0.52 * LEN) + (bot(X0 + 0.52 * LEN) - top(X0 + 0.52 * LEN)) * 0.22), 1, P.paint);
+  stencil(L, SHIPS[k].name.toUpperCase(), Math.round(X0 + 0.52 * LEN), Math.round(top(X0 + 0.52 * LEN) + (bot(X0 + 0.52 * LEN) - top(X0 + 0.52 * LEN)) * 0.22), 1, P.paint);
 }
 var mix2 = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
-var hash = (a, b) => {
+var hash2 = (a, b) => {
   let h = a * 374761393 + b * 668265263 | 0;
   h = (h ^ h >>> 13) * 1274126177;
   return ((h ^ h >>> 16) >>> 0) / 4294967296;
@@ -7395,9 +7204,9 @@ function detail(L, k, S, P) {
     for (let y = Math.ceil(t0) + 1; y < b0; y++) {
       if (!bare(x, y)) continue;
       const v = (y - t0) / Math.max(1, b0 - t0), row = v < 0.3 ? 0 : 1, off = row ? PW >> 1 : 0, col = Math.floor((x - X0 + off) / PW), sx = (x - X0 + off) % PW;
-      const shade2 = (hash(col, row + k.length) - 0.5) * 0.14, base = 0.98 - Math.abs(v - 0.2) * 1.15 - (x - X0) / (LEN * 6) + shade2;
-      let c = ramp4(HULL.slice(1, 7), base, x, y);
-      if (v < 0.12 && v > 0.04 && dz7(x, y) < 0.35) c = HULL[6];
+      const shade2 = (hash2(col, row + k.length) - 0.5) * 0.14, base = 0.98 - Math.abs(v - 0.2) * 1.15 - (x - X0) / (LEN * 6) + shade2;
+      let c = ramp3(HULL.slice(1, 7), base, x, y);
+      if (v < 0.12 && v > 0.04 && dz6(x, y) < 0.35) c = HULL[6];
       if (sx === 0) c = HULL[1];
       else if (sx === 1) c = HULL[4];
       if (Math.abs(v - 0.3) < 0.5 / (b0 - t0) * 1.2) c = HULL[1];
@@ -7410,7 +7219,7 @@ function detail(L, k, S, P) {
     const t0 = top(x), b0 = bot(x), y0 = Math.round(t0 + (b0 - t0) * 0.64), y1 = Math.round(t0 + (b0 - t0) * 0.82), seg = Math.floor((x - X0 - 18) / 20), sx = (x - X0 - 18) % 20, lift = seg & 1;
     for (let y = y0 - lift; y <= y1; y++) {
       if (nearDoor(x, y, 5) || !bare(x, y) && !(L.get(x, y) && TRIM.includes(L.get(x, y)))) continue;
-      let c = ramp4(HULL.slice(1, 6), 0.62 - (y - y0) / 40 - lift * 0.08, x, y);
+      let c = ramp3(HULL.slice(1, 6), 0.62 - (y - y0) / 40 - lift * 0.08, x, y);
       if (y === y0 - lift) c = HULL[6];
       else if (y === y1) c = D;
       else if (sx === 19) c = HULL[1];
@@ -7465,9 +7274,9 @@ function detail(L, k, S, P) {
     for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) {
       if (!inPoly2(pn, x + 0.5, y + 0.5)) continue;
       const u = (x - x0) / Math.max(1, x1 - x0), w = (y - y0) / Math.max(1, y1 - y0);
-      if (Math.abs(u - w * 0.6 - 0.15) < 0.05 && dz7(x, y) < 0.8) L.set(x, y, [200, 230, 250]);
-      else if (Math.abs(u - w * 0.6 - 0.3) < 0.03 && dz7(x, y) < 0.5) L.set(x, y, [120, 160, 200]);
-      if (w > 0.72 && dz7(x, y) < 0.3) L.set(x, y, mix2(light, [20, 30, 50], 0.6));
+      if (Math.abs(u - w * 0.6 - 0.15) < 0.05 && dz6(x, y) < 0.8) L.set(x, y, [200, 230, 250]);
+      else if (Math.abs(u - w * 0.6 - 0.3) < 0.03 && dz6(x, y) < 0.5) L.set(x, y, [120, 160, 200]);
+      if (w > 0.72 && dz6(x, y) < 0.3) L.set(x, y, mix2(light, [20, 30, 50], 0.6));
     }
   }
 }
@@ -7476,8 +7285,8 @@ function spine(L, k, S, P) {
   const sp = ENTRY[k].spine;
   if (!sp) return;
   const { top } = S, D = P.H[0], HULL = P.FR, TRIM = P.S, x0 = Math.round(X0 + sp.u[0] * LEN), x1 = Math.round(X0 + sp.u[1] * LEN);
-  const ease3 = (t) => t >= 1 ? 1 : sp.round ? Math.sqrt(1 - (1 - t) * (1 - t)) : t;
-  const hAt = (x) => x < x0 || x > x1 ? 0 : Math.round(sp.h * Math.min(ease3((x - x0 + 1) / sp.aft), ease3((x1 - x + 1) / sp.fore)));
+  const ease2 = (t) => t >= 1 ? 1 : sp.round ? Math.sqrt(1 - (1 - t) * (1 - t)) : t;
+  const hAt = (x) => x < x0 || x > x1 ? 0 : Math.round(sp.h * Math.min(ease2((x - x0 + 1) / sp.aft), ease2((x1 - x + 1) / sp.fore)));
   const free = (x, y) => {
     const c = L.get(x, y);
     return !c || c === D || HULL.includes(c);
@@ -7488,7 +7297,7 @@ function spine(L, k, S, P) {
       const c = L.get(x, t0 + j);
       if (!c || c === D) continue;
       const a = [0.72, 0.52, 0.32, 0.2][j] * f;
-      if (j < 2 || dz7(x, t0 + j) < 0.6 - j * 0.12) L.set(x, t0 + j, shade(c, a));
+      if (j < 2 || dz6(x, t0 + j) < 0.6 - j * 0.12) L.set(x, t0 + j, shade(c, a));
     }
   }
   const vw = sp.vents * 4 + 3, vx0 = Math.round((x0 + x1) / 2 - vw / 2 + (x1 - x0) * 0.08);
@@ -7500,7 +7309,7 @@ function spine(L, k, S, P) {
       if (!free(x, y)) continue;
       const r = y - yt, edgeL = hAt(x - 1) < t0 - y, edgeR = hAt(x + 1) < t0 - y;
       const tf = Math.min(2, hh - 3);
-      let c = ramp4(HULL.slice(1, 6), 0.62 - (r - tf) / hh * 0.75 - (fore ? 0.2 : 0) + (aft ? 0.08 : 0), x, y);
+      let c = ramp3(HULL.slice(1, 6), 0.62 - (r - tf) / hh * 0.75 - (fore ? 0.2 : 0) + (aft ? 0.08 : 0), x, y);
       if (r >= 1 && r <= tf) c = fore ? HULL[4] : r === 1 ? HULL[6] : HULL[5];
       else if (r === tf + 1 && tf > 0) c = HULL[2];
       else if (r === 1) c = fore ? HULL[4] : HULL[6];
@@ -7544,7 +7353,7 @@ function intake(L, k, S, P) {
       const y = yb + j, c = L.get(x, y);
       if (!c || c === D) continue;
       const a = [0.62, 0.42, 0.25][j - 1] * f;
-      if (j < 3 || dz7(x, y) < 0.5) L.set(x, y, shade(c, a));
+      if (j < 3 || dz6(x, y) < 0.5) L.set(x, y, shade(c, a));
     }
   }
   for (let x = xa; x <= xm; x++) {
@@ -7561,7 +7370,7 @@ function intake(L, k, S, P) {
         const d = xm - x;
         c = y === ya + 1 ? D : r > 0.72 ? HULL[2] : d === 2 || d === 4 ? TRIM[2] : shade(D, 0.4);
       } else {
-        c = ramp4(HULL.slice(1, 7), 0.92 - r * 0.85, x, y);
+        c = ramp3(HULL.slice(1, 7), 0.92 - r * 0.85, x, y);
         if (y === ya + 1) c = HULL[6];
         if (x === xm - mw && y > ya + 1 && y < yb) c = HULL[1];
       }
@@ -7571,7 +7380,7 @@ function intake(L, k, S, P) {
   }
 }
 function gear(L, x, y0, P, lean) {
-  const D = P.H[0], T = P.S, KY = Math.round(y0 + (FLOOR - y0) * 0.45), fx = x + lean * 8;
+  const D = P.H[0], T = P.S, KY = Math.round(y0 + (FLOOR2 - y0) * 0.45), fx = x + lean * 8;
   for (let i = -7; i <= 7; i++) {
     L.set(x + i, y0, D);
     L.set(x + i, y0 + 1, T[1]);
@@ -7581,7 +7390,7 @@ function gear(L, x, y0, P, lean) {
     const n = Math.max(1, Math.abs(yb - ya));
     for (let k = 0; k <= n; k++) {
       const xx = Math.round(xa + (xb - xa) * k / n), yy = Math.round(ya + (yb - ya) * k / n);
-      for (let i = -w; i <= w; i++) L.set(xx + i, yy, i === -w || i === w ? D : chrome ? i === -w + 1 ? [230, 240, 250] : i < 0 ? [170, 185, 200] : [110, 120, 135] : ramp4(T.slice(1, 6), 0.75 - (i + w) / (w * 2.6), xx + i, yy));
+      for (let i = -w; i <= w; i++) L.set(xx + i, yy, i === -w || i === w ? D : chrome ? i === -w + 1 ? [230, 240, 250] : i < 0 ? [170, 185, 200] : [110, 120, 135] : ramp3(T.slice(1, 6), 0.75 - (i + w) / (w * 2.6), xx + i, yy));
     }
   };
   strut(x, y0 + 2, x, KY - 6, 4, false);
@@ -7590,38 +7399,38 @@ function gear(L, x, y0, P, lean) {
     const q = Math.hypot(i, j);
     if (q <= 3.4) L.set(x + i, KY + j, q > 2.4 ? D : j < 0 && i < 0 ? T[6] : T[3]);
   }
-  strut(x, KY + 3, fx, FLOOR + 1, 4, false);
+  strut(x, KY + 3, fx, FLOOR2 + 1, 4, false);
   for (let i = -10; i <= 10; i++) {
-    L.set(fx + i, FLOOR + 1, D);
-    L.set(fx + i, FLOOR + 2, i < -8 || i > 8 ? D : T[5]);
-    L.set(fx + i, FLOOR + 3, T[3]);
-    L.set(fx + i, FLOOR + 4, T[2]);
-    L.set(fx + i, FLOOR + 5, D);
+    L.set(fx + i, FLOOR2 + 1, D);
+    L.set(fx + i, FLOOR2 + 2, i < -8 || i > 8 ? D : T[5]);
+    L.set(fx + i, FLOOR2 + 3, T[3]);
+    L.set(fx + i, FLOOR2 + 4, T[2]);
+    L.set(fx + i, FLOOR2 + 5, D);
   }
   for (const bx of [fx - 7, fx + 6]) {
-    L.set(bx, FLOOR + 3, T[6]);
-    L.set(bx + 1, FLOOR + 3, D);
+    L.set(bx, FLOOR2 + 3, T[6]);
+    L.set(bx + 1, FLOOR2 + 3, D);
   }
-  for (let y = y0 + 4; y < FLOOR; y++) {
-    const hx = x - lean * 5 + Math.round(Math.sin((y - y0) / 9) * 1.2) + (y > KY ? Math.round((fx - x) * (y - KY) / (FLOOR - KY)) : 0);
+  for (let y = y0 + 4; y < FLOOR2; y++) {
+    const hx = x - lean * 5 + Math.round(Math.sin((y - y0) / 9) * 1.2) + (y > KY ? Math.round((fx - x) * (y - KY) / (FLOOR2 - KY)) : 0);
     L.set(hx, y, [40, 36, 30]);
     if ((y & 3) === 0) L.set(hx, y, [90, 80, 40]);
   }
 }
 function umbilical(L, x, bot, P) {
-  const D = P.H[0], x1 = x + 34, y1 = Math.round(bot(x1)) + 1, x0 = x, y0 = FLOOR, sag = 10;
+  const D = P.H[0], x1 = x + 34, y1 = Math.round(bot(x1)) + 1, x0 = x, y0 = FLOOR2, sag = 10;
   for (let k = 0; k <= 60; k++) {
     const t = k / 60, xx = Math.round(x0 + (x1 - x0) * t), yy = Math.round(y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag);
     for (let j = -1; j <= 1; j++) L.set(xx, yy + j, j === -1 ? [150, 130, 80] : j === 0 ? [100, 84, 50] : D);
     if (t > 0.88 && k & 1) L.set(xx, yy, P.HAZ[1]);
   }
   for (let i = -3; i <= 3; i++) {
-    L.set(x0 + i, FLOOR - 1, D);
-    L.set(x0 + i, FLOOR, P.HAZ[1]);
+    L.set(x0 + i, FLOOR2 - 1, D);
+    L.set(x0 + i, FLOOR2, P.HAZ[1]);
   }
 }
 function paintDoorSmall(L, k, d, P) {
-  const D = P.H[0], R = P.S, F = P.FR, t = ENTRY[k].door, cx = d.x + d.w / 2, cy = d.y + d.h / 2, HZ = P.HAZ;
+  const D = P.H[0], R = P.S, F = P.FR, t = ENTRY[k].door, cx = d.x + d.w / 2, cy = d.y + d.h / 2, HZ2 = P.HAZ;
   const inDoor = (x, y, g = 0) => {
     x += 0.5;
     y += 0.5;
@@ -7636,11 +7445,11 @@ function paintDoorSmall(L, k, d, P) {
   for (let y = d.y - 7; y < d.y + d.h + 7; y++) for (let x = d.x - 7; x < d.x + d.w + 7; x++) {
     let c = null;
     if (inDoor(x, y, 5) && !inDoor(x, y, 3)) c = (x - cx) / d.w + (y - cy) / d.h < 0 ? F[1] : F[5];
-    else if (inDoor(x, y, 3) && !inDoor(x, y, 1)) c = (x + y & 3) < 2 ? HZ[1] : HZ[0];
+    else if (inDoor(x, y, 3) && !inDoor(x, y, 1)) c = (x + y & 3) < 2 ? HZ2[1] : HZ2[0];
     else if (inDoor(x, y, 1) && !inDoor(x, y, 0)) c = D;
     else if (inDoor(x, y, 0)) {
       const top = !inDoor(x, y - 3, 0), u = (y - d.y) / d.h, v = (x - d.x) / d.w;
-      c = ramp4(R.slice(1, 7), 0.78 - u * 0.45 - v * 0.15 - (top ? 0.35 : 0), x, y);
+      c = ramp3(R.slice(1, 7), 0.78 - u * 0.45 - v * 0.15 - (top ? 0.35 : 0), x, y);
       if (!inDoor(x - 1, y, 0) || !inDoor(x, y - 1, 0)) c = R[1];
       else if (!inDoor(x + 1, y, 0) || !inDoor(x, y + 1, 0)) c = R[5];
     }
@@ -7656,7 +7465,7 @@ function paintDoorSmall(L, k, d, P) {
     for (let y = d.y + 1; y < d.y + d.h - 1; y++) {
       const m = Math.round(cx);
       L.set(m - 1, y, D);
-      L.set(m, y, y >> 1 & 1 ? HZ[1] : HZ[0]);
+      L.set(m, y, y >> 1 & 1 ? HZ2[1] : HZ2[0]);
       L.set(m + 1, y, R[5]);
     }
     for (const yy of [d.y + 6, d.y + d.h - 9]) for (let x = d.x + 3; x < d.x + d.w - 3; x++) {
@@ -7691,8 +7500,8 @@ function paintDoorSmall(L, k, d, P) {
     }
     for (const side of [-1, 1]) {
       const px0 = m + (side < 0 ? -9 : 3);
-      for (let y = Math.round(ry) - 2; y < ry + 8; y++) for (let x = px0; x < px0 + 6; x++) L.set(x, y, x === px0 || y === Math.round(ry) - 2 ? HZ[2] : y < ry + 2 ? [210, 230, 245] : [40, 60, 90]);
-      for (let y = d.y + d.h - 14; y < d.y + d.h - 4; y++) L.set(m + side * 3, y, HZ[2]);
+      for (let y = Math.round(ry) - 2; y < ry + 8; y++) for (let x = px0; x < px0 + 6; x++) L.set(x, y, x === px0 || y === Math.round(ry) - 2 ? HZ2[2] : y < ry + 2 ? [210, 230, 245] : [40, 60, 90]);
+      for (let y = d.y + d.h - 14; y < d.y + d.h - 4; y++) L.set(m + side * 3, y, HZ2[2]);
     }
   }
   for (let x = d.x - 3; x < d.x + d.w + 3; x++) {
@@ -7717,34 +7526,41 @@ function createEntry(o = {}) {
     c.height = h;
     return c;
   } };
-  let ship = ENTRY[o.ship] ? o.ship : "cockpit6", from = null, slideT = 1, slideDir = 1, stage = "dock", T = 0, motion = o.motion || "full", hot = null, n = 0;
+  let ship = ENTRY[o.ship] ? o.ship : "cockpit6", from = null, slideT = 1, slideDir = 1, stage = "dock", T = 0, motion = o.motion || "full", hot = null, n = 0, tapT = 9;
   const art = {}, listeners = {}, emit = (ev) => {
     for (const f of listeners[ev] || []) f({ ship, stage });
   };
   const hangar = /* @__PURE__ */ (() => {
     let c = null;
     return () => c || (c = (() => {
-      const L = layer2();
-      paintHangar(L);
-      return toCanvas2(env, L);
+      const L = layer();
+      paintBay(L);
+      return toCanvas(env, L);
     })());
   })();
+  const bay = createBay(env, o.person || null);
   const given = {}, artOf = (k) => k in given ? given[k] : given[k] = o.art && o.art(k) || null;
   const shipArt = (k) => art[k] || (art[k] = (() => {
     const A2 = artOf(k);
     if (A2) return A2.canvas;
-    const L = layer2();
+    const L = layer();
     paintShip(L, k);
-    return toCanvas2(env, L);
+    return toCanvas(env, L);
   })());
   let keep = true;
-  let darkFrom = { stage: "dock", T: 0 }, frontCv = null, frontOf = null, closeCv = null, mixCv = null, closeOf = null, glintCv = null, idle = 0;
-  const dockView = env.createCanvas(W, H), dv = dockView.getContext("2d"), doors = {}, doorOf = (k) => doors[k] || (doors[k] = createDoor(env, k, { keep }));
+  let darkFrom = { stage: "dock", T: 0 }, glintCv = null, pilotCv = null;
+  const dockView = env.createCanvas(W, H), dv = dockView.getContext("2d");
+  const plan = () => {
+    const d = A.door, lx = liftX(d), walk = Math.max(1.2, Math.min(2.6, Math.abs(lx + LIFT_W / 2 - MAN_X) / 55)), ap = { look: 0.4, walk, rise: 1.3 };
+    const dr = { unlock: 0.5, open: 1.1 }, tOpen = dr.unlock, tCross = tOpen + dr.open * 0.85, tEnter = tCross + 0.6, tClose = tEnter + 0.6, tEng = tClose + 0.9 * 0.8, end = tEng + 0.6;
+    return { ap, apEnd: ap.look + ap.walk + ap.rise, tOpen, tCross, tEnter, tClose, tEng, end, open: dr.open, close: 0.9, unlock: dr.unlock };
+  };
+  const liftX = (d) => Math.round(d.x - LIFT_W + 3);
   const A = {
     get ship() {
       return ship;
     },
-    /** "dock", "approach", "doors", "inside", "dark", "awake" or "done". */
+    /** "dock", "approach" (he walks to the lift and rides up), "doors" (her door opens, he steps in, it shuts, her engines light), "dark", "awake" or "done". */
     get stage() {
       return stage;
     },
@@ -7778,6 +7594,7 @@ function createEntry(o = {}) {
       else {
         stage = "approach";
         T = 0;
+        P = plan();
       }
       return true;
     },
@@ -7793,10 +7610,7 @@ function createEntry(o = {}) {
     },
     /** { cache: false } draws without the kept pictures (the same pixels, slower): for a comparison. */
     setPerf(p) {
-      if (p && p.cache != null) {
-        keep = !!p.cache;
-        for (const d of Object.values(doors)) d.setKeep(keep);
-      }
+      if (p && p.cache != null) keep = !!p.cache;
     },
     /** A tap: at the dock it picks or boards ("prev", "next", "board"); while boarding it skips to the fade ("skip"). */
     press(x, y) {
@@ -7816,7 +7630,7 @@ function createEntry(o = {}) {
         }
         return null;
       }
-      if (stage === "approach" || stage === "doors" || stage === "inside") {
+      if (stage === "approach" || stage === "doors") {
         A.skip();
         return "skip";
       }
@@ -7824,7 +7638,7 @@ function createEntry(o = {}) {
     },
     /** Straight to the fade. */
     skip() {
-      if (stage === "approach" || stage === "doors" || stage === "inside") toDark();
+      if (stage === "approach" || stage === "doors") toDark();
     },
     move(x, y) {
       hot = stage !== "dock" ? null : on(ENTRY_BUTTONS.prev, x, y) ? "prev" : on(ENTRY_BUTTONS.next, x, y) ? "next" : on(ENTRY_BUTTONS.board, x, y) ? "board" : null;
@@ -7832,47 +7646,35 @@ function createEntry(o = {}) {
     /** One step of dt seconds. Returns "aboard" on the step the view is fully dark (start the game behind it then). */
     step(dt) {
       n++;
-      if (slideT < 1) {
-        slideT = Math.min(1, slideT + dt / ENTRY_TIMES.slide);
-        idle = 0;
-      } else idle += dt;
-      if (stage === "dock" && idle > 0.5 && motion !== "reduced") {
-        if (!doors[ship]) doorOf(ship);
-        else doors[ship].warm();
-      }
+      tapT += dt;
+      if (slideT < 1) slideT = Math.min(1, slideT + dt / ENTRY_TIMES.slide);
       if (stage === "dock" || stage === "done") return null;
       const T0 = T;
       T += dt;
       let out = null;
-      if (stage === "approach" || stage === "doors" || stage === "inside") {
-        const D = doorOf(ship);
-        D.warm();
-        if (!D.whole) D.warm();
-      }
-      if (stage === "dark" && motion !== "reduced") {
-        for (const lv of [13, 10, 7, 4, 9, 8, 6, 5, 3, 2, 1]) if (!masks[lv]) {
-          mask(lv);
-          break;
+      const at = (s) => T0 < s && T >= s;
+      if (stage === "approach") {
+        const a = P.ap, w0 = a.look, w1 = a.look + a.walk;
+        if (T > w0 && T < w1 + 0.01) {
+          const s0 = Math.floor((T0 - w0) * 2.6), s1 = Math.floor((T - w0) * 2.6);
+          if (s1 > s0 && T0 >= w0) emit("step");
         }
-      }
-      if (stage === "inside") {
-        const s0 = Math.floor(T0 * STEPS), s1 = Math.floor(T * STEPS);
-        if (s1 > s0) emit("step");
-      }
-      if (stage === "approach" && T >= ENTRY_TIMES.approach) {
-        stage = "doors";
-        T = 0;
-        emit("doors");
+        if (at(w1)) emit("lift");
+        if (T >= P.apEnd) {
+          stage = "doors";
+          T = 0;
+          emit("doors");
+        }
       } else if (stage === "doors") {
-        for (const [at, ev] of doorOf(ship).events) if (T0 < at && T >= at) emit(ev);
-        if (T >= ENTRY_TIMES.doors) {
-          T = ENTRY_TIMES.doors;
-          emit("inside");
-          toDark();
-        }
-      } else if (stage === "inside" && T >= ENTRY_TIMES.inside) {
-        T = ENTRY_TIMES.inside;
-        toDark();
+        if (at(0.02)) emit("unlock");
+        if (at(0.2)) emit("vent");
+        if (at(P.tOpen)) emit("move");
+        if (at(P.tOpen + P.open * 0.8)) emit("open");
+        if (at(P.tCross + 0.25) || at(P.tEnter + 0.1)) emit("step");
+        if (at(P.tEnter)) emit("inside");
+        if (at(P.tClose)) emit("shut");
+        if (at(P.tEng) && o.engines !== false) emit("engines");
+        if (T >= P.end) toDark();
       } else if (stage === "dark" && T >= ENTRY_TIMES.dark) {
         stage = "awake";
         T = 0;
@@ -7897,12 +7699,13 @@ function createEntry(o = {}) {
       }
       if (stage === "dark") {
         view(ctx, darkFrom.stage, darkFrom.T, info);
-        const u = T / ENTRY_TIMES.dark, F = [[0.08, 0.35], [0.14, 0], [0.24, 0.6], [0.3, 0.25]], hit = motion === "reduced" ? null : F.find((f) => u < f[0]);
-        fade(ctx, motion === "reduced" ? ease2(u) : hit ? hit[1] : 0.4 + 0.6 * ease2((u - 0.3) / 0.7));
+        const u = T / ENTRY_TIMES.dark;
+        ctx.fillStyle = "rgba(0,0,0," + (motion === "reduced" ? ease(u) : Math.min(1, ease(u) * 1.15)).toFixed(3) + ")";
+        ctx.fillRect(0, 0, W, H);
       } else view(ctx, stage, T, info);
       ctx.imageSmoothingEnabled = was;
     },
-    /** Listen for "select", "board", "doors", then the door's own "unlock", "vent", "move", "open" (DOOR_EVENTS), "inside", "step" (each footfall), "dark", "aboard", "done". */
+    /** Listen for "select", "board", "step" (his footfalls), "lift", "doors", her door's "unlock", "vent", "move", "open", "inside", "shut", "engines", "dark", "aboard", "done". */
     on(ev, fn) {
       (listeners[ev] || (listeners[ev] = [])).push(fn);
       return () => {
@@ -7910,106 +7713,119 @@ function createEntry(o = {}) {
       };
     }
   };
+  let P = plan();
   function view(ctx, st, t, info) {
-    if (st === "doors") {
-      const D = doorOf(ship);
-      let amp = 0;
-      for (const [at, ev] of D.events) {
-        const a = t - at, k = { unlock: 2, move: 1.5, open: 1 }[ev] || 0;
-        if (a >= 0 && a < 0.3) amp += k * (1 - a / 0.3);
+    const tt = n / 60, d = A.door, k = ship, Ak = artOf(k) || spotsOf(k), type = artOf(k) && artOf(k).kind || ENTRY[k].door, Pl = pal(k), light = hex3(ENTRY[k].light), D = Pl.H[0];
+    const ap = st === "approach" ? t : st === "doors" ? P.apEnd : 0, ds = st === "doors" ? t : -1, a = ds < 0 ? 0 : ease((ds - P.tOpen) / P.open) - ease((ds - P.tClose) / P.close);
+    const c = dv;
+    c.drawImage(hangar(), 0, 0);
+    bay.back(c, tt);
+    const u = ease(slideT);
+    if (from && u < 1) {
+      const ox = Math.round(-slideDir * W * u), nx = Math.round(slideDir * W * (1 - u));
+      c.drawImage(shipArt(from), ox, 0);
+      c.drawImage(shipArt(ship), nx, 0);
+      bay.lamps(c, artOf(from) || spotsOf(from), ox, tt);
+      bay.lamps(c, Ak, nx, tt);
+    } else {
+      c.drawImage(shipArt(ship), 0, 0);
+      let open = null;
+      if (ds >= 0) {
+        const o2 = openDoor(env, shipArt(ship), d, type, light, D, Math.max(0, a), type === "plug" ? ease(ds / P.unlock) : 0, ds);
+        c.drawImage(o2.cv, o2.x, o2.y);
+        open = o2;
       }
-      if (amp < 0.5) return D.draw(ctx, t);
-      const jx = Math.round(Math.sin(t * 97) * amp), jy = Math.round(Math.cos(t * 71) * amp);
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, W, H);
-      ctx.save();
-      ctx.translate(jx, jy);
-      D.draw(ctx, t);
-      ctx.restore();
-      return;
-    }
-    if (st === "inside") {
-      const D = doorOf(ship), T2 = ENTRY_TIMES.inside, u = t / T2, IN = 0.36, TURN = 0.66, bob = -Math.round(Math.abs(Math.sin(t * Math.PI * STEPS)) * 3) + 1, sway = Math.round(Math.sin(t * Math.PI * STEPS / 2) * 1.5);
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, W, H);
-      ctx.imageSmoothingEnabled = false;
-      const vest = (kz, dx) => ctx.drawImage(D.vestibule, 200 - 200 / kz, 146 - 146 / kz, W / kz, H / kz, Math.round(dx) + sway, bob, W, H);
-      if (u < IN) {
-        const a = ease2(u / IN), kz = 1 + 0.3 * a, kh = 1 + 3 * a * a;
-        vest(kz, 0);
-        if (!frontCv) frontCv = env.createCanvas(W, H);
-        if (frontOf !== ship) {
-          const f = frontCv.getContext("2d");
-          f.clearRect(0, 0, W, H);
-          D.front(f, 9);
-          frontOf = ship;
-        }
-        if (kh < 4) ctx.drawImage(frontCv, 200 - 200 / kh, 150 - 150 / kh, W / kh, H / kh, sway, bob, W, H);
-      } else if (u < TURN) {
-        const p = ease2((u - IN) / (TURN - IN));
-        vest(1.3, -p * W);
-        ctx.drawImage(D.walkAt(0) || D.corridor, Math.round(W * (1 - p)) + sway, bob);
-        if (p > 0.05 && p < 0.95) {
-          ctx.fillStyle = "rgba(0,0,0,0.35)";
-          ctx.fillRect(Math.round(W * (1 - p)) - 2 + sway, 0, 3, H);
-        }
-      } else {
-        const cv = D.walkAt((t - TURN * T2) * 1.3);
-        ctx.drawImage(cv || D.corridor, sway, bob);
+      const eng = ds < 0 || o.engines === false ? 0 : Math.max(0, Math.min(1, (ds - P.tEng) / 0.5)) * (0.6 + 0.4 * hash2(Math.floor(tt * 20), 1));
+      bay.lamps(c, Ak, 0, tt, eng);
+      glint(c, k, 0, tt);
+      {
+        const bx = d.x + d.w + 4, by = d.y + 3, unlocked = ds > 0, lit = unlocked || Math.floor(tt * 2.5) % 2 === 0;
+        c.fillStyle = unlocked ? "#5aff8a" : lit ? "#ffc030" : "#6a4810";
+        c.fillRect(bx - 1, by - 1, 2, 2);
       }
-      edge(ctx);
-      return;
+      bay.mirror(c);
+      const lx = liftX(d), sill = d.y + d.h, down = GROUND - 2, rise = st === "approach" ? ease((ap - P.ap.look - P.ap.walk) / P.ap.rise) : ds >= 0 ? 1 : 0, top = Math.round(down + (sill - down) * rise);
+      bay.terminal(c, tt, SHIP_KEYS().indexOf(ship), SHIP_KEYS().length, tapT < 0.6);
+      bay.lift(c, lx, top, rise > 0 && rise < 1, tt);
+      pilot(c, st, ap, ds, d, lx, top, open, tt);
+      bay.front(c, tt, Math.min(360, Math.round((Ak.nose ? Ak.nose[0] : 300) - 40)));
+      bay.over(c, tt, { busy: tapT < 0.6, door: Math.max(0, a), d, light: light.join(",") });
     }
-    dock(dv);
+    if (from && u < 1) {
+      bay.mirror(c);
+      bay.terminal(c, tt, SHIP_KEYS().indexOf(ship), SHIP_KEYS().length, true);
+      bay.lift(c, liftX(d), GROUND - 2, false, tt);
+      pilot(c, "dock", 0, -1, d, liftX(d), GROUND - 2, null, tt);
+      bay.front(c, tt, 320);
+      bay.over(c, tt, { busy: true, door: 0 });
+    }
     if (st === "dock") {
       ctx.drawImage(dockView, 0, 0);
       ui(ctx, info);
       return;
     }
-    if (st === "approach") {
-      const d = A.door, u = ease2(t / ENTRY_TIMES.approach), k = 1 + 1.6 * u, cx = 200 + (d.x + d.w / 2 - 200) * u, cy = 150 + (d.y + d.h / 2 - 150) * u;
-      ctx.drawImage(dockView, cx - 200 / k, cy - 150 / k, W / k, H / k, 0, 0, W, H);
-      const lv = Math.round(16 * ease2((t / ENTRY_TIMES.approach - 0.4) / 0.5));
-      if (!lv) return;
-      const D = doorOf(ship);
-      if (!closeCv) {
-        closeCv = env.createCanvas(W, H);
-        mixCv = env.createCanvas(W, H);
-      }
-      if (closeOf !== ship) {
-        const c = closeCv.getContext("2d");
-        D.draw(c, 0);
-        closeOf = ship;
-      }
-      const sc = 0.7 + 0.3 * ease2((t / ENTRY_TIMES.approach - 0.35) / 0.65), mx = mixCv.getContext("2d");
-      mx.globalCompositeOperation = "source-over";
-      mx.clearRect(0, 0, W, H);
-      mx.imageSmoothingEnabled = false;
-      mx.drawImage(closeCv, Math.round(200 - 200 * sc), Math.round(150 - 150 * sc), Math.round(W * sc), Math.round(H * sc));
-      if (lv < 16) {
-        mx.globalCompositeOperation = "destination-in";
-        mx.drawImage(mask(lv), 0, 0);
-        mx.globalCompositeOperation = "source-over";
-      }
-      ctx.drawImage(mixCv, 0, 0);
-    }
+    const zt = ease((ap - P.ap.look - P.ap.walk) / (P.ap.rise + 0.5)), z = 1 + 1.3 * zt, cx = d.x + d.w / 2, cy = d.y + d.h / 2, fx = 200 + (cx - 6 - 200) * zt, fy = 150 + (cy - 150) * zt, sw = W / z, sh = H / z;
+    const sx = Math.max(0, Math.min(W - sw, fx - sw / 2)), sy = Math.max(0, Math.min(H - sh, fy - sh / 2)), jit = ds > 0 && ds < 0.25 ? Math.round(Math.sin(ds * 90) * 1.5) : 0;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(dockView, sx, sy, sw, sh, jit, 0, W, H);
   }
-  function edge(c) {
-    for (let i = 0; i < 4; i++) {
-      const m = mask(14 - i * 3), o2 = i * 2;
-      c.drawImage(m, 0, o2, W, 2, 0, o2, W, 2);
-      c.drawImage(m, 0, H - o2 - 2, W, 2, 0, H - o2 - 2, W, 2);
-      c.drawImage(m, o2, 0, 2, H, o2, 0, 2, H);
-      c.drawImage(m, W - o2 - 2, 0, 2, H, W - o2 - 2, 0, 2, H);
+  function pilot(c, st, ap, ds, d, lx, top, open, tt) {
+    if (!o.person) return;
+    const onLift = lx + Math.round(LIFT_W / 2) - 2, atDoor = Math.round(d.x + d.w / 2);
+    let x = MAN_X, y = GROUND, pose = { facing: "back", walk: null, act: tapT < 0.5 ? "key" : null, bob: tapT < 0.5 && Math.floor(tapT * 8) % 2 ? 1 : 0 };
+    if (st === "approach") {
+      const a = P.ap;
+      if (ap < a.look) pose = { facing: "back", walk: null };
+      else if (ap < a.look + a.walk) {
+        const w = ease((ap - a.look) / a.walk);
+        x = MAN_X + (onLift - MAN_X) * w;
+        pose = { facing: onLift >= MAN_X ? "right" : "left", walk: tt * 1.7 % 1 };
+      } else {
+        x = onLift;
+        y = top;
+        pose = { facing: "right", walk: null };
+      }
+    } else if (st === "doors") {
+      x = onLift;
+      y = top;
+      pose = { facing: "right", walk: null };
+      if (ds >= P.tCross) {
+        const cr = ease((ds - P.tCross) / 0.6);
+        x = onLift + (atDoor - onLift) * cr;
+        pose = { facing: "right", walk: cr < 1 ? tt * 1.7 % 1 : null };
+      }
+      if (ds >= P.tEnter) {
+        const en = ease((ds - P.tEnter) / 0.6);
+        x = atDoor;
+        y = top - Math.round(en * 2);
+        pose = { facing: "back", walk: en < 1 ? tt * 1.7 % 1 : null };
+      }
+      if (ds >= P.tClose) pose = { facing: "right", walk: null };
     }
+    if (!(st === "doors" && ds >= P.tEnter + 0.2) || !open) {
+      o.person(c, "pilot", Math.round(x), Math.round(y), pose);
+      return;
+    }
+    if (!pilotCv) pilotCv = env.createCanvas(64, 64);
+    const pc = pilotCv.getContext("2d");
+    pc.globalCompositeOperation = "source-over";
+    pc.clearRect(0, 0, 64, 64);
+    o.person(pc, "pilot", Math.round(x) - open.x, Math.round(y) - open.y, pose);
+    pc.globalCompositeOperation = "destination-in";
+    pc.drawImage(open.open, 0, 0);
+    pc.globalCompositeOperation = "source-over";
+    c.globalAlpha = 0.85;
+    c.drawImage(pilotCv, open.x, open.y);
+    c.globalAlpha = 1;
   }
   function wake(c, t) {
     const u = t / ENTRY_TIMES.awake;
     if (motion === "reduced") {
-      fade(c, 1 - ease2(u));
+      fade(c, 1 - ease(u));
       return;
     }
-    const o2 = u < 0.3 ? 0.4 * ease2(u / 0.3) : u < 0.42 ? 0.4 - 0.32 * ease2((u - 0.3) / 0.12) : 0.08 + 0.92 * ease2((u - 0.42) / 0.58), dim = Math.round(9 * (1 - ease2(u)));
+    const o2 = u < 0.3 ? 0.4 * ease(u / 0.3) : u < 0.42 ? 0.4 - 0.32 * ease((u - 0.3) / 0.12) : 0.08 + 0.92 * ease((u - 0.42) / 0.58), dim = Math.round(9 * (1 - ease(u)));
     if (dim) c.drawImage(mask(dim), 0, 0);
     if (o2 >= 1) return;
     c.fillStyle = "#000";
@@ -8027,82 +7843,9 @@ function createEntry(o = {}) {
       }
     }
   }
-  function dock(c) {
-    c.drawImage(hangar(), 0, 0);
-    const u = ease2(slideT), t = n / 60;
-    dust(c, t);
-    if (from && u < 1) {
-      const ox = Math.round(-slideDir * W * u), nx = Math.round(slideDir * W * (1 - u));
-      c.drawImage(shipArt(from), ox, 0);
-      c.drawImage(shipArt(ship), nx, 0);
-      life(c, from, ox, t);
-      life(c, ship, nx, t);
-    } else {
-      c.drawImage(shipArt(ship), 0, 0);
-      life(c, ship, 0, t);
-    }
-  }
-  const MOTES = (() => {
-    let s = 7;
-    const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-    return Array.from({ length: 42 }, () => ({ lamp: [70, 200, 330][r() * 3 | 0], a: r(), b: r(), sp: 4 + r() * 6, ph: r() * 6.28 }));
-  })();
-  function dust(c, t) {
-    for (const m of MOTES) {
-      const y = 14 + (m.a * 220 + t * m.sp) % 220, w = 10 + (y - 11) * 0.45, x = Math.round(m.lamp + (m.b - 0.5) * 1.6 * w + Math.sin(t * 0.7 + m.ph) * 3);
-      const near = 1 - y / 236;
-      c.fillStyle = near > 0.55 ? "#d8c8a0" : near > 0.3 ? "#8e8670" : "#4e4c46";
-      c.fillRect(x, Math.round(y), 1, 1);
-    }
-    for (const gx of [20, 380]) for (const y of [60, 150]) {
-      const lit = (t + (gx === 20 ? 0 : 1)) % 2 < 1;
-      c.fillStyle = lit ? "#ff5a30" : "#46140c";
-      c.fillRect(gx - 2, y + 1, 4, 2);
-      if (lit) {
-        c.fillStyle = "#ffd0b0";
-        c.fillRect(gx - 1, y + 1, 2, 1);
-      }
-    }
-  }
-  function life(c, k, ox, t) {
-    const S = spots(k), R = (col, x, y, w = 2, h = 2) => {
-      c.fillStyle = col;
-      c.fillRect(ox + x, y, w, h);
-    }, on2 = (p, d2, o2 = 0) => (t + o2) % p < d2;
-    const lamp = (x, y, core, halo, lit) => {
-      if (!lit) {
-        R(halo, x - 1, y - 1, 3, 3);
-        return;
-      }
-      R(core, x - 1, y - 1, 3, 3);
-      R("#ffffff", x, y, 1, 1);
-      c.fillStyle = halo;
-      for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
-        const r = Math.hypot(i, j);
-        if (r > 1.5 && r < 5.5 && ox + x + i + y + j & 1 && dz7(x + i, y + j) < 1.1 - r / 5) c.fillRect(ox + x + i, y + j, 1, 1);
-      }
-    };
-    if (S.tail) lamp(S.tail[0], S.tail[1], "#ff4a30", "#b02414", on2(1.2, 0.5));
-    if (S.nose) lamp(S.nose[0], S.nose[1], "#5aff8a", "#1a9a44", on2(1.2, 0.5, 0.6));
-    const st = t % 1.6;
-    if (S.belly && (st < 0.05 || st > 0.14 && st < 0.19)) lamp(S.belly[0], S.belly[1], "#ffffff", "#8aa8d8", true);
-    const d = S.door, bk = Math.floor(t * 2.5) % 2;
-    lamp(d.x + d.w + 5, d.y + 4, "#ffc030", "#9a6010", bk === 0);
-    for (const [ex, y] of S.engines) {
-      const f = (Math.sin(t * 23 + y * 0.3) + 1) / 2;
-      for (let i = 0; i < 14; i++) for (let j = -4; j <= 4; j++) {
-        const a = (1 - i / (10 + f * 4)) * (1 - Math.abs(j) / 5);
-        if (a > 0 && dz7(ex - i, y + j) < a) {
-          c.fillStyle = a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a";
-          c.fillRect(ox + ex - i, y + j, 1, 1);
-        }
-      }
-    }
-    glint(c, k, ox, t);
-  }
-  function spots(k) {
+  function spotsOf(k) {
     const A2 = artOf(k);
-    if (A2) return { tail: A2.tail, nose: A2.nose, belly: A2.belly, door: A2.door, engines: A2.engines || [] };
+    if (A2) return A2;
     const S = shape(k), tail = X0 + 8, nose = X0 + LEN - 6, mid = X0 + LEN * 0.5;
     return {
       tail: [tail, Math.round(S.top(tail)) - 3],
@@ -8139,20 +7882,20 @@ function createEntry(o = {}) {
       }
       panesOf[k] = { cv, x0, x1, y0: Math.floor(y0), y1: Math.ceil(y1) };
     }
-    const P = panesOf[k];
+    const P2 = panesOf[k];
     if (!glintCv) glintCv = env.createCanvas(W, H);
     const gx = glintCv.getContext("2d");
     gx.globalCompositeOperation = "source-over";
     gx.clearRect(0, 0, W, H);
-    const bx = P.x0 - 30 + (P.x1 - P.x0 + 60) * (g / 0.9);
+    const bx = P2.x0 - 30 + (P2.x1 - P2.x0 + 60) * (g / 0.9);
     gx.fillStyle = "#e8f4ff";
-    for (let y = P.y0; y <= P.y1; y++) {
-      const x = Math.round(bx - (y - (P.y0 + P.y1) / 2) * 0.6);
+    for (let y = P2.y0; y <= P2.y1; y++) {
+      const x = Math.round(bx - (y - (P2.y0 + P2.y1) / 2) * 0.6);
       gx.fillRect(x, y, 3, 1);
       gx.fillRect(x + 6, y, 1, 1);
     }
     gx.globalCompositeOperation = "destination-in";
-    gx.drawImage(P.cv, 0, 0);
+    gx.drawImage(P2.cv, 0, 0);
     gx.globalCompositeOperation = "source-over";
     c.drawImage(glintCv, ox, 0);
   }
@@ -8162,6 +7905,7 @@ function createEntry(o = {}) {
     from = ship;
     ship = k;
     slideT = 0;
+    tapT = 0;
     emit("select");
   }
   function toDark() {
@@ -8171,29 +7915,29 @@ function createEntry(o = {}) {
     emit("dark");
   }
   function ui(c, I) {
-    const P = pal(ship), D = css4(P.H[0]), R = (col, x, y, w2, h) => {
+    const P2 = pal(ship), D = css4(P2.H[0]), R = (col, x, y, w2, h) => {
       c.fillStyle = col;
       c.fillRect(x, y, w2, h);
     }, t = (s, x, y, col, sc2 = 1) => {
       c.fillStyle = col;
       glyphs(String(s), x, y, (a, b) => c.fillRect(a, b, 1, 1), sc2);
     };
-    const blink = n >> 4 & 1, name = SHIPS[ship].name.toUpperCase(), sc = 3, w = Math.max(tw2(name, sc), I.best != null ? tw2("BEST " + I.best) : 0) + 20;
+    const blink = n >> 4 & 1, name = SHIPS[ship].name.toUpperCase(), sc = 3, w = Math.max(tw(name, sc), I.best != null ? tw("BEST " + I.best) : 0) + 20;
     R(D, 200 - w / 2 - 1, 13, w + 2, I.best != null ? 36 : 27);
-    R(css4(DECK[2]), 200 - w / 2, 14, w, I.best != null ? 34 : 25);
-    R(css4(P.FR[4]), 200 - w / 2, 14, w, 1);
-    t(name, Math.round(200 - tw2(name, sc) / 2), 19, css4(P.paint), sc);
-    if (I.best != null) t("BEST " + I.best, Math.round(200 - tw2("BEST " + I.best) / 2), 38, "#9aa4b8");
+    R(css4(DECK2[2]), 200 - w / 2, 14, w, I.best != null ? 34 : 25);
+    R(css4(P2.FR[4]), 200 - w / 2, 14, w, 1);
+    t(name, Math.round(200 - tw(name, sc) / 2), 19, css4(P2.paint), sc);
+    if (I.best != null) t("BEST " + I.best, Math.round(200 - tw("BEST " + I.best) / 2), 38, "#9aa4b8");
     const steel = (b, lit, press) => {
       R(D, b.x + 2, b.y, b.w - 4, b.h);
       R(D, b.x, b.y + 2, b.w, b.h - 4);
-      R(css4(DECK[press ? 3 : 5]), b.x + 2, b.y + 1, b.w - 4, b.h - 2);
-      R(css4(DECK[press ? 3 : 5]), b.x + 1, b.y + 2, b.w - 2, b.h - 4);
-      R(css4(DECK[press ? 2 : lit ? 4 : 3]), b.x + 3, b.y + 3, b.w - 6, b.h - 6);
-      R(css4(DECK[6]), b.x + 2, b.y + 1, b.w - 4, 1);
-      R(css4(DECK[1]), b.x + 2, b.y + b.h - 2, b.w - 4, 1);
+      R(css4(DECK2[press ? 3 : 5]), b.x + 2, b.y + 1, b.w - 4, b.h - 2);
+      R(css4(DECK2[press ? 3 : 5]), b.x + 1, b.y + 2, b.w - 2, b.h - 4);
+      R(css4(DECK2[press ? 2 : lit ? 4 : 3]), b.x + 3, b.y + 3, b.w - 6, b.h - 6);
+      R(css4(DECK2[6]), b.x + 2, b.y + 1, b.w - 4, 1);
+      R(css4(DECK2[1]), b.x + 2, b.y + b.h - 2, b.w - 4, 1);
       for (const [p, q] of [[3, 3], [b.w - 5, 3], [3, b.h - 5], [b.w - 5, b.h - 5]]) {
-        R(css4(DECK[6]), b.x + p, b.y + q, 2, 2);
+        R(css4(DECK2[6]), b.x + p, b.y + q, 2, 2);
         R(D, b.x + p + 1, b.y + q + 1, 1, 1);
       }
     };
@@ -8202,10 +7946,10 @@ function createEntry(o = {}) {
       steel(b, lit, false);
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2, glow = lit ? "#ffffff" : n >> 5 & 1 ? "#d0d8e4" : "#9aa4b8";
       for (let i = 0; i < 9; i++) R(glow, Math.round(cx - dir * 4 + dir * i), cy - (8 - i), 1, (8 - i) * 2 + 1);
-      R(css4(P.paint), b.x + 6, b.y + b.h - 8, b.w - 12, 2);
+      R(css4(P2.paint), b.x + 6, b.y + b.h - 8, b.w - 12, 2);
     }
     {
-      const b = ENTRY_BUTTONS.board, lit = hot === "board", pulse = (Math.sin(n / 9) + 1) / 2, H2 = css4(P.HAZ[1]);
+      const b = ENTRY_BUTTONS.board, lit = hot === "board", pulse = (Math.sin(n / 9) + 1) / 2, H2 = css4(P2.HAZ[1]);
       R(D, b.x - 4, b.y - 4, b.w + 8, b.h + 8);
       for (let x = b.x - 3; x < b.x + b.w + 3; x++) for (const y of [b.y - 3, b.y - 2, b.y + b.h + 1, b.y + b.h + 2]) R((x + y) % 8 < 4 ? H2 : "#141008", x, y, 1, 1);
       for (let y = b.y - 1; y < b.y + b.h + 1; y++) for (const x of [b.x - 3, b.x - 2, b.x + b.w + 1, b.x + b.w + 2]) R((x + y) % 8 < 4 ? H2 : "#141008", x, y, 1, 1);
@@ -8215,8 +7959,8 @@ function createEntry(o = {}) {
       R(css4(base.map((v) => Math.min(255, v + 70))), b.x, b.y, b.w, 2);
       R(css4(base.map((v) => v >> 1)), b.x, b.y + b.h - 3, b.w, 3);
       R("#d8ffe0", b.x + 2, b.y + 2, 10, 1);
-      t("BOARD", Math.round(b.x + b.w / 2 - tw2("BOARD", 2) / 2), b.y + 10, "#0a2a12", 2);
-      t("BOARD", Math.round(b.x + b.w / 2 - tw2("BOARD", 2) / 2), b.y + 9, lit ? "#ffffff" : "#e4ffe9", 2);
+      t("BOARD", Math.round(b.x + b.w / 2 - tw("BOARD", 2) / 2), b.y + 10, "#0a2a12", 2);
+      t("BOARD", Math.round(b.x + b.w / 2 - tw("BOARD", 2) / 2), b.y + 9, lit ? "#ffffff" : "#e4ffe9", 2);
     }
   }
   const masks = [];
