@@ -23,7 +23,7 @@ const SHIP_KEYS = () => Object.keys(ENTRY);
 export const ENTRY_BUTTONS = { prev: { x: 6, y: 112, w: 30, h: 56 }, next: { x: 364, y: 112, w: 30, h: 56 }, board: { x: 150, y: 258, w: 100, h: 30 } };
 /** How long each stage of boarding lasts, in seconds. */
 export const ENTRY_TIMES = { slide: 0.6, approach: 3.4, doors: 4.0, inside: 0, // approach: he walks from the terminal to the lift and rides up; doors: her door opens on the ship, he steps in, it shuts, her engines light (both about: the walk follows the deck he crosses)
-  dark: 0.7, awake: 1.1 };
+  dark: 0.6, awake: 1.1 };
 const on = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 /** A ship's outline: her top and bottom edge at x, her door, her panes in screen pixels. */

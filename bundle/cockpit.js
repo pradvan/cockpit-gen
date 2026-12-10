@@ -7092,7 +7092,7 @@ var CockpitGen = (() => {
     doors: 4,
     inside: 0,
     // approach: he walks from the terminal to the lift and rides up; doors: her door opens on the ship, he steps in, it shuts, her engines light (both about: the walk follows the deck he crosses)
-    dark: 0.7,
+    dark: 0.6,
     awake: 1.1
   };
   var on = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;

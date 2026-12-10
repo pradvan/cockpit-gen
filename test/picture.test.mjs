@@ -52,12 +52,12 @@ const GOLDEN = {
   twice: "5df77f28d5904482",
   saved: "381206f819a04588",
   uneven: "f9aca287e3b944de",
-  board_cockpit1: "a2f7ef512bc04102", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_cockpit6: "d8444ff376226b31", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_cockpit4: "1470f25901308f78", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_cockpit5: "f3c46ef3bc50b033", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_at_once: "2c01501bc9c329ac", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_shaken: "77a4fb02cdd030ca", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_cockpit1: "a2bbc982cc84e34c", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_cockpit6: "c84cfae18a487c0e", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_cockpit4: "7e026fb328b6d61e", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_cockpit5: "ac345977715eed9d", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_at_once: "a59e5884ef27b31f", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_shaken: "d56efc9bf5bf8cc0", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
 };
 
 // Boarding: the dock, then aboard through her door (one ship for each kind of door), drawn over a 400x300 view.
