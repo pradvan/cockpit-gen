@@ -253,6 +253,18 @@ profile (a 4 times slower processor) a clean cockpit costs about 2 ms a frame an
 8 ms. `test/picture.test.mjs` holds every pixel while the engine is made cheaper: scenes are played for a few hundred
 frames and their fingerprints must match the ones on record, with the kept pictures on and off.
 
+## One list with the other kits
+
+The four ships are not only this kit's: [ship-gen](https://github.com/pradvan/ship-gen) draws the same four from
+outside, and both take what each ship is from [universe-gen](https://github.com/pradvan/universe-gen), one small file
+every kit of the family carries a copy of (`src/universe.mjs`, stamped in `src/UNIVERSE-VERSION`). A test holds the
+tables here to it, so the PC-17 is the same 17.7 m patrol craft with a plug door in every kit and every game.
+
+`SHIPS[k]` carries what the list says of her: `name`, `type`, `trim`, `hull` (her id in ship-gen), `len`,
+`family`, `glass`, `door`, `ink` (the colour of her instruments) and `maker`. `DOCK_PLACE` names the dock in
+the list's atlas (the Hangar Bay). The list itself is exported too: `UNIVERSE`, `FACTIONS`, `PLACES`,
+`shipOf("FF-37")`, `factionId("merc")`, `whereIs("hangar")`.
+
 ## How the art is made
 
 Nothing here is a hand-painted sprite sheet. `cockpits.cjs` draws every cockpit at 400x300 from a distance field of

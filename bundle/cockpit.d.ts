@@ -294,8 +294,46 @@ export function createCockpit(options?: CockpitOptions): Cockpit;
 export const MODULES: ModuleType[];
 export const MODULE_LABELS: Record<ModuleType, string>;
 export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
-/** Navy-style designations: type letters and her length in metres (PC-17 a patrol craft, 17.7 m); type spells it out. */
-export const SHIPS: Record<ShipKey, { name: string; type: string }>;
+/**
+ * The four cockpit ships, from the shared list. name: a navy-style designation, type letters and her length in metres
+ * (PC-17 a patrol craft, 17.7 m); type spells it out; trim: this cockpit's fit; hull: her hull's id in ship-gen;
+ * family, glass, door: her lines, canopy and airlock; ink: her instruments' colour; maker: whose lines she has.
+ */
+export const SHIPS: Record<ShipKey, { name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double"; ink: string; maker: FactionId }>;
+/** The dock is this place of the atlas: PLACES[DOCK_PLACE] is the Hangar Bay. */
+export const DOCK_PLACE: "hangar";
+
+// ---- the shared list (universe-gen), as every kit of the family exports it ----
+export type FactionId = "settlers" | "corp" | "pirates" | "cult" | "nomads" | "independent";
+export type RoleId = "trade" | "war" | "law";
+export type PlaceKind = "region" | "station" | "planet" | "deck";
+export interface Faction { name: string; short: string; colour: string; emblem: string; mark: string; motto: string; home: string; family: "round" | "straight"; glass: string; door: string }
+export interface Place { name: string; kind: PlaceKind; in: string | null; owner: FactionId | null; about: string; ships?: string[] }
+export interface ListedShip { name: string; len: number; role: RoleId; maker: FactionId; field: FactionId[]; livery?: string }
+/** The list's VERSION this kit was built against. */
+export const UNIVERSE_VERSION: number;
+/** The whole list: FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, SHIP_TYPES, SHIP_IDS, PLACE_KINDS, PLACES. */
+export const UNIVERSE: Record<string, any>;
+export const FACTIONS: Record<FactionId, Faction>;
+export const FACTION_ALIAS: Record<string, FactionId>;
+/** The list's own cockpit records (sentence-case type, role, field); SHIPS is the same four in this kit's words. */
+export const COCKPITS: Record<ShipKey, { name: string; type: string; trim: string; hull: string; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; role: RoleId; maker: FactionId; field: FactionId[] }>;
+export const PLACES: Record<string, Place>;
+export const SHIP_TYPES: Record<string, ListedShip>;
+/** Every ship: the fifteen types, then the four cockpit ships by cockpit id. */
+export const SHIP_IDS: string[];
+export const ROLES: Record<RoleId, string>;
+/** Any faction id or alias ("merc") to the faction id; null when there is none. */
+export function factionId(key: string | null | undefined): FactionId | null;
+export function factionOf(key: string | null | undefined): (Faction & { id: FactionId }) | null;
+/** A ship by type id, cockpit id, hull id or designation: { id, kind: "type" | "cockpit", ... }. */
+export function shipOf(key: string | null | undefined): ({ id: string; kind: "type" | "cockpit"; name: string; len: number; role: RoleId; maker: FactionId; field: FactionId[]; [k: string]: unknown }) | null;
+export function placesOf(kind: PlaceKind): string[];
+export function decksIn(place: string): string[];
+/** A place, then what it stands in, outward. */
+export function whereIs(place: string): string[];
+export function regionOf(place: string): string | null;
+export function upper(name: string): string;
 export const WEAPONS: Record<HitType, { dmg: number; w: number; shake: number }>;
 /** The looks each mark can take on the glass and on the frame: [name, weight] lists per weapon. */
 export const MARK_VARIANTS: { glass: Record<string, [string, number][]>; frame: Record<string, [string, number][]> };

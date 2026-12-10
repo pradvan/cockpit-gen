@@ -23,11 +23,123 @@ var hyp = (x, y) => {
   return Math.sqrt(pre) * max;
 };
 
+// src/universe.mjs
+var VERSION = 1;
+var FACTIONS = {
+  settlers: { name: "Settlers", short: "SET", colour: "#6ecf7a", emblem: "shield and sprout", mark: "leaf", motto: "WE CAME TO BUILD. WE STAY TO KEEP IT.", home: "Settlers Home", family: "round", glass: "bubble", door: "plug" },
+  corp: { name: "Corp", short: "CORP", colour: "#3d8fd4", emblem: "hexagon and chevrons", mark: "rank", motto: "EVERY SECTOR IS AN ASSET.", home: "Corp Home", family: "straight", glass: "raked", door: "blast" },
+  pirates: { name: "Pirates", short: "PIR", colour: "#c83a48", emblem: "triangle and skull", mark: "sash", motto: "TAKE WHAT FLIES. BURN WHAT DOES NOT.", home: "Pirates Home", family: "round", glass: "bands", door: "iris" },
+  cult: { name: "Cult", short: "CULT", colour: "#8a4ec8", emblem: "triangle and eye", mark: "medallion", motto: "THE GATE WATCHES. WE ANSWER.", home: "Cult Home", family: "round", glass: "slit", door: "iris" },
+  nomads: { name: "Nomads", short: "NOM", colour: "#d4893a", emblem: "diamond and compass star", mark: "wrap", motto: "NO HOME BUT THE WAY.", home: "Nomads Home", family: "straight", glass: "bomber", door: "blast" },
+  independent: { name: "Mercenaries", short: "MERC", colour: "#7a8490", emblem: "square and crossed blades", mark: "patch", motto: "FREEPORT IS OURS. THE REST IS PAY.", home: "Freeport", family: "straight", glass: "plain", door: "double" }
+};
+var FACTION_ALIAS = { merc: "independent", mercenaries: "independent" };
+var LIVERIES = {
+  police: { name: "Police", short: "POL", colour: "#1e5aff", base: "corp" }
+};
+var ROLES = { trade: "Merchant", war: "Warship", law: "Patrol" };
+var GLASS = ["bubble", "raked", "plain", "bands", "slit", "bomber"];
+var DOORS = ["plug", "blast", "iris", "double"];
+var FAMILIES = ["round", "straight"];
+var TRIMS = ["civilian", "utility", "military", "luxury"];
+var ROOMS = {
+  bridge: { name: "Bridge", label: "BRIDGE", crewed: true },
+  reactor: { name: "Reactor", label: "REACTOR", crewed: false },
+  engine: { name: "Engine", label: "ENGINE", crewed: false },
+  weapons: { name: "Weapons", label: "GUNS", crewed: true },
+  fuel: { name: "Fuel", label: "FUEL", crewed: false },
+  cargo: { name: "Cargo", label: "CARGO", crewed: false },
+  crew: { name: "Crew", label: "CREW", crewed: true }
+};
+var COCKPITS = {
+  cockpit1: { name: "PC-17", type: "Patrol Craft", trim: "civilian", hull: "civix", len: 17.7, family: "round", glass: "bubble", door: "plug", ink: "#ffb030", role: "war", maker: "settlers", field: ["settlers", "independent"] },
+  cockpit6: { name: "DE-32", type: "Destroyer Escort", trim: "utility", hull: "takoma", len: 32.3, family: "straight", glass: "bomber", door: "blast", ink: "#3cdc64", role: "war", maker: "nomads", field: ["nomads", "settlers"] },
+  cockpit4: { name: "FF-37", type: "Frigate", trim: "military", hull: "silvrado", len: 37.4, family: "round", glass: "bands", door: "iris", ink: "#ff5040", role: "war", maker: "pirates", field: ["pirates", "cult"] },
+  cockpit5: { name: "PG-27", type: "Patrol Gunboat", trim: "luxury", hull: "aurum", len: 27.4, family: "straight", glass: "raked", door: "double", ink: "#ffd890", role: "war", maker: "corp", field: ["corp", "independent"] }
+};
+var SHIP_TYPES = {
+  shuttle: { name: "Shuttle", len: 8, role: "trade", maker: "settlers", field: ["settlers", "independent"] },
+  courier: { name: "Courier", len: 10, role: "trade", maker: "nomads", field: ["nomads", "independent"] },
+  tug: { name: "Tug", len: 13, role: "trade", maker: "pirates", field: ["pirates", "nomads"] },
+  fighter: { name: "Fighter", len: 15, role: "war", maker: "pirates", field: ["pirates", "cult", "corp"] },
+  cutter: { name: "Cutter", len: 15, role: "law", maker: "corp", field: ["corp"], livery: "police" },
+  interceptor: { name: "Interceptor", len: 19, role: "law", maker: "corp", field: ["corp"], livery: "police" },
+  hauler: { name: "Hauler", len: 20, role: "trade", maker: "pirates", field: ["pirates", "nomads", "settlers"] },
+  gunship: { name: "Gunship", len: 21, role: "war", maker: "pirates", field: ["pirates", "corp", "cult"] },
+  freighter: { name: "Freighter", len: 26, role: "trade", maker: "nomads", field: ["nomads", "settlers"] },
+  corvette: { name: "Corvette", len: 27, role: "war", maker: "corp", field: ["corp", "cult"] },
+  destroyer: { name: "Destroyer", len: 30, role: "war", maker: "corp", field: ["corp", "cult"] },
+  tanker: { name: "Tanker", len: 30, role: "trade", maker: "nomads", field: ["nomads", "corp"] },
+  bulker: { name: "Bulker", len: 33, role: "trade", maker: "settlers", field: ["settlers", "nomads"] },
+  frigate: { name: "Frigate", len: 35, role: "war", maker: "corp", field: ["corp", "cult"] },
+  cruiser: { name: "Cruiser", len: 42, role: "war", maker: "cult", field: ["cult", "corp"] }
+};
+var SHIP_IDS = [...Object.keys(SHIP_TYPES), ...Object.keys(COCKPITS)];
+var PLACE_KINDS = ["region", "station", "planet", "deck"];
+var PLACES = {
+  // the regions of space
+  deep: { name: "Open Space", kind: "region", in: null, owner: null, about: "Empty space between the lanes." },
+  lane: { name: "Shipping Lane", kind: "region", in: null, owner: null, about: "Traffic, advertising boards and the law." },
+  belt: { name: "Asteroid Belt", kind: "region", in: null, owner: null, about: "Rock and ore, and the mines cut into it." },
+  yard: { name: "Scrapyard", kind: "region", in: null, owner: null, about: "Dead ships waiting for the breakers." },
+  depot: { name: "Fuel Depot", kind: "region", in: null, owner: null, about: "Tank farms adrift: one spark sets off the lot." },
+  field: { name: "Minefield", kind: "region", in: null, owner: null, about: "Mines left over from an old war." },
+  // the station and the planets
+  freeport: { name: "Freeport", kind: "station", in: "lane", owner: "independent", about: "The mercenaries' port on the lane, open to anyone who pays the berth." },
+  dust: { name: "Dust", kind: "planet", in: null, owner: null, about: "A desert world of ore camps under a hard sun." },
+  frost: { name: "Frost", kind: "planet", in: null, owner: null, about: "An ice world: stations in the polar dusk." },
+  // the decks: aboard Freeport
+  hangar: { name: "Hangar Bay", kind: "deck", in: "freeport", owner: null, about: "Freeport's dock, where every ship is boarded." },
+  arrivals: { name: "Arrivals Hall", kind: "deck", in: "freeport", owner: null, about: "Freeport's passenger hall." },
+  admin: { name: "Admin Deck", kind: "deck", in: "freeport", owner: null, about: "Freeport's offices, over the long drop." },
+  brig: { name: "The Brig", kind: "deck", in: "freeport", owner: null, about: "Freeport's cells." },
+  // the decks: out in the regions
+  boarding: { name: "Boarding Action", kind: "deck", in: "lane", owner: null, ships: ["cockpit4", "cockpit6"], about: "Two ships alongside in the lane, joined by airlock tubes." },
+  shipbreakers: { name: "Shipbreakers", kind: "deck", in: "yard", owner: null, about: "A hulk in the scrapyard, half stripped." },
+  tankfarm: { name: "Tank Farm", kind: "deck", in: "depot", owner: null, about: "The tank deck of a fuel depot." },
+  rockmine: { name: "Rock Mine", kind: "deck", in: "belt", owner: null, about: "A mine cut into a rock of the belt." },
+  // the decks: on the planets
+  dustworks: { name: "Dustworks", kind: "deck", in: "dust", owner: null, about: "A mining camp on Dust." },
+  icestation: { name: "Ice Station", kind: "deck", in: "frost", owner: null, about: "A station on Frost." }
+};
+var upper = (name) => String(name).toUpperCase();
+function factionId(key) {
+  const k = String(key || "").toLowerCase();
+  return Object.prototype.hasOwnProperty.call(FACTIONS, k) ? k : Object.prototype.hasOwnProperty.call(FACTION_ALIAS, k) ? FACTION_ALIAS[k] : null;
+}
+function factionOf(key) {
+  const id = factionId(key);
+  return id ? { id, ...FACTIONS[id] } : null;
+}
+function shipOf(key) {
+  const k = String(key || "");
+  const low = k.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(SHIP_TYPES, low)) return { id: low, kind: "type", ...SHIP_TYPES[low] };
+  for (const id of Object.keys(COCKPITS)) {
+    const c = COCKPITS[id];
+    if (id === low || c.hull === low || c.name.toLowerCase() === low) return { id, kind: "cockpit", ...c };
+  }
+  return null;
+}
+var placesOf = (kind) => Object.keys(PLACES).filter((id) => PLACES[id].kind === kind);
+var decksIn = (place) => Object.keys(PLACES).filter((id) => PLACES[id].kind === "deck" && PLACES[id].in === place);
+function whereIs(place) {
+  const out = [];
+  for (let id = place; id && PLACES[id] && !out.includes(id); id = PLACES[id].in) out.push(id);
+  return out;
+}
+function regionOf(place) {
+  const id = whereIs(place).find((p) => PLACES[p].kind === "region");
+  return id || null;
+}
+var UNIVERSE = { VERSION, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, SHIP_TYPES, SHIP_IDS, PLACE_KINDS, PLACES };
+
 // src/data.js
 var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
 var MODULE_LABELS = { scanner: "Scanner", cpu: "CPU", power_core: "Power", engine: "Engine", weapon: "Weapon", cooling: "Cooling", mining_laser: "Mining", navigation: "Nav", cargo: "Cargo", beam_weapon: "Beam", ownship: "Own ship" };
 var CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed: 2 };
-var SHIPS = { cockpit1: { name: "PC-17", type: "PATROL CRAFT" }, cockpit6: { name: "DE-32", type: "DESTROYER ESCORT" }, cockpit4: { name: "FF-37", type: "FRIGATE" }, cockpit5: { name: "PG-27", type: "PATROL GUNBOAT" } };
+var SHIPS = Object.fromEntries(Object.entries(COCKPITS).map(([k, c]) => [k, { name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker }]));
+var DOCK_PLACE = "hangar";
 var PHOS = {
   green: ["#061006", "#0e2612", "#1b4d24", "#35a85a", "#9cf5ae"],
   amber: ["#100a02", "#2a1a04", "#5a3808", "#e09a28", "#ffe0a0"],
@@ -8126,11 +8238,15 @@ function createEntry(o = {}) {
 export {
   ANNIHILATIONS,
   CAUTIONS,
+  COCKPITS,
   CONDITIONS,
+  DOCK_PLACE,
   DOOR_EVENTS,
   ENTRY,
   ENTRY_BUTTONS,
   ENTRY_TIMES,
+  FACTIONS,
+  FACTION_ALIAS,
   FLAVOURS,
   FLUID_VARIANTS,
   FUELS,
@@ -8139,12 +8255,26 @@ export {
   MODULES,
   MODULE_FUEL,
   MODULE_LABELS,
+  PLACES,
   RADII,
   RECIPE_NAMES,
+  ROLES,
   SHIPS,
+  SHIP_IDS,
+  SHIP_TYPES,
+  UNIVERSE,
+  VERSION as UNIVERSE_VERSION,
   WEAPONS,
   createBlasts,
   createCockpit,
   createEntry,
-  createPopout
+  createPopout,
+  decksIn,
+  factionId,
+  factionOf,
+  placesOf,
+  regionOf,
+  shipOf,
+  upper,
+  whereIs
 };

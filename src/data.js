@@ -1,5 +1,7 @@
 // Pure tables: what a cockpit is made of. A game that copies the engine may change these.
 
+import { COCKPITS as LIST, upper } from "./universe.mjs";
+
 /** Module types a ship can fit, in the order the CPU status screen lists them. */
 export const MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
 export const MODULE_LABELS = { scanner: "Scanner", cpu: "CPU", power_core: "Power", engine: "Engine", weapon: "Weapon", cooling: "Cooling", mining_laser: "Mining", navigation: "Nav", cargo: "Cargo", beam_weapon: "Beam", ownship: "Own ship" };
@@ -7,8 +9,15 @@ export const MODULE_LABELS = { scanner: "Scanner", cpu: "CPU", power_core: "Powe
 /** A module's condition sets its instrument's damage level: 0 works, 1 malfunctions, 2 is destroyed. */
 export const CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed: 2 };
 
-/** The cockpits that have art. name is a display name only. */
-export const SHIPS = { cockpit1: { name: "PC-17", type: "PATROL CRAFT" }, cockpit6: { name: "DE-32", type: "DESTROYER ESCORT" }, cockpit4: { name: "FF-37", type: "FRIGATE" }, cockpit5: { name: "PG-27", type: "PATROL GUNBOAT" } };
+/**
+ * The cockpits that have art: the four cockpit ships of the shared list (src/universe.mjs, a copy of universe-gen's
+ * bundle, which the ship and avatar kits carry too). name: her designation (the type's letters and her length in
+ * metres); type spells it out; trim: this cockpit's fit; hull: her hull's id in ship-gen; len: metres; family, glass,
+ * door: her lines, canopy and airlock; ink: the colour of her instruments; maker: whose lines she has.
+ */
+export const SHIPS = Object.fromEntries(Object.entries(LIST).map(([k, c]) => [k, { name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker }]));
+/** The dock where a ship is picked and boarded is this place of the shared list's atlas (PLACES.hangar: the Hangar Bay). */
+export const DOCK_PLACE = "hangar";
 
 /** Screen phosphors (5 steps, dark to light). */
 export const PHOS = {
