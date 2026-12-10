@@ -247,6 +247,10 @@ export interface Cockpit {
   /** Blow out a pane (the biggest whole one if left out). It cracks first and goes about 0.43 s later (the "crack" event);
    *  { now: true } skips the cracking. */
   blowout(pane?: number, opts?: { now?: boolean }): void;
+  /** Which way is down in the cabin, in screen pixels ([0, 1] upright): wires, sparks, debris, foam and drips follow it; flames, embers and smoke lean away. */
+  setDown(v?: [number, number] | null): void;
+  /** The way that is down now, a unit vector. */
+  readonly down: [number, number];
   dropWires(x?: number): void;
   /** One repair stage: fires, fluids, panes, crazing, marks and instruments, burns. */
   repair(): void;

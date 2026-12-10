@@ -91,6 +91,7 @@ ctx.drawImage(cockpit.canvas, 0, 0, 800, 600);
 cockpit.set({ hull: 0.42, energy: 0.8, power: true });
 cockpit.setReadings({ engine: 0.6, weapon: 0.3, heading: 270 });
 cockpit.setModules({ weapon: "destroyed", cargo: null }); // null = not fitted
+cockpit.setDown([1, 0]); // which way is down in the cabin: wires, sparks, debris and drips follow it (nothing = upright)
 
 // and the damage
 cockpit.hitFrom("missile", Math.atan2(dy, dx)); // or cockpit.hit("bullet", x, y)

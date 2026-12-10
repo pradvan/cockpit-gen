@@ -566,12 +566,16 @@ export function createCockpit(o = {}) {
     if (!S.vent) return null; const dx = S.vent.x - x, dy = S.vent.y - y, d = Math.hypot(dx, dy) || 1;
     return [dx / d, dy / d, S.vent.t > 0 ? S.vent.force * (0.35 + 0.6 * (S.vent.t / 240)) : 0.04 + 0.18 * S.air, d];
   }
+  // Which way is down in the cabin, in screen pixels (setDown): [0, 1] when she stands. Wires hang that way, sparks,
+  // debris and foam fall that way, drips run that way, flames, embers and smoke lean away from it.
+  let DN = [0, 1], TILT = false;
   function wire(ax, ay, len, upto, rest, col, thick) { // rest(k) = the hanging x at k; returns the tip
     const w = wind(ax, ay); let x = ax, y = ay;
     for (let k = 0; k <= upto; k++) {
       const t = k / len; x = rest(k); y = ay + k;
       if (w) { const b = w[2] * Math.pow(t, 0.7), reach = Math.min(k, w[3]), fl = Math.sin(frame * 0.7 + k * 0.45) * w[2] * 2.2 * t;
         x = x * (1 - b) + (ax + w[0] * reach) * b - w[1] * fl; y = y * (1 - b) + (ay + w[1] * reach) * b + w[0] * fl; }
+      if (TILT) { const dx = x - ax, dy = y - ay; x = ax + dx * DN[1] + dy * DN[0]; y = ay - dx * DN[0] + dy * DN[1]; } // the whole run turns about its fixing to hang the new way
       px(x, y, col); if (thick) px(x + 1, y, col);
     }
     return [x, y];
@@ -580,6 +584,7 @@ export function createCockpit(o = {}) {
     for (const d of S.drips) {
       if (d.cur >= d.len) continue; const wr = d.scr ? SC : F;
       const before = d.cur | 0; d.cur = Math.min(d.len, d.cur + d.speed);
+      if (TILT) d.x += Math.max(-2, Math.min(2, DN[0] / Math.max(0.35, Math.abs(DN[1])))) * ((d.cur | 0) - before); // what runs from here on runs slantwise
       const w = wind(d.x, d.y + d.cur); if (w) { d.x += w[0] * w[2] * 0.6; d.y += w[1] * w[2] * 0.4; }
       const done = d.cur >= d.len, end = d.y + d.len;
       if (d.k === "oil") { // viscous: a thick run that wanders a pixel now and then, its bulb sagging at the foot
@@ -900,7 +905,7 @@ export function createCockpit(o = {}) {
     const vent = S.vent, lean = vent ? Math.sign(vent.x - 200) : 0;
     for (const f of S.fires) {
       if (venting) f.air = Math.max(0, f.air - 0.02); else f.i = Math.min(1, f.i + 0.0005);
-      if (frame % 2 === 0) stepFire(f, venting ? lean : 0);
+      if (frame % 2 === 0) stepFire(f, (venting ? lean : 0) - (TILT ? Math.round(DN[0] * 2) : 0)); // tilted: the flames rise the new way up
       if (f.air > 0 && frame % 3 === 0) scorch(f);
       if (venting && f.air > 0 && rnd() < 0.4 * f.air) { const w = wind(f.x, f.y - 10); P.push({ k: "spark", x: f.x + (rnd() - 0.5) * 8, y: f.y - 6 - rnd() * 14, vx: w[0] * 1.5, vy: w[1] * 1.5, life: 0, max: 30 + rnd() * 30 }); }
       const fu = fuelOf(f);
@@ -960,14 +965,14 @@ export function createCockpit(o = {}) {
       if (S.vent && p.k !== "shard" && p.k !== "chunk") { const k = S.vent.t > 0 ? 0.0018 * S.vent.force : 0.0002 + 0.0006 * S.air; p.vx += (S.vent.x - p.x) * k; p.vy += (S.vent.y - p.y) * k; } // air rushes out
       p.x += p.vx; p.y += p.vy;
       const t = p.life / p.max;
-      if (p.k === "spark") { const sk = SPARK[p.s] || SPARK.hot, c = t < 0.4 ? sk[0] : t < 0.75 ? sk[1] : sk[2]; if (!zeroG) p.vy += p.s === "melt" ? 0.1 : 0.06; if (p.y > H - 2) { p.vy *= -0.4; p.y = H - 2; }
+      if (p.k === "spark") { const sk = SPARK[p.s] || SPARK.hot, c = t < 0.4 ? sk[0] : t < 0.75 ? sk[1] : sk[2]; if (!zeroG) { const g = p.s === "melt" ? 0.1 : 0.06; if (TILT) { p.vx += g * DN[0]; p.vy += g * DN[1]; } else p.vy += g; } if (p.y > H - 2) { p.vy *= -0.4; p.y = H - 2; }
         if (p.s === "grind" && t < 0.6) line(p.x - p.vx * 1.5, p.y - p.vy * 1.5, p.x, p.y, c); else px(p.x, p.y, c); if (p.s === "melt" && t < 0.35) px(p.x + 1, p.y, c); }
-      else if (p.k === "ember") { p.vx += (rnd() - 0.5) * 0.06; px(p.x, p.y, t < 0.3 ? "#ffd264" : t < 0.7 ? "#f07a1c" : "#8a2a10"); }
+      else if (p.k === "ember") { if (TILT) { p.vx -= DN[0] * 0.02; p.vy += (1 - DN[1]) * 0.02; } p.vx += (rnd() - 0.5) * 0.06; px(p.x, p.y, t < 0.3 ? "#ffd264" : t < 0.7 ? "#f07a1c" : "#8a2a10"); }
       else if (p.k === "glob") { const c = t < 0.3 ? "#ffd264" : t < 0.6 ? "#f08424" : t < 0.85 ? "#b83c10" : "#4a2a2a"; px(p.x, p.y, c); if (t < 0.4) px(p.x + 1, p.y, c); }
-      else if (p.k === "smoke") { if (!S.vent && p.y < 30) { p.vy = 0; p.vx += (rnd() - 0.5) * 0.05; } const pt = puffs[p.tone ?? 1], sp = pt[Math.min(pt.length - 1, (t * pt.length * 1.4) | 0)]; vx.globalAlpha = 0.55 * (1 - t); vx.drawImage(sp, Math.round(p.x - sp.width / 2), Math.round(p.y - sp.height / 2)); vx.globalAlpha = 1; }
-      else if (p.k === "debris") { if (!S.vent) p.vy += 0.03; px(p.x, p.y, p.c); if (p.life % 6 < 3) px(p.x + 1, p.y, p.c); }
+      else if (p.k === "smoke") { if (TILT) { p.vx -= DN[0] * 0.012; p.vy += (1 - DN[1]) * 0.012; } if (!S.vent && p.y < 30) { p.vy = 0; p.vx += (rnd() - 0.5) * 0.05; } const pt = puffs[p.tone ?? 1], sp = pt[Math.min(pt.length - 1, (t * pt.length * 1.4) | 0)]; vx.globalAlpha = 0.55 * (1 - t); vx.drawImage(sp, Math.round(p.x - sp.width / 2), Math.round(p.y - sp.height / 2)); vx.globalAlpha = 1; }
+      else if (p.k === "debris") { if (!S.vent) { if (TILT) { p.vx += 0.03 * DN[0]; p.vy += 0.03 * DN[1]; } else p.vy += 0.03; } px(p.x, p.y, p.c); if (p.life % 6 < 3) px(p.x + 1, p.y, p.c); }
       else if (p.k === "chunk") { p.a += p.va; p.vx *= 0.995; p.vy *= 0.995; }
-      else if (p.k === "foam") { p.vy += 0.04; px(p.x, p.y, "#e8eef4"); px(p.x + 1, p.y, "#c8d0d8"); }
+      else if (p.k === "foam") { if (TILT) { p.vx += 0.04 * DN[0]; p.vy += 0.04 * DN[1]; } else p.vy += 0.04; px(p.x, p.y, "#e8eef4"); px(p.x + 1, p.y, "#c8d0d8"); }
       if (S.vent && Math.hypot(p.x - S.vent.x, p.y - S.vent.y) < 10) p.life = p.max; // gone out through the hole
     }
     for (let i = P.length - 1; i >= 0; i--) if (P[i].life >= P[i].max || P[i].x < -10 || P[i].x > W + 10 || P[i].y > H + 10) P.splice(i, 1);
@@ -1451,6 +1456,12 @@ export function createCockpit(o = {}) {
     repairStages(n = 1) { let k = 0; for (; k < n && damaged(); k++) repair(); return k; },
     /** Blow out a pane (index), or the largest intact one. */
     blowout(p, o) { blowout(p, !!(o && o.now)); },
+    /** Which way is down in the cabin: [x, y] in screen pixels (any length; nothing, or [0, 1], is upright). A walker on
+     *  her side passes where the ground is: wires hang that way, sparks, debris and foam fall that way, drips run that
+     *  way, flames, embers and smoke lean away from it. Upright it changes nothing: the same pixels as before. */
+    setDown(v) { const x = v && +v[0] || 0, y = v ? +v[1] : 1, l = Math.hypot(x, y); DN = l > 1e-6 ? [x / l, y / l] : [0, 1]; TILT = Math.abs(DN[0]) > 1e-3 || DN[1] < 0; if (!TILT) DN = [0, 1]; },
+    /** The way that is down now: [x, y], a unit vector. */
+    get down() { return DN.slice(); },
     /** Bring wires down from the ceiling (optionally near column x). */
     dropWires(x) { dropWires(x); },
     /** One repair stage: fires, fluids, panes, crazing, marks and instruments, burns. */

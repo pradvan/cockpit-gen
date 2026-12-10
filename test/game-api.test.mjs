@@ -176,3 +176,14 @@ test("foot: false leaves the console's foot strip off; the default draws it", as
     assert.deepEqual(above(off), above(on), `${ship}: only the strip changes`);
   }
 });
+
+test("setDown: upright changes nothing; on her side the wires hang, and the sparks fall, toward the ground", async () => {
+  const run = async (down) => { const c = await make({ ship: "cockpit1" }); if (down) c.setDown(down); for (let i = 0; i < 4; i++) c.dropWires(120 + i * 50); for (let k = 0; k < 90; k++) c.step(); return c; };
+  const px = (c) => c.canvas.getContext("2d").getImageData(0, 0, 400, 300).data, same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  const up = await run(null), up2 = await run([0, 5]), side = await run([1, 0]);
+  assert.ok(same(px(up), px(up2)), "upright: the same pixels as never calling it"); assert.deepEqual(up2.down, [0, 1]); assert.deepEqual(side.down, [1, 0]);
+  // where the picture changed: upright the wires hang below the ceiling; on her side they lie along it, out to the right
+  const a = px(up), b = px(side); let n = 0, low = 0; for (let y = 0; y < 300; y++) for (let x = 0; x < 400; x++) { const o = (y * 400 + x) * 4; if (a[o] !== b[o] || a[o + 1] !== b[o + 1] || a[o + 2] !== b[o + 2]) { n++; if (y > 40) low++; } }
+  assert.ok(n > 150, "the wires moved: " + n + " pixels"); assert.ok(low > 40, "upright they reached down the glass: " + low);
+  side.setDown(null); assert.deepEqual(side.down, [0, 1]); side.setDown([0, -1]); assert.deepEqual(side.down, [0, -1], "on her roof");
+});
