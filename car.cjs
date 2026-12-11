@@ -188,14 +188,23 @@ function frame(on = true) {
     if (f.d > TRIM + 3) { set(x, y, rnd() < 0.5 ? ROOF[4] : SEA[3]); if (rnd() < 0.3) set(x + 1, y, ROOF[0]); }
   }
   for (let i = 0; i < W * H; i++) if (field[i].d < 0) B[i] = null; // the glass stays clear
-  // The canopy gleam every cockpit of the kit carries (cockpits.cjs): two soft diagonal streaks in the top left of
-  // each pane. The windshield's starts under the visor, where it can be seen, and runs longer: it is a big glass.
-  const minU = new Map(), shield = field[112 * W + CX].pane;
-  for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d >= 0 || (f.pane === shield && ((i / W) | 0) < 54)) continue; const u = (i % W) + ((i / W) | 0); if (!(minU.get(f.pane) <= u)) minU.set(f.pane, u); }
+  // The glass gleam, as faint as the ships' (cockpits.cjs: alpha 22 and 14). The door glass is flat, so it gets the
+  // ships' two straight diagonal streaks in its top left. The windshield is a curved glass (owner: "the rounded one,
+  // not the straight one"): its gleam is two arcs bowed toward the top left corner, from under the visor round to
+  // the pillar.
+  const minU = new Map(), shield = field[112 * W + CX].pane, ARC = { x: 150, y: 160, r: 96, r2: 86, a0: 196, a1: 262 };
+  for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d >= 0 || f.pane === shield) continue; const u = (i % W) + ((i / W) | 0); if (!(minU.get(f.pane) <= u)) minU.set(f.pane, u); }
   for (let i = 0; i < W * H; i++) {
     const f = field[i]; if (f.d >= 0) continue;
-    const k = (i % W) + ((i / W) | 0) - minU.get(f.pane), o = f.pane === shield ? 14 : 0;
-    if ((k >= 26 + o && k < 30 + o) || (k >= 36 + o && k < 38 + o)) B[i] = [255, 255, 255, k < 30 + o ? 22 : 14];
+    const x = i % W, y = (i / W) | 0;
+    if (f.pane === shield) {
+      const dx = x + 0.5 - ARC.x, dy = y + 0.5 - ARC.y, r = Math.hypot(dx, dy), a = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+      if (a < ARC.a0 || a > ARC.a1) continue;
+      if (Math.abs(r - ARC.r) < 2) B[i] = [255, 255, 255, 22]; else if (Math.abs(r - ARC.r2) < 1 && a > ARC.a0 + 6 && a < ARC.a1 - 6) B[i] = [255, 255, 255, 14];
+      continue;
+    }
+    const k = x + y - minU.get(f.pane);
+    if ((k >= 26 && k < 30) || (k >= 36 && k < 38)) B[i] = [255, 255, 255, k < 30 ? 22 : 14];
   }
   for (let a = 0.2; a < Math.PI - 0.2; a += 0.012) { // the arc a wiper leaves
     const x = 170 + Math.cos(a) * 96, y = 206 - Math.sin(a) * 92;
