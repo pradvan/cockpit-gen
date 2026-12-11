@@ -34,10 +34,10 @@
    "h": 142
   },
   "mirrors": {
-   "x": 11,
-   "y": 168,
-   "w": 460,
-   "h": 49
+   "x": 10,
+   "y": 173,
+   "w": 462,
+   "h": 44
   },
   "wipers": {
    "x": 155,
@@ -70,10 +70,10 @@
    "h": 91
   },
   "controls": {
-   "x": 215,
-   "y": 228,
-   "w": 181,
-   "h": 69
+   "x": 218,
+   "y": 271,
+   "w": 78,
+   "h": 26
   },
   "pod": {
    "x": 117,
@@ -120,7 +120,7 @@
  },
  "meaning": {
   "wipers": "wiper arms parked at the foot of the windshield (outside the glass)",
-  "controls": "clock, pull knobs (lamp, wipe, heat, air), ignition key",
+  "controls": "power toggle, wiper toggle, lamp knob, ignition key",
   "shifter": "column gear lever",
   "hood": "hood panel, rocket ornament (seen through the glass)",
   "fenders": "the body and the fender tubes either side, tapering under the door glass (under the hood)",

@@ -255,10 +255,9 @@ function dash() {
       set(sx, sy, CHROME[5]); set(sx + 1, sy, CHROME[3]); set(sx, sy + 1, CHROME[3]); set(sx + 1, sy + 1, INK); set(sx - 1, sy, CHROME[2]);
     }
   });
-  // a chrome speaker grille right of the panel, horizontal bars in a rounded frame (a '50s American dash signature);
-  // the clock sits over it, as on the '51 (controls)
+  // a chrome speaker grille right of the panel, horizontal bars in a rounded frame (a '50s American dash signature)
   part(() => {
-    const g = { x0: PANEL.x1 + 6, x1: DOORS.right - 6, y0: 250, y1: 272 }, sd = sdBox((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, (g.x1 - g.x0) / 2, (g.y1 - g.y0) / 2, 5);
+    const g = { x0: PANEL.x1 + 6, x1: DOORS.right - 6, y0: 224, y1: 270 }, sd = sdBox((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, (g.x1 - g.x0) / 2, (g.y1 - g.y0) / 2, 5);
     fill([g.x0, g.y0, g.x1, g.y1], (x, y) => sd(x + 0.5, y + 0.5) <= 0, (x, y) => {
       const e = -sd(x + 0.5, y + 0.5);
       if (e < 1.5) return y < (g.y0 + g.y1) / 2 ? CHROME[5] : CHROME[2];
@@ -269,12 +268,12 @@ function dash() {
   });
   // chrome door hardware on each door card: a lever handle and a window crank
   for (const flip of [false, true]) part(() => {
-    const X = (x) => (flip ? 2 * CX - 1 - x : x), hx = 30, hy = 244, kx = 42, ky = 270;
-    for (let i = 0; i <= 16; i++) { const x = X(hx - i), y = hy + Math.round(i * 0.35); set(x, y, CHROME[6]); set(x, y + 1, CHROME[4]); set(x, y + 2, CHROME[2]); } // the lever
-    fill([X(hx) - 3, hy - 2, X(hx) + 3, hy + 4], disc(X(hx), hy + 1, 3), (x, y) => (y < hy + 1 ? CHROME[5] : CHROME[3])); // its rose
-    fill([X(kx) - 4, ky - 4, X(kx) + 4, ky + 4], disc(X(kx), ky, 3.5), (x, y) => (y < ky ? CHROME[5] : CHROME[3])); // crank boss
-    for (let i = 0; i <= 9; i++) { const x = X(kx + i), y = ky - Math.round(i * 0.6); set(x, y, CHROME[5]); set(x, y + 1, CHROME[2]); } // crank arm
-    fill([X(kx + 10) - 3, ky - 9, X(kx + 10) + 3, ky - 3], disc(X(kx + 10), ky - 6, 2.5), (x, y) => (y < ky - 6 ? IVORY[5] : IVORY[3])); // its knob
+    const X = (x) => (flip ? 2 * CX - 1 - x : x), hx = 32, hy = 243, kx = 40, ky = 271; // owner: a little bigger
+    for (let i = 0; i <= 22; i++) { const x = X(hx - i), y = hy + Math.round(i * 0.35); set(x, y - 1, CHROME[6]); set(x, y, CHROME[5]); set(x, y + 1, CHROME[4]); set(x, y + 2, CHROME[2]); } // the lever
+    fill([X(hx) - 4, hy - 3, X(hx) + 4, hy + 5], disc(X(hx), hy + 1, 4), (x, y) => (y < hy + 1 ? CHROME[5] : CHROME[3])); // its rose
+    fill([X(kx) - 5, ky - 5, X(kx) + 5, ky + 5], disc(X(kx), ky, 4.5), (x, y) => (y < ky ? CHROME[5] : CHROME[3])); // crank boss
+    for (let i = 0; i <= 12; i++) { const x = X(kx + i), y = ky - Math.round(i * 0.6); set(x, y - 1, CHROME[6]); set(x, y, CHROME[4]); set(x, y + 1, CHROME[2]); } // crank arm
+    fill([X(kx + 13) - 4, ky - 12, X(kx + 13) + 4, ky - 4], disc(X(kx + 13), ky - 8, 3.5), (x, y) => (y < ky - 8 ? IVORY[5] : IVORY[3])); // its knob
   });
   // dust on the dash top, scuffs on the door paint
   for (let k = 0; k < 60; k++) { const x = rnd() * W | 0, y = belt[x] + 2 + ((rnd() * 8) | 0); const c = get(x, y); if (c && c.length === 3 && (x < PANEL.x0 || x > PANEL.x1)) set(x, y, SEA[5]); }
@@ -576,7 +575,7 @@ function fenders() {
 
 // ---------- the side mirrors: round chrome mirrors on stalks, out on each door, seen through the door glass ----------
 // Like the '51's: a round head on a bent stalk standing off the door top. Outside the glass, so the frame draws over it.
-const SIDE_MIRROR = { x: 29, y: 181, r: 9.5, foot: [45, 213] }; // owner: smaller, shorter, and a shape with something to it
+const SIDE_MIRROR = { x: 29, y: 187, r: 11, foot: [45, 213] }; // owner: the glass bigger and lower, the foot where it was // owner: smaller, shorter, and a shape with something to it
 function mirrors() {
   B = blank(); seed = 121;
   for (const flip of [false, true]) {
@@ -620,28 +619,28 @@ function wipers() { // sized to the glass (owner: the first ones were too small)
   return B;
 }
 
-// ---------- the small controls: a clock over the speaker, four pull knobs under the scanner, the key in its switch ----------
-const CLOCK = { x: 386, y: 238, r: 9 };
-const KNOBS = [["LAMP", 222], ["WIPE", 240], ["HEAT", 258], ["AIR", 275]]; // x of each; the row sits under the scanner
-const KNOB_Y = 281, KEY = { x: 291, y: 282 };
+// ---------- the small controls: toggle switches for power and the wipers, the lamp's pull knob, the key in its switch ----------
+// Owner: a spaceship car needs a power toggle, the wipers a toggle too; no heat or air, no clock.
+const SWITCHES = [["POWER", 227, "on"], ["WIPE", 249, "off"], ["LAMP", 268, "knob"]]; // label, x, kind; the row sits under the scanner
+const KNOB_Y = 282, KEY = { x: 291, y: 282 };
 function controls() {
   B = blank(); seed = 151;
-  part(() => { // the clock: chrome bezel, ivory face, ticks at the quarters, four o'clock
-    const { x: cx, y: cy, r } = CLOCK;
-    ring(cx, cy, r - 2.4, r + 0.4, CHROME);
-    fill([cx - r, cy - r, cx + r, cy + r], disc(cx, cy, r - 2.4), (x, y) => (y < cy - 2 ? IVORY[6] : IVORY[5]));
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; if (k % 3 === 0) set(cx + Math.cos(a) * (r - 3.4), cy + Math.sin(a) * (r - 3.4), INK); }
-    for (const [a, len] of [[Math.PI / 6, 2.6], [-Math.PI / 2, 4.2]]) for (let d = 0; d <= len; d += 0.5) set(cx + Math.cos(a) * d, cy + Math.sin(a) * d, INK);
-  });
-  for (const [label, kx] of KNOBS) {
-    part(() => { // a pull knob: an ivory button in a chrome collar
-      fill([kx - 4, KNOB_Y - 4, kx + 4, KNOB_Y + 4], disc(kx, KNOB_Y, 3.2), (x, y) => {
-        const d = Math.hypot(x + 0.5 - kx, y + 0.5 - KNOB_Y);
-        if (d > 2.1) return y < KNOB_Y ? CHROME[5] : CHROME[2];
-        return x + y < kx + KNOB_Y - 1 ? IVORY[6] : IVORY[4];
-      });
+  for (const [label, kx, kind] of SWITCHES) {
+    part(() => {
+      if (kind === "knob") { // a pull knob: an ivory button in a chrome collar
+        fill([kx - 4, KNOB_Y - 4, kx + 4, KNOB_Y + 4], disc(kx, KNOB_Y, 3.2), (x, y) => {
+          const d = Math.hypot(x + 0.5 - kx, y + 0.5 - KNOB_Y);
+          if (d > 2.1) return y < KNOB_Y ? CHROME[5] : CHROME[2];
+          return x + y < kx + KNOB_Y - 1 ? IVORY[6] : IVORY[4];
+        });
+        return;
+      }
+      // a toggle: a chrome nut on the panel and a bat lever, thrown up for on, down for off
+      fill([kx - 4, KNOB_Y - 3, kx + 4, KNOB_Y + 3], disc(kx, KNOB_Y, 3), (x, y) => (y < KNOB_Y ? CHROME[4] : CHROME[2]));
+      const up = kind === "on" ? -1 : 1;
+      for (let k = 0; k <= 4; k++) for (const dx of [-1, 0]) set(kx + dx, KNOB_Y - 1 + (up < 0 ? -k : k + 1), dx < 0 ? CHROME[6] : k === 4 ? CHROME[5] : CHROME[up < 0 ? 5 : 3]);
     });
-    text(label, Math.round(kx - textW(label) / 2), KNOB_Y - 10, INK);
+    text(label, Math.round(kx - textW(label) / 2), KNOB_Y - 11, INK);
   }
   part(() => { // the ignition switch, the key in it, and a cherry red fob hanging off the key
     const { x: kx, y: ky } = KEY;
@@ -728,7 +727,7 @@ async function main(OUT) {
     b.forEach((p, i) => { if (p) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
     boxes[name] = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
-  const meaning = { wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "clock, pull knobs (lamp, wipe, heat, air), ignition key", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
+  const meaning = { wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "power toggle, wiper toggle, lamp knob, ignition key", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
   fs.writeFileSync(path.join(dir, "pieces.json"), JSON.stringify({ size: [W, H], order: PIECES, boxes, meaning }, null, 1) + "\n");
   const full = PIECES.slice(1).reduce((a, n) => over(a, L[n]), L.backdrop);
   fs.writeFileSync(path.join(dir, "car.png"), toCanvas(full).toBuffer("image/png"));
