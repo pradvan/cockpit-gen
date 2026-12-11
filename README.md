@@ -70,9 +70,14 @@ npm install
 npm run bundle
 ```
 
-Then open `playground.html` straight from disk, or try it online at https://pradvan.github.io/cockpit-gen/. Pick a ship, pick a weapon, click the view to fire there. The rows
-of buttons spill fluids, start fires, repair, save and load, fire the guns, send the rig and blow out the glass; a click on a
-switch throws it.
+Then open `playground.html` (the cockpit-gen lab) straight from disk, or try it online at
+https://pradvan.github.io/cockpit-gen/. Pick a cockpit on the left, pick a weapon under the view and click her glass or
+frame to fire there; a click on a switch throws it. The tabs on the right do the rest: **Damage** (hit looks, blowouts,
+module bursts, fires, hull, her end), **Systems** (power, energy, what is fitted and how each module stands, save and
+load), **Crew** (guns, the cutter, the repair rig) and **Panel** (every switch and caution lamp). The strip over the view
+reads her state as it changes. Keys: `1`-`6` weapon, `R` repair, `B` blow out, `F` fire, `G` guns, `M` mend.
+
+![The cockpit-gen lab](docs/lab.jpg)
 
 ## Use it in a game
 
