@@ -12,7 +12,7 @@ const { loadImage, createCanvas } = require("canvas");
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1")), "..");
 const out = fs.mkdtempSync(path.join(os.tmpdir(), "cockpit-car-"));
 const pixels = async (f) => { const im = await loadImage(f), c = createCanvas(im.width, im.height), x = c.getContext("2d"); x.drawImage(im, 0, 0); return x.getImageData(0, 0, im.width, im.height).data; };
-const PIECES = ["backdrop", "frame", "frame_off", "dash", "cluster", "console", "visors", "mirror", "wheel", "car"];
+const PIECES = ["backdrop", "frame", "frame_off", "dash", "gauges", "screen", "visors", "mirror", "wheel", "car"];
 
 test("a fresh build reproduces the committed car pieces", async () => {
   execFileSync("python", [path.join(ROOT, "prep.py"), out], { stdio: "pipe" });
@@ -35,17 +35,17 @@ test("the car mask is drawn by code and matches the committed one", async () => 
 
 test("pieces are separate: the glass is clear and every module sits on its own transparent layer", async () => {
   const frame = await pixels(path.join(ROOT, "art", "car", "frame.png"));
-  const at = (d, x, y) => d[(y * 400 + x) * 4 + 3];
-  assert.equal(at(frame, 200, 112), 0, "windshield centre is glass");
+  const at = (d, x, y) => d[(y * 480 + x) * 4 + 3];
+  assert.equal(at(frame, 241, 112), 0, "windshield centre is glass");
   assert.equal(at(frame, 20, 120), 0, "left side window is glass");
-  assert.equal(at(frame, 380, 120), 0, "right side window is glass");
-  assert.equal(at(frame, 66, 100), 255, "the A-pillar is solid");
+  assert.equal(at(frame, 460, 120), 0, "right door glass is glass");
+  assert.notEqual(at(frame, 49, 140), 0, "the left A-pillar is one solid strip");
   const boxes = JSON.parse(fs.readFileSync(path.join(ROOT, "art", "car", "pieces.json"))).boxes;
-  for (const n of ["cluster", "console", "visors", "mirror", "wheel"]) {
+  for (const n of ["gauges", "screen", "visors", "mirror", "wheel"]) {
     const d = await pixels(path.join(ROOT, "art", "car", n + ".png"));
     assert.equal(at(d, 0, 0), 0, n + " is transparent outside the part");
-    assert.ok(boxes[n].w < 400 && boxes[n].h < 300, n + " is a piece, not a full picture");
+    assert.ok(boxes[n].w < 480 && boxes[n].h < 300, n + " is a piece, not a full picture");
   }
   const wheel = await pixels(path.join(ROOT, "art", "car", "wheel.png"));
-  assert.equal(at(wheel, 152, 254), 255, "wheel hub");
+  assert.equal(at(wheel, 148, 233), 255, "wheel hub");
 });

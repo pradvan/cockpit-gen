@@ -8,7 +8,7 @@ from PIL import Image
 from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); W, H = 400, 300
 SHIPS = ["cockpit1", "cockpit6", "cockpit4", "cockpit5"]
-FIELD = SHIPS + ["car"]  # the car's mask is drawn by code (node car.cjs --mask), not traced
+FIELD = SHIPS + ["car"]  # the car (480x300) has its mask drawn by code (node car.cjs --mask), not traced
 
 def extract(src):
     for ck in SHIPS:
@@ -42,7 +42,7 @@ def field(out):
         for k, lbl in enumerate(np.argsort(-sizes) + 1): remap[lbl] = k  # pane 0 = the main window
         pid = remap[lab]
         d, (iy, ix) = nd.distance_transform_edt(~glass, return_indices=True)
-        yy, xx = np.mgrid[0:H, 0:W]
+        yy, xx = np.mgrid[0:glass.shape[0], 0:glass.shape[1]]  # the car is 480x300
         nx, ny = nd.gaussian_filter((xx - ix).astype(float), 1.2), nd.gaussian_filter((yy - iy).astype(float), 1.2)
         ln = np.hypot(nx, ny) + 1e-6
         res[ck] = {"d": np.round(np.where(glass, -1.0, d - 0.5), 2).ravel().tolist(),

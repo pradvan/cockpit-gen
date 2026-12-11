@@ -56,11 +56,13 @@ cockpit. The game draws the people (`createEntry({ person })`); without it the b
 ![Four doors opening](docs/doors.png)
 
 **A space car, in pieces.** Not every ship is a warship. The retro space car is a 1950s and 60s classic: seafoam
-paint, chrome window trim, an ivory wheel and a brushed steel instrument panel. It started as a pencil sketch on graph
-paper (perspective points, a rough layout, a finer one, then every module drawn as a cut-out to move around), and the
-code follows the same steps. Its window mask is drawn by code from the sketch, the frame comes from the same painter as
-the four ships, and every module is its own transparent layer: backdrop, frame, dash, gauge cluster, radio console,
-sun visors, rear-view mirror and wheel (`art/car/`, with each piece's box in `pieces.json`).
+paint, chrome trim with a row of rivets down each pillar, a thick ivory wheel and a brushed steel instrument panel. It
+started as a pencil sketch on graph paper (perspective points, a rough layout, a finer one, then every module drawn as
+a cut-out to move around), and the code follows the same steps. It is 480x300, the sketch's own 16:10 frame. Its
+window mask is drawn by code, the trim and rivets are painted from that mask's distance field as the ships' frames
+are, and every module is its own transparent layer: backdrop, frame, dash, gauges (engine, fuel, cooling, power),
+the scanner with its LONG and SHORT keys, sun visors, rear-view mirror and wheel (`art/car/`, each piece's box in
+`pieces.json`). The view outside is `art/car/sky.png`, a game's own sky.
 
 ![The space car](docs/car.png)
 
