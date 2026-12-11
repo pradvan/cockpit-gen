@@ -720,16 +720,13 @@ function overhead() {
 }
 
 // ---------- the pillar scopes: two round tubes clamped to the A-pillars, as a gauge pod is: target on the left, the car herself on the right ----------
-const SCOPE = { x: 46, y: 128, r: 14 };
+const SCOPE = { x: 57, y: 158, r: 14 }; // owner: further down the pillar, and no name plates
 function scopes() {
   B = blank(); seed = 191;
   for (const flip of [false, true]) {
-    const cx = flip ? 2 * CX - SCOPE.x : SCOPE.x, cy = SCOPE.y, r = SCOPE.r, label = flip ? "CAR" : "TGT";
-    part(() => { // the clamp round the pillar and the name plate under the pod
+    const cx = flip ? 2 * CX - SCOPE.x : SCOPE.x, cy = SCOPE.y, r = SCOPE.r;
+    part(() => { // the clamp round the pillar
       fill([cx - 12, cy - 5, cx + 12, cy + 5], rot(cx, cy, flip ? -0.39 : 0.39, inBox(cx, cy, 12, 4, 2)), (x, y) => (y < cy ? CHROME[5] : CHROME[3]));
-      const w = textW(label) + 4, px = Math.round(cx - w / 2), py = cy + r + 1;
-      fill([px, py, px + w, py + 8], inBox(px + w / 2, py + 4, w / 2, 4, 1.5), (x, y) => (y < py + 2 ? IVORY[6] : IVORY[5]));
-      text(label, px + 2, py + 2, INK);
     });
     part(() => {
       ring(cx, cy, r - 3, r + 0.4, CHROME);
