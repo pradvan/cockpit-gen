@@ -8,13 +8,20 @@
   "fenders",
   "hood",
   "mirrors",
+  "wipers",
   "frame",
+  "scopes",
   "dash",
+  "weapons",
+  "controls",
   "pod",
   "gauges",
   "screen",
+  "overhead",
   "visors",
   "mirror",
+  "caution",
+  "shifter",
   "wheel"
  ],
  "boxes": {
@@ -31,10 +38,16 @@
    "h": 142
   },
   "mirrors": {
-   "x": 20,
-   "y": 154,
-   "w": 441,
-   "h": 64
+   "x": 10,
+   "y": 173,
+   "w": 462,
+   "h": 44
+  },
+  "wipers": {
+   "x": 155,
+   "y": 184,
+   "w": 242,
+   "h": 24
   },
   "fenders": {
    "x": 0,
@@ -56,9 +69,15 @@
   },
   "dash": {
    "x": 0,
-   "y": 213,
+   "y": 209,
    "w": 480,
-   "h": 87
+   "h": 91
+  },
+  "controls": {
+   "x": 165,
+   "y": 240,
+   "w": 131,
+   "h": 57
   },
   "pod": {
    "x": 117,
@@ -90,6 +109,36 @@
    "w": 88,
    "h": 49
   },
+  "caution": {
+   "x": 284,
+   "y": 195,
+   "w": 107,
+   "h": 25
+  },
+  "overhead": {
+   "x": 193,
+   "y": 2,
+   "w": 91,
+   "h": 25
+  },
+  "scopes": {
+   "x": 42,
+   "y": 143,
+   "w": 399,
+   "h": 31
+  },
+  "weapons": {
+   "x": 366,
+   "y": 221,
+   "w": 40,
+   "h": 52
+  },
+  "shifter": {
+   "x": 149,
+   "y": 197,
+   "w": 52,
+   "h": 47
+  },
   "wheel": {
    "x": 72,
    "y": 164,
@@ -98,12 +147,19 @@
   }
  },
  "meaning": {
+  "caution": "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) on the dash top beside the scanner",
+  "overhead": "pause, refit, repair toggles and lamps",
+  "scopes": "pillar tubes: target (left), own ship (right)",
+  "weapons": "weapons window and ready lamps, selector (gun, beam, msl, all), guarded arm switch",
+  "wipers": "wiper arms parked at the foot of the windshield (outside the glass)",
+  "controls": "power toggle, wiper toggle, lamp knob, ignition key, throttle notches (0 S C F)",
+  "shifter": "column gear lever",
   "hood": "hood panel, rocket ornament (seen through the glass)",
   "fenders": "the body and the fender tubes either side, tapering under the door glass (under the hood)",
   "mirrors": "side mirrors out on each door (seen through the glass)",
   "pod": "navigation compass in a hooded dial before the driver",
   "gauges": "engine, fuel, cooling, power readings",
-  "screen": "scanner, LONG and SHORT range keys",
+  "screen": "scanner, LONG and SHORT range keys, the mining lamp",
   "wheel": "steering",
   "mirror": "rear view",
   "visors": "sun visors",
