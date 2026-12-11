@@ -188,13 +188,14 @@ function frame(on = true) {
     if (f.d > TRIM + 3) { set(x, y, rnd() < 0.5 ? ROOF[4] : SEA[3]); if (rnd() < 0.3) set(x + 1, y, ROOF[0]); }
   }
   for (let i = 0; i < W * H; i++) if (field[i].d < 0) B[i] = null; // the glass stays clear
-  // faint glare streaks in each pane's top left, and a wiper smear low on the windshield
-  const minU = new Map();
-  for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d >= 0) continue; const u = (i % W) + ((i / W) | 0); if (!(minU.get(f.pane) <= u)) minU.set(f.pane, u); }
+  // The canopy gleam every cockpit of the kit carries (cockpits.cjs): two soft diagonal streaks in the top left of
+  // each pane. The windshield's starts under the visor, where it can be seen, and runs longer: it is a big glass.
+  const minU = new Map(), shield = field[112 * W + CX].pane;
+  for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d >= 0 || (f.pane === shield && ((i / W) | 0) < 54)) continue; const u = (i % W) + ((i / W) | 0); if (!(minU.get(f.pane) <= u)) minU.set(f.pane, u); }
   for (let i = 0; i < W * H; i++) {
     const f = field[i]; if (f.d >= 0) continue;
-    const k = (i % W) + ((i / W) | 0) - minU.get(f.pane);
-    if ((k >= 26 && k < 30) || (k >= 36 && k < 38)) B[i] = [255, 255, 255, k < 30 ? 20 : 12];
+    const k = (i % W) + ((i / W) | 0) - minU.get(f.pane), o = f.pane === shield ? 14 : 0;
+    if ((k >= 26 + o && k < 30 + o) || (k >= 36 + o && k < 38 + o)) B[i] = [255, 255, 255, k < 30 + o ? 22 : 14];
   }
   for (let a = 0.2; a < Math.PI - 0.2; a += 0.012) { // the arc a wiper leaves
     const x = 170 + Math.cos(a) * 96, y = 206 - Math.sin(a) * 92;
@@ -575,7 +576,7 @@ function fenders() {
 
 // ---------- the side mirrors: round chrome mirrors on stalks, out on each door, seen through the door glass ----------
 // Like the '51's: a round head on a bent stalk standing off the door top. Outside the glass, so the frame draws over it.
-const SIDE_MIRROR = { x: 30, y: 184, r: 8, foot: [45, 213] }; // owner: smaller, shorter, and a shape with something to it
+const SIDE_MIRROR = { x: 29, y: 181, r: 9.5, foot: [45, 213] }; // owner: smaller, shorter, and a shape with something to it
 function mirrors() {
   B = blank(); seed = 121;
   for (const flip of [false, true]) {
@@ -610,9 +611,9 @@ const WIPERS = [{ x: 160, y: 203 }, { x: 287, y: 203 }]; // the pivots, on the c
 function wipers() { // sized to the glass (owner: the first ones were too small): a long blade on a stout arm
   B = blank(); seed = 131;
   for (const w of WIPERS) part(() => {
-    const mx = w.x + 56, my = w.y - 12; // where the arm meets the blade
+    const mx = w.x + 60, my = w.y - 13; // where the arm meets the blade
     for (let t = 0; t <= 1; t += 0.005) { const x = w.x + (mx - w.x) * t, y = w.y + (my - w.y) * t; set(x, y - 1, CHROME[6]); set(x, y, CHROME[4]); set(x, y + 1, CHROME[2]); } // the arm
-    for (let d = -40; d <= 40; d += 0.5) { const x = mx + d, y = my - 2 - d * 0.06; set(x, y, CHROME[d < 0 ? 6 : 5]); set(x, y + 1, CHROME[3]); set(x, y + 2, STEEL[0]); set(x, y + 3, STEEL[0]); } // the blade: a chrome spine over the rubber
+    for (let d = -48; d <= 48; d += 0.5) { const x = mx + d, y = my - 2 - d * 0.06; set(x, y, CHROME[d < 0 ? 6 : 5]); set(x, y + 1, CHROME[3]); set(x, y + 2, STEEL[0]); set(x, y + 3, STEEL[0]); } // the blade: a chrome spine over the rubber
     fill([mx - 3, my - 4, mx + 3, my + 2], inBox(mx, my - 1, 3, 2.5, 1), (x, y) => (y < my - 1 ? CHROME[6] : CHROME[3])); // the clip that holds the blade
     fill([w.x - 4, w.y - 4, w.x + 4, w.y + 4], disc(w.x, w.y, 3.6), (x, y) => (y < w.y ? CHROME[6] : CHROME[3])); // the pivot
   });
