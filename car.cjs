@@ -117,6 +117,7 @@ function pillarAt(x, y) {
   return left ? { a: dD, b: dS } : { a: dS, b: dD };
 }
 let field, belt; // window field from prep.py; belt[x]: first row of the dash below the beltline trim
+let seam; // the door shut line through the chrome: 1 where the windshield's frame ends and the door's begins
 let metal, edge; // the chrome frame as one shape (1 = chrome), and for each of its pixels the distance D to its edge and the way that edge faces
 const isMetal = (x, y) => metal[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))] === 1;
 
@@ -132,17 +133,26 @@ function loadField(m) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const f = field[y * W + x]; metal[y * W + x] = +(f.d >= 0 && (f.d < TRIM + 0.5 || !!pillarAt(x, y))); }
   morph(7, true); morph(7, false); morph(2, false); morph(2, true);
   for (let i = 0; i < W * H; i++) if (field[i].d < 0) metal[i] = 0;
+  // The doors open (owner): the windshield's frame and each door's window frame are separate pieces. The shut line
+  // runs where a pixel is as far from the windshield as from the door glass: down the middle of each A-pillar,
+  // through the joint above it and through the beltline trim below it.
+  seam = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!metal[y * W + x]) continue;
+    const dS = polyD(SHIELD, x + 0.5, y + 0.5), dD = polyD(x < CX ? DOOR : flipX(DOOR), x + 0.5, y + 0.5);
+    if (Math.abs(dS - dD) < 0.72 && dS < 40) { seam[y * W + x] = 1; metal[y * W + x] = 0; }
+  }
   const near = disc(5);
   edge = new Array(W * H).fill(null);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!metal[y * W + x]) continue;
     let D = 9, nx = 0, ny = 0;
-    for (const [dx, dy] of near) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H || metal[Y * W + X]) continue; const d = Math.hypot(dx, dy); if (d < D) { D = d; nx = -dx / d; ny = -dy / d; } }
+    for (const [dx, dy] of near) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H || metal[Y * W + X]) continue; const d = Math.hypot(dx, dy) + (seam[Y * W + X] ? 1 : 0); if (d < D) { D = d; nx = -dx / d; ny = -dy / d; } }
     edge[y * W + x] = { D, nx, ny };
   }
   // the dash starts right under the chrome, following it
   belt = new Array(W).fill(H);
-  for (let x = 0; x < W; x++) for (let y = H - 1; y > 150; y--) if (metal[y * W + x]) { belt[x] = y + 1; break; }
+  for (let x = 0; x < W; x++) for (let y = H - 1; y > 150; y--) if (metal[y * W + x] || seam[y * W + x]) { belt[x] = y + 1; break; }
 }
 
 // ---------- the frame: roof, header, A-pillars, door frames and beltline trim (glass left clear) ----------
@@ -159,6 +169,7 @@ function frame(on = true) {
   const step = (v) => (v > 0.35 ? 2 : v > -0.35 ? 1 : 0);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
+    if (seam[i]) { set(x, y, INK); continue; }
     if (!metal[i]) { if (field[i].d >= 0 && (x + y) & 1 && (isMetal(x - 1, y - 1) || isMetal(x - 2, y - 2))) set(x, y, ROOF[0]); continue; } // its shadow on the roof
     const D = edge[i].D, l = lit(edge[i].nx, edge[i].ny);
     set(x, y, D < 1.2 ? INK : D < 2.6 ? [CHROME[2], CHROME[4], CHROME[6]][step(l)] : D < 3.7 ? [CHROME[3], CHROME[4], CHROME[5]][step(l)] : CHROME[4]);
@@ -168,11 +179,13 @@ function frame(on = true) {
   for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
     const f = field[y * W + x]; if (f.d < 0) continue;
     const pl = pillarAt(x, y);
-    if (pl ? Math.abs(pl.a - pl.b) > 0.7 : Math.abs(f.d - TRIM / 2) > 0.5) continue;
-    if (placed.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < 81)) continue;
+    if (!metal[y * W + x]) continue;
+    const side = pl ? (pl.a < pl.b ? 1 : 2) : 0; // each frame has its own row down its half of the pillar
+    if (pl ? Math.abs(Math.min(pl.a, pl.b) - 4.5) > 0.5 : Math.abs(f.d - TRIM / 2) > 0.5) continue;
+    if (placed.some(([px, py, ps]) => (!side || !ps || ps === side) && (px - x) ** 2 + (py - y) ** 2 < 81)) continue;
     const near = [field[y * W + x + 3], field[y * W + x - 3], field[(y + 3) * W + x], field[(y - 3) * W + x]];
     if (!pl && near.some((g) => g && g.d >= 0 && g.pane !== f.pane && g.d < TRIM)) continue; // not where trims meet
-    placed.push([x, y]);
+    placed.push([x, y, side]);
     const r = rnd();
     if (r < 0.04) { set(x, y, INK); set(x - 1, y, CHROME[1]); continue; } // lost rivet
     const hi = r < 0.2 ? CHROME[4] : CHROME[6];
@@ -236,6 +249,7 @@ function dash() {
     for (let x = 0; x < W; x++) {
       const out = x < DOORS.left ? (DOORS.left - x) / DOORS.left : x > DOORS.right ? (x - DOORS.right) / (W - 1 - DOORS.right) : 0;
       const y = SPEAR.y + Math.round(out ** 1.5 * SPEAR.drop);
+      if (Math.abs(x - DOORS.left) <= 1 || Math.abs(x - DOORS.right) <= 1) continue; // broken at the door's shut line
       set(x, y, CHROME[out ? 5 : 6]); set(x, y + 1, CHROME[3]); set(x, y + 2, INK);
     }
   }, { outline: false });
@@ -690,14 +704,14 @@ function plate(x0, y0, x1, y1, r) {
 
 // ---------- the tell-tales: the kit's eight cautions in an overhead bar on the roof, between the visors (owner's pick) ----------
 const CAUTIONS = [["FIRE", "BREACH", "HULL", "AIR"], ["ENGINE", "WEAPONS", "POLICE", "LOCK"]]; // the kit's own words and order
-const CAUTION = { x: 186, y: 3, cols: [24, 28, 24, 16] };
+const CAUTION = { x: 181, y: 3, cols: [24, 28, 24, 16], pad: 8 }; // its ends run on under the visors (owner); the words stay clear of them
 function caution() {
   B = blank(); seed = 171;
-  const total = CAUTION.cols.reduce((a, b) => a + b + 1, -1), x0 = CAUTION.x, y0 = CAUTION.y, x1 = x0 + total + 4, y1 = y0 + 22;
+  const total = CAUTION.cols.reduce((a, b) => a + b + 1, -1), x0 = CAUTION.x, y0 = CAUTION.y, x1 = x0 + total + CAUTION.pad * 2, y1 = y0 + 22;
   part(() => {
     const sd = sdBox((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 3);
     fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : [16, 14, 13]; });
-    CAUTIONS.forEach((row, j) => { let tx = x0 + 2; row.forEach((t, i) => { // dark glass tiles, the word unlit on each
+    CAUTIONS.forEach((row, j) => { let tx = x0 + CAUTION.pad; row.forEach((t, i) => { // dark glass tiles, the word unlit on each
       const w = CAUTION.cols[i], ty = y0 + 2 + j * 9;
       for (let b = 0; b < 8; b++) for (let a = 0; a < w; a++) if (sd(tx + a + 0.5, ty + b + 0.5) < -1.5) set(tx + a, ty + b, b === 0 ? [42, 38, 34] : b < 4 ? [30, 26, 21] : [22, 19, 15]);
       text(t, tx + Math.round((w - textW(t)) / 2), ty + 2, [118, 106, 90]);
