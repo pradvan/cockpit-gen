@@ -82,3 +82,17 @@ test("every end runs to black", async () => {
     assert.ok(gone, kind);
   }
 });
+
+test("past 16:10 the doors carry on: the car's own columns stay as drawn, the wing glass is the doors' own", async () => {
+  const w = await make({ width: 480 }); steps(w, 3); const a = rgba(w.canvas);
+  for (const width of [536, 648, 704]) {
+    const c = await make({ width }); steps(c, 3);
+    const b = c.canvas.getContext("2d").getImageData((width - 480) / 2, 0, 480, 300).data;
+    let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++;
+    assert.equal(n, 0, `${width}: the car's middle 480 columns`);
+    const pane = c._internals.pane, edge = (width - 400) / 2, pv = (x, y) => pane[y * width + x + edge];
+    assert.equal(pv(-56, 150), pv(-44, 150), `${width}: the left wing's glass is the left door's`);
+    assert.equal(pv(455, 150), pv(443, 150), `${width}: the right wing's glass is the right door's`);
+    assert.ok(pv(-56, 150) >= 0 && pv(-56, 30) < 0 && pv(-56, 280) < 0, `${width}: glass between roof and door card`);
+  }
+});

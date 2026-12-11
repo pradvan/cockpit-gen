@@ -7,7 +7,8 @@
 // drawn under the glass marks, so a crack shows over the hood and a blown windshield leaves the hood there. The art
 // (on, off) is the frame alone, round the glass. "front" is everything in front of it (dash, instruments, visors,
 // mirror, wheel): the engine lays it where a ship's kit goes, over the frame and its marks, and a blowout never cuts it.
-// The glass map is the real glass, behind the front layer too, as a ship's is behind her kit.
+// The glass map is the real glass, behind the front layer too, as a ship's is behind her kit. Past 16:10 the doors carry
+// on outward (the wings, below).
 const { createCanvas } = require("canvas");
 const fs = require("fs"), path = require("path");
 
@@ -29,8 +30,33 @@ function over(a, b) { // b laid on a (straight alpha), as car.cjs stacks its pie
 /** The pieces stacked back to front; unlit (off), the frame is car.cjs's own unlit frame and the rest are darkened as it is. */
 const stack = (L, names, off = false) => names.reduce((a, n) => over(a, n === "frame" ? (off ? L.frame_off : L.frame) : off ? L[n].map(dark) : L[n]), new Array(W * H).fill(null));
 
-/** Car columns out to the wide view. Past the car's own edges the edge column carries on (until the wings are drawn). */
-const widen = (b) => { const o = new Array(WIDE * H); for (let y = 0; y < H; y++) for (let x = 0; x < WIDE; x++) o[y * WIDE + x] = b[y * W + Math.max(0, Math.min(W - 1, x - CO))]; return o; };
+/** Car columns out to the wide view, the car in the middle. */
+const widen = (b) => { const o = new Array(WIDE * H).fill(null); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * WIDE + CO + x] = b[y * W + x]; return o; };
+
+// ---------- the wings past 16:10 (owner's pick of two: "the door carries on") ----------
+// Each door goes on outward in perspective from the car's own edge column: nearer us it is bigger, so the window's
+// top rises and the beltline falls; its top trim keeps its rivets, the door card and its chrome spear carry on, and
+// an ivory armrest runs along the card. Nothing in the car's own 480 columns changes.
+const CHROME6 = [244, 246, 248], CHROME2 = [76, 83, 94], INK = [8, 10, 12];
+const IVORY = [[0x2c, 0x25, 0x1c], [0x54, 0x49, 0x3a], [0x86, 0x77, 0x5e], [0xb2, 0xa2, 0x84], [0xd2, 0xc4, 0xa4], [0xe8, 0xde, 0xc4], [0xf8, 0xf2, 0xe2]];
+const GROW = 0.0028, MID = 150; // how much bigger a column further out is, and the row that stays put
+const srcRow = (y, t) => Math.min(H - 1, Math.max(0, Math.round(MID + (y - MID) / (1 + GROW * t))));
+const wingCols = (fn) => { for (const side of [-1, 1]) for (let t = 1; t <= CO; t++) fn(side, t, side < 0 ? CO - t : CO + W - 1 + t, side < 0 ? 1 : W - 2); };
+/** The wide view of a car picture with its wings; glass: the car's glass (480), stretched the same way. */
+function wings(b, g480, cabin, off) {
+  const o = widen(b), g = widen(Array.from(g480)).map((v) => v || 0);
+  wingCols((side, t, col, src) => { for (let y = 0; y < H; y++) { const ys = srcRow(y, t), p = b[ys * W + src], gl = g480[ys * W + src];
+    g[y * WIDE + col] = gl; o[y * WIDE + col] = gl && cabin && p && p.length > 3 ? null : p; } }); // no stretched gleam on the glass
+  if (!cabin) return { o, g };
+  const c = (v) => (off ? dark(v) : v);
+  const top = (col) => { for (let y = 0; y < H; y++) if (g[y * WIDE + col]) return y; return -1; };
+  wingCols((side, t, col) => {
+    if ((t - 5) % 9 === 0) { const y = top(col) - 5; if (y > 0) { o[y * WIDE + col] = c(CHROME6); o[(y + 1) * WIDE + col] = c(CHROME2); } } // rivets on the top trim
+    if (t >= 26 && t < 112) { const s = 1 + GROW * t, y0 = Math.round(MID + (262 - MID) * s), h = Math.round(6 * s); // the armrest
+      for (let k = -1; k <= h; k++) { const y = y0 + k; if (y >= 0 && y < H) o[y * WIDE + col] = c(k === -1 || k === h ? INK : IVORY[[6, 5, 5, 4, 4, 3, 3, 2][Math.min(7, k)]]); } }
+  });
+  return { o, g };
+}
 
 function png(b, w, file, x0 = 0, cols = w) {
   const c = createCanvas(cols, H), ctx = c.getContext("2d"), img = ctx.createImageData(cols, H);
@@ -65,8 +91,11 @@ function write(L, glass, dir) {
   const on = stack(L, ["frame"]), off = stack(L, ["frame"], true), out = stack(L, OUTSIDE);
   const fon = stack(L, CABIN.slice(1)), foff = stack(L, CABIN.slice(1), true);
   const front = new Uint8Array(W * H); for (const n of CABIN.slice(1)) L[n].forEach((p, i) => { if (solid(p)) front[i] = 1; });
-  const m = panes(widen(Array.from(glass)), WIDE); // the real windows: windshield and two doors
-  for (const [name, b] of [["on", on], ["off", off], ["out", out]]) { const wb = widen(b); png(wb, WIDE, path.join(dir, "wide_" + name + ".png")); png(wb, WIDE, path.join(dir, name + ".png"), OX, BOX); }
+  // the wings are drawn from the whole cabin (frame and front) at the car's edge: past 16:10 they are frame art
+  const all = stack(L, CABIN), allOff = stack(L, CABIN, true), keep = (wb, b) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) wb[y * WIDE + CO + x] = b[y * W + x]; return wb; };
+  const won = wings(all, glass, true, false), woff = wings(allOff, glass, true, true), wout = wings(out, glass, false, false);
+  const m = panes(won.g, WIDE); // the real windows: windshield and two doors, carried on through the wings
+  for (const [name, wb] of [["on", keep(won.o, on)], ["off", keep(woff.o, off)], ["out", wout.o]]) { png(wb, WIDE, path.join(dir, "wide_" + name + ".png")); png(wb, WIDE, path.join(dir, name + ".png"), OX, BOX); }
   png(fon, W, path.join(dir, "front_on.png")); png(foff, W, path.join(dir, "front_off.png"));
   const sol = new Array(BOX * H); for (let y = 0; y < H; y++) for (let x = 0; x < BOX; x++) sol[y * BOX + x] = front[y * W + x + OX - CO] ? 1 : 0; // the dash: car x = box x + 40
   const data = { ...glassMap(m, OX, BOX), wide: glassMap(m, 0, WIDE), sol: rle(sol) };
