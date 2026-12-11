@@ -12,7 +12,7 @@ const { loadImage, createCanvas } = require("canvas");
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1")), "..");
 const out = fs.mkdtempSync(path.join(os.tmpdir(), "cockpit-car-"));
 const pixels = async (f) => { const im = await loadImage(f), c = createCanvas(im.width, im.height), x = c.getContext("2d"); x.drawImage(im, 0, 0); return x.getImageData(0, 0, im.width, im.height).data; };
-const PIECES = ["backdrop", "hood", "fenders", "mirrors", "frame", "frame_off", "dash", "pod", "gauges", "screen", "visors", "mirror", "wheel", "car"];
+const PIECES = ["backdrop", "hood", "fenders", "mirrors", "wipers", "frame", "frame_off", "dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "dice", "shifter", "wheel", "car"];
 
 test("a fresh build reproduces the committed car pieces", async () => {
   execFileSync("python", [path.join(ROOT, "prep.py"), out], { stdio: "pipe" });
@@ -41,7 +41,7 @@ test("pieces are separate: the glass is clear and every module sits on its own t
   assert.equal(at(frame, 460, 120), 0, "right door glass is glass");
   assert.notEqual(at(frame, 49, 140), 0, "the left A-pillar is one solid strip");
   const boxes = JSON.parse(fs.readFileSync(path.join(ROOT, "art", "car", "pieces.json"))).boxes;
-  for (const n of ["pod", "gauges", "screen", "visors", "mirror", "wheel"]) {
+  for (const n of ["wipers", "controls", "pod", "gauges", "screen", "visors", "mirror", "dice", "shifter", "wheel"]) {
     const d = await pixels(path.join(ROOT, "art", "car", n + ".png"));
     assert.equal(at(d, 0, 0), 0, n + " is transparent outside the part");
     assert.ok(boxes[n].w < 480 && boxes[n].h < 300, n + " is a piece, not a full picture");

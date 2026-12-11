@@ -47,8 +47,8 @@ paint, chrome trim with a row of rivets down each pillar, a thick ivory wheel an
 started as a pencil sketch on graph paper (perspective points, a rough layout, a finer one, then every module drawn as
 a cut-out to move around), and the code follows the same steps. It is 480x300, the sketch's own 16:10 frame. Its
 window mask is drawn by code, the trim and rivets are painted from that mask's distance field as the ships' frames
-are, and every module is its own transparent layer: backdrop, the hood, fender tubes and side mirrors seen through the glass, frame, dash, a big hooded dial behind the wheel (the navigation compass), gauges (engine, fuel, cooling, power),
-the scanner with its LONG and SHORT keys, sun visors, rear-view mirror and wheel (`art/car/`, each piece's box in
+are, and every module is its own transparent layer: backdrop, the hood, fender tubes, side mirrors and wipers seen through the glass, frame, dash, the small controls (a clock, four pull knobs, the key in its switch), a big hooded dial behind the wheel (the navigation compass), gauges (engine, fuel, cooling, power),
+the scanner with its LONG and SHORT keys, sun visors, rear-view mirror, a pair of dice hung from it, a column gear lever and the wheel (`art/car/`, each piece's box in
 `pieces.json`). The view outside is `art/car/sky.png`, a game's own sky.
 
 ![The space car](docs/car.png)

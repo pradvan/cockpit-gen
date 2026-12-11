@@ -117,12 +117,32 @@ function pillarAt(x, y) {
   return left ? { a: dD, b: dS } : { a: dS, b: dD };
 }
 let field, belt; // window field from prep.py; belt[x]: first row of the dash below the beltline trim
+let metal, edge; // the chrome frame as one shape (1 = chrome), and for each of its pixels the distance D to its edge and the way that edge faces
+const isMetal = (x, y) => metal[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))] === 1;
 
 function loadField(m) {
   field = Array.from({ length: W * H }, (_, i) => ({ d: m.d[i], nx: m.nx[i], ny: m.ny[i], pane: m.pane[i] }));
-  const low = new Array(W).fill(0);
-  for (let x = 0; x < W; x++) for (let y = H - 1; y >= 0; y--) if (field[y * W + x].d < 0) { low[x] = y; break; }
-  belt = low.map((_, x) => { let m = 0; for (let j = -14; j <= 14; j++) if (x + j >= 0 && x + j < W) m = Math.max(m, low[x + j]); return m + TRIM + 1; });
+  // the chrome: each pane's trim plus the pillars, then closed (fills the sharp notches where strips meet with a
+  // fillet) and opened (rounds off spurs), never over the glass
+  const disc = (r) => { const o = []; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 1) o.push([dx, dy]); return o; };
+  const morph = (r, grow) => { const o = disc(r), src = metal, out = new Uint8Array(W * H), at = (x, y) => src[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = grow ? +o.some(([dx, dy]) => at(x + dx, y + dy)) : +o.every(([dx, dy]) => at(x + dx, y + dy));
+    metal = out; };
+  metal = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const f = field[y * W + x]; metal[y * W + x] = +(f.d >= 0 && (f.d < TRIM + 0.5 || !!pillarAt(x, y))); }
+  morph(7, true); morph(7, false); morph(2, false); morph(2, true);
+  for (let i = 0; i < W * H; i++) if (field[i].d < 0) metal[i] = 0;
+  const near = disc(5);
+  edge = new Array(W * H).fill(null);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!metal[y * W + x]) continue;
+    let D = 9, nx = 0, ny = 0;
+    for (const [dx, dy] of near) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H || metal[Y * W + X]) continue; const d = Math.hypot(dx, dy); if (d < D) { D = d; nx = -dx / d; ny = -dy / d; } }
+    edge[y * W + x] = { D, nx, ny };
+  }
+  // the dash starts right under the chrome, following it
+  belt = new Array(W).fill(H);
+  for (let x = 0; x < W; x++) for (let y = H - 1; y > 150; y--) if (metal[y * W + x]) { belt[x] = y + 1; break; }
 }
 
 // ---------- the frame: roof, header, A-pillars, door frames and beltline trim (glass left clear) ----------
@@ -133,28 +153,15 @@ function frame(on = true) {
     const f = field[y * W + x]; if (f.d < 0) continue;
     set(x, y, tone(ROOF, 0.95 - Math.min(1, (f.d - TRIM) / 40) * 0.8, x, y));
   }
-  // chrome trim round every pane: gasket, lit inner bevel, face, outer bevel, outline, a shadow on the roof
+  // The chrome is ONE piece (owner: "the frames should connect smoothly"): every pane's trim and the pillars are one
+  // shape with filleted joints (metal, from loadField), shaded from its own edge: ink outline, a bevel lit by the
+  // way the edge faces, a flat face. No seams where strips meet.
   const step = (v) => (v > 0.35 ? 2 : v > -0.35 ? 1 : 0);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const f = field[y * W + x]; if (f.d < 0) continue;
-    const d = f.d, l = lit(f.nx, f.ny), pl = pillarAt(x, y);
-    if (pl) { // one strip: lit bevel on its left edge, dark on its right, a flat chrome face between
-      const e = Math.min(pl.a, pl.b);
-      set(x, y, e < 1 ? INK : e < 2.5 ? (pl.a < pl.b ? CHROME[6] : CHROME[2]) : e < 3.5 ? (pl.a < pl.b ? CHROME[5] : CHROME[3]) : CHROME[4]);
-      continue;
-    }
-    if (d < 1) set(x, y, INK);
-    else if (d < 2.5) set(x, y, [CHROME[2], CHROME[4], CHROME[6]][step(l)]);
-    else if (d < TRIM - 2) set(x, y, [CHROME[3], CHROME[4], CHROME[4]][step(-l * 0.6 + 0.2)]);
-    else if (d < TRIM - 0.5) set(x, y, [CHROME[2], CHROME[3], CHROME[5]][step(-l)]);
-    else if (d < TRIM + 0.5) set(x, y, INK);
-    else if (d < TRIM + 2.5 && f.ny >= -0.2 && (x + y) & 1) set(x, y, ROOF[0]);
-  }
-  // where two trims meet (the pillars): a crease
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const f = field[y * W + x]; if (f.d < 0 || f.d > TRIM || pillarAt(x, y)) continue;
-    const g = field[y * W + x + 1], h = field[(y + 1) * W + x];
-    if ((g.d >= 0 && g.pane !== f.pane) || (h.d >= 0 && h.pane !== f.pane)) { set(x, y, INK); set(x + 1, y + 1, CHROME[5]); }
+    const i = y * W + x;
+    if (!metal[i]) { if (field[i].d >= 0 && (x + y) & 1 && (isMetal(x - 1, y - 1) || isMetal(x - 2, y - 2))) set(x, y, ROOF[0]); continue; } // its shadow on the roof
+    const D = edge[i].D, l = lit(edge[i].nx, edge[i].ny);
+    set(x, y, D < 1.2 ? INK : D < 2.6 ? [CHROME[2], CHROME[4], CHROME[6]][step(l)] : D < 3.7 ? [CHROME[3], CHROME[4], CHROME[5]][step(l)] : CHROME[4]);
   }
   // rivets down the middle of the trim, about 9 px apart; a few dull, one or two gone (only the hole left)
   const placed = [];
@@ -174,7 +181,7 @@ function frame(on = true) {
   // wear: polish rubbed bright and pits on the chrome, paint chips and scuffs on the roof
   for (let k = 0; k < 160; k++) {
     const x = rnd() * W | 0, y = rnd() * H | 0, f = field[y * W + x];
-    if (f.d > 2.5 && f.d < TRIM - 2 && !pillarAt(x, y)) set(x, y, rnd() < 0.6 ? CHROME[6] : CHROME[2]);
+    if (metal[y * W + x] && edge[y * W + x].D > 3.7 && !pillarAt(x, y)) set(x, y, rnd() < 0.6 ? CHROME[6] : CHROME[2]);
   }
   for (let k = 0; k < 90; k++) {
     const x = rnd() * W | 0, y = rnd() * 160 | 0, f = field[y * W + x];
@@ -247,9 +254,10 @@ function dash() {
       set(sx, sy, CHROME[5]); set(sx + 1, sy, CHROME[3]); set(sx, sy + 1, CHROME[3]); set(sx + 1, sy + 1, INK); set(sx - 1, sy, CHROME[2]);
     }
   });
-  // a chrome speaker grille right of the panel, horizontal bars in a rounded frame (a '50s American dash signature)
+  // a chrome speaker grille right of the panel, horizontal bars in a rounded frame (a '50s American dash signature);
+  // the clock sits over it, as on the '51 (controls)
   part(() => {
-    const g = { x0: PANEL.x1 + 6, x1: DOORS.right - 6, y0: 224, y1: 270 }, sd = sdBox((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, (g.x1 - g.x0) / 2, (g.y1 - g.y0) / 2, 5);
+    const g = { x0: PANEL.x1 + 6, x1: DOORS.right - 6, y0: 250, y1: 272 }, sd = sdBox((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, (g.x1 - g.x0) / 2, (g.y1 - g.y0) / 2, 5);
     fill([g.x0, g.y0, g.x1, g.y1], (x, y) => sd(x + 0.5, y + 0.5) <= 0, (x, y) => {
       const e = -sd(x + 0.5, y + 0.5);
       if (e < 1.5) return y < (g.y0 + g.y1) / 2 ? CHROME[5] : CHROME[2];
@@ -583,6 +591,87 @@ function mirrors() {
   return B;
 }
 
+// ---------- the wipers: two chrome arms parked along the foot of the windshield, outside the glass ----------
+// Both lie the same way (tandem, as the era's did). The driver's is mostly behind the dial and the wheel.
+const WIPERS = [{ x: 176, y: 203 }, { x: 300, y: 203 }]; // the pivots, on the cowl
+function wipers() {
+  B = blank(); seed = 131;
+  for (const w of WIPERS) part(() => {
+    const mx = w.x + 44, my = w.y - 8; // where the arm meets the blade
+    for (let t = 0; t <= 1; t += 0.01) { const x = w.x + (mx - w.x) * t, y = w.y + (my - w.y) * t; set(x, y, CHROME[5]); } // the arm
+    for (let d = -25; d <= 25; d += 0.5) { const x = mx + d, y = my - 1 - d * 0.04; set(x, y, CHROME[d < 0 ? 6 : 4]); set(x, y + 1, STEEL[0]); } // the blade: a chrome spine over the rubber
+    fill([w.x - 3, w.y - 3, w.x + 3, w.y + 3], disc(w.x, w.y, 2.6), (x, y) => (y < w.y ? CHROME[6] : CHROME[3])); // the pivot
+  });
+  return B;
+}
+
+// ---------- the small controls: a clock over the speaker, four pull knobs under the scanner, the key in its switch ----------
+const CLOCK = { x: 386, y: 238, r: 9 };
+const KNOBS = [["LAMP", 222], ["WIPE", 240], ["HEAT", 258], ["AIR", 275]]; // x of each; the row sits under the scanner
+const KNOB_Y = 281, KEY = { x: 291, y: 282 };
+function controls() {
+  B = blank(); seed = 151;
+  part(() => { // the clock: chrome bezel, ivory face, ticks at the quarters, four o'clock
+    const { x: cx, y: cy, r } = CLOCK;
+    ring(cx, cy, r - 2.4, r + 0.4, CHROME);
+    fill([cx - r, cy - r, cx + r, cy + r], disc(cx, cy, r - 2.4), (x, y) => (y < cy - 2 ? IVORY[6] : IVORY[5]));
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; if (k % 3 === 0) set(cx + Math.cos(a) * (r - 3.4), cy + Math.sin(a) * (r - 3.4), INK); }
+    for (const [a, len] of [[Math.PI / 6, 2.6], [-Math.PI / 2, 4.2]]) for (let d = 0; d <= len; d += 0.5) set(cx + Math.cos(a) * d, cy + Math.sin(a) * d, INK);
+  });
+  for (const [label, kx] of KNOBS) {
+    part(() => { // a pull knob: an ivory button in a chrome collar
+      fill([kx - 4, KNOB_Y - 4, kx + 4, KNOB_Y + 4], disc(kx, KNOB_Y, 3.2), (x, y) => {
+        const d = Math.hypot(x + 0.5 - kx, y + 0.5 - KNOB_Y);
+        if (d > 2.1) return y < KNOB_Y ? CHROME[5] : CHROME[2];
+        return x + y < kx + KNOB_Y - 1 ? IVORY[6] : IVORY[4];
+      });
+    });
+    text(label, Math.round(kx - textW(label) / 2), KNOB_Y - 10, INK);
+  }
+  part(() => { // the ignition switch, the key in it, and a cherry red fob hanging off the key
+    const { x: kx, y: ky } = KEY;
+    fill([kx - 4, ky - 4, kx + 4, ky + 4], disc(kx, ky, 3.4), (x, y) => (y < ky ? CHROME[5] : CHROME[3]));
+    for (let y = ky - 2; y <= ky + 2; y++) for (let x = kx - 1; x <= kx; x++) set(x, y, y < ky ? CHROME[6] : CHROME[4]); // the key's bow, edge on
+    set(kx - 1, ky + 3, CHROME[2]); set(kx, ky + 4, CHROME[4]); set(kx, ky + 5, CHROME[2]); set(kx + 1, ky + 6, CHROME[4]); // the chain
+    for (let y = ky + 7; y <= ky + 13; y++) for (let x = kx - 1; x <= kx + 3; x++) {
+      if ((y === ky + 7 || y === ky + 13) && (x === kx - 1 || x === kx + 3)) continue; // clipped corners
+      set(x, y, x === kx - 1 || y === ky + 7 ? RED[4] : x === kx + 3 || y === ky + 13 ? RED[2] : RED[3]);
+    }
+    set(kx + 1, ky + 8, INK); // the hole the chain goes through
+  });
+  return B;
+}
+
+// ---------- the column shifter: a chrome lever off the steering column, an ivory ball on its end, behind the wheel ----------
+const SHIFT = { from: [150, 240], to: [194, 203], r: 4.6 };
+function shifter() {
+  B = blank(); seed = 141;
+  part(() => {
+    const [ax, ay] = SHIFT.from, [bx, by] = SHIFT.to, r = SHIFT.r;
+    for (let t = 0; t <= 1; t += 0.01) { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; set(x, y - 1, CHROME[6]); set(x, y, CHROME[4]); set(x, y + 1, CHROME[2]); }
+    fill([bx - r - 1, by - r - 1, bx + r + 1, by + r + 1], disc(bx, by, r), (x, y) => { const dx = (x + 0.5 - bx) / r, dy = (y + 0.5 - by) / r; return tone(IVORY, 0.62 + lit(dx, dy) * 0.45, x, y); });
+    set(bx - 2, by - 2, IVORY[6]);
+  }, { shadow: 2 });
+  return B;
+}
+
+// ---------- the dice: a pair hung from the rear-view mirror on strings (its own piece: leave it out for a clear view) ----------
+function dice() {
+  B = blank(); seed = 161;
+  const DIE = (pips) => ["..KKKKKKKKK.", ".KWWWWWWWKK.", "KKKKKKKKKDK."].concat(pips.map((r) => "K" + r + "KDK."), ["KLLLLLLLKK..", "KKKKKKKKK..."]);
+  const FIVE = ["LLLLLLL", "LPLLLPL", "LLLLLLL", "LLLPLLL", "LLLLLLL", "LPLLLPL"], TWO = ["LLLLLLL", "LLLLLPL", "LLLLLLL", "LLLLLLL", "LLLLLLL", "LPLLLLL"];
+  const C = { K: INK, W: IVORY[6], L: IVORY[5], D: IVORY[3], P: INK };
+  const m = MIRROR, top = m.y + m.hh + 1;
+  const hang = (map, ox, oy, sx) => {
+    const tx = ox + 5, n = oy - top;
+    for (let k = 0; k < n; k++) set(Math.round(sx + ((tx - sx) * k) / n), top + k, IVORY[2]); // the string
+    map.forEach((row, j) => [...row].forEach((ch, i) => { if (C[ch]) set(ox + i, oy + j, C[ch]); }));
+  };
+  hang(DIE(TWO), 238, 96, m.x + 1);
+  hang(DIE(FIVE), 223, 88, m.x - 1);
+  return B;
+}
+
 // ---------- outside: a game's own sky (art/car/sky.png, 480x300, rendered by that game's sky painter) ----------
 async function backdrop() {
   const { loadImage } = require("canvas");
@@ -592,7 +681,7 @@ async function backdrop() {
   return B;
 }
 
-const PIECES = ["backdrop", "fenders", "hood", "mirrors", "frame", "dash", "pod", "gauges", "screen", "visors", "mirror", "wheel"]; // back to front
+const PIECES = ["backdrop", "fenders", "hood", "mirrors", "wipers", "frame", "dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "dice", "shifter", "wheel"]; // back to front
 
 // ---------- output ----------
 function toCanvas(b, scale = 1) {
@@ -632,7 +721,7 @@ async function main(OUT) {
   loadField(JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8")).car);
   const dir = path.join(OUT, "car"), big = path.join(dir, "4x");
   fs.mkdirSync(big, { recursive: true });
-  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), wheel: wheel() };
+  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), wipers: wipers(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), controls: controls(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), dice: dice(), shifter: shifter(), wheel: wheel() };
   const boxes = {};
   for (const [name, b] of Object.entries(L)) {
     fs.writeFileSync(path.join(dir, name + ".png"), toCanvas(b).toBuffer("image/png"));
@@ -641,19 +730,19 @@ async function main(OUT) {
     b.forEach((p, i) => { if (p) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
     boxes[name] = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
-  const meaning = { hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
+  const meaning = { wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "clock, pull knobs (lamp, wipe, heat, air), ignition key", shifter: "column gear lever", dice: "dice hung from the mirror (optional: leave out for a clear view)", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
   fs.writeFileSync(path.join(dir, "pieces.json"), JSON.stringify({ size: [W, H], order: PIECES, boxes, meaning }, null, 1) + "\n");
   const full = PIECES.slice(1).reduce((a, n) => over(a, L[n]), L.backdrop);
   fs.writeFileSync(path.join(dir, "car.png"), toCanvas(full).toBuffer("image/png"));
   fs.writeFileSync(path.join(big, "car.png"), toCanvas(full, SCALE).toBuffer("image/png"));
-  const Pp = paper(), mods = ["dash", "pod", "gauges", "screen", "visors", "mirror", "wheel"];
+  const Pp = paper(), mods = ["dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "dice", "shifter", "wheel"];
   const glassEdge = edges(L.frame.map((p) => (p && (p.length < 4 || p[3] > 200) ? null : [0, 0, 0])));
   const stages = [
     ["1-points", over(Pp, dots())],
     ["2-rough", [glassEdge, edges(L.dash), edges(L.gauges)].reduce(over, over(Pp, dots()))],
     ["3-frame", over(Pp, L.frame)],
     ["4-dash", over(over(Pp, L.frame), L.dash)],
-    ["5-cutouts", mods.reduce((a, n) => over(a, L[n]), over(over(over(over(Pp, L.fenders), L.hood), L.mirrors), L.frame))],
+    ["5-cutouts", mods.reduce((a, n) => over(a, L[n]), over(over(over(over(over(Pp, L.fenders), L.hood), L.mirrors), L.wipers), L.frame))],
     ["6-final", full],
   ];
   for (const [n, b] of stages) fs.writeFileSync(path.join(big, "stage-" + n + ".png"), toCanvas(b, SCALE).toBuffer("image/png"));

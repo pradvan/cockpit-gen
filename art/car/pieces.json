@@ -8,13 +8,17 @@
   "fenders",
   "hood",
   "mirrors",
+  "wipers",
   "frame",
   "dash",
+  "controls",
   "pod",
   "gauges",
   "screen",
   "visors",
   "mirror",
+  "dice",
+  "shifter",
   "wheel"
  ],
  "boxes": {
@@ -36,6 +40,12 @@
    "w": 441,
    "h": 64
   },
+  "wipers": {
+   "x": 172,
+   "y": 192,
+   "w": 199,
+   "h": 15
+  },
   "fenders": {
    "x": 0,
    "y": 185,
@@ -56,9 +66,15 @@
   },
   "dash": {
    "x": 0,
-   "y": 213,
+   "y": 209,
    "w": 480,
-   "h": 87
+   "h": 91
+  },
+  "controls": {
+   "x": 215,
+   "y": 228,
+   "w": 181,
+   "h": 69
   },
   "pod": {
    "x": 117,
@@ -90,6 +106,18 @@
    "w": 88,
    "h": 49
   },
+  "dice": {
+   "x": 223,
+   "y": 75,
+   "w": 26,
+   "h": 32
+  },
+  "shifter": {
+   "x": 149,
+   "y": 197,
+   "w": 52,
+   "h": 47
+  },
   "wheel": {
    "x": 72,
    "y": 164,
@@ -98,6 +126,10 @@
   }
  },
  "meaning": {
+  "wipers": "wiper arms parked at the foot of the windshield (outside the glass)",
+  "controls": "clock, pull knobs (lamp, wipe, heat, air), ignition key",
+  "shifter": "column gear lever",
+  "dice": "dice hung from the mirror (optional: leave out for a clear view)",
   "hood": "hood panel, rocket ornament (seen through the glass)",
   "fenders": "the body and the fender tubes either side, tapering under the door glass (under the hood)",
   "mirrors": "side mirrors out on each door (seen through the glass)",
