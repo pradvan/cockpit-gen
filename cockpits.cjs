@@ -384,7 +384,7 @@ function glassMap(m, x0, w) {
   if (ids.some((p, i) => p !== i)) throw new Error("the panes in view are not numbered 0.." + (ids.length - 1) + ": " + ids);
   return { rle: runs.join(","), panes: ids.map((p) => { const q = info.get(p); return { cx: Math.round(q.x / q.n), cy: Math.round(q.y / q.n), area: q.n }; }) };
 }
-module.exports = { draw, use, save, set, rivet, WIDE, BOX, OX, H, SCALE };
+module.exports = { draw, use, save, set, rivet, glassMap, WIDE, BOX, OX, H, SCALE };
 if (MAIN) {
 const DATA = {}; // pane map per cockpit for the lab and the engine, run-length coded: the box's, and the wide one's
 const MASKS = JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8"));

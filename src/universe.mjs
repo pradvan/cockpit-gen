@@ -1,5 +1,5 @@
 // universe-gen (github.com/pradvan/universe-gen): copy this file into a kit or a game, do not edit it there
-// The one list every kit and game of this universe is held to: its six factions, the four cockpit ships, the ship
+// The one list every kit and game of this universe is held to: its six factions, the cockpits (four ships and a car), the ship
 // types, the rooms a ship is made of, and the places there are to go. Data only, no drawing: a ship's lines are
 // ship-gen's, a cockpit's art cockpit-gen's, a face's avatar-gen's. Each of them carries a copy of this file and a test
 // that fails when its own tables say something else.
@@ -8,7 +8,7 @@
 // game prints capitals. Ids never change: saves and code key on them.
 
 /** Bumped by one on every change to this file's data. A copy says which it is. */
-export const VERSION = 1;
+export const VERSION = 2;
 
 /**
  * The six factions. colour: the one colour a side is known by everywhere (flags, names, standings). emblem: its sign in
@@ -36,8 +36,8 @@ export const LIVERIES = {
 export const ROLES = { trade: "Merchant", war: "Warship", law: "Patrol" };
 
 /** The cuts of cockpit glass, the ways an airlock opens, the two families of hull lines, the four cockpit trims. */
-export const GLASS = ["bubble", "raked", "plain", "bands", "slit", "bomber"];
-export const DOORS = ["plug", "blast", "iris", "double"];
+export const GLASS = ["bubble", "raked", "plain", "bands", "slit", "bomber", "wrap"];
+export const DOORS = ["plug", "blast", "iris", "double", "hinged"];
 export const FAMILIES = ["round", "straight"];
 export const TRIMS = ["civilian", "utility", "military", "luxury"];
 
@@ -53,7 +53,7 @@ export const ROOMS = {
 };
 
 /**
- * The four cockpit ships: each cockpit is one ship with one hull. name: her designation (the type's letters and her
+ * The cockpits: four ships and a space car, each one craft with one hull. name: her designation (the type's letters and her
  * length in metres). type: the designation spelled out. trim: her cockpit's fit. hull: her hull's id in ship-gen. len:
  * metres. family, glass, door: as a faction's. ink: the colour of her instruments. maker: whose lines she has.
  * field: who flies her. In the order a ship picker shows them.
@@ -63,6 +63,7 @@ export const COCKPITS = {
   cockpit6: { name: "DE-32", type: "Destroyer Escort", trim: "utility", hull: "takoma", len: 32.3, family: "straight", glass: "bomber", door: "blast", ink: "#3cdc64", role: "war", maker: "nomads", field: ["nomads", "settlers"] },
   cockpit4: { name: "FF-37", type: "Frigate", trim: "military", hull: "silvrado", len: 37.4, family: "round", glass: "bands", door: "iris", ink: "#ff5040", role: "war", maker: "pirates", field: ["pirates", "cult"] },
   cockpit5: { name: "PG-27", type: "Patrol Gunboat", trim: "luxury", hull: "aurum", len: 27.4, family: "straight", glass: "raked", door: "double", ink: "#ffd890", role: "war", maker: "corp", field: ["corp", "independent"] },
+  car: { name: "HC-5", type: "Hardtop Cruiser", trim: "civilian", hull: "hardtop", len: 5.4, family: "round", glass: "wrap", door: "hinged", ink: "#22b0a4", role: "trade", maker: "settlers", field: ["settlers", "independent"] },
 };
 
 /**
@@ -87,7 +88,7 @@ export const SHIP_TYPES = {
   cruiser: { name: "Cruiser", len: 42, role: "war", maker: "cult", field: ["cult", "corp"] },
 };
 
-/** Every ship there is: the types, then the four cockpit ships (by cockpit id). */
+/** Every ship there is: the types, then the cockpits (by cockpit id). */
 export const SHIP_IDS = [...Object.keys(SHIP_TYPES), ...Object.keys(COCKPITS)];
 
 /** The kinds of place. A region, a station and a planet are flown to; a deck is walked. */

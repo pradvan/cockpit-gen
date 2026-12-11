@@ -1,6 +1,7 @@
 // Types for cockpit-gen (src/index.js, bundle/cockpit.mjs, bundle/cockpit.js as window.CockpitGen).
 
-export type ShipKey = "cockpit1" | "cockpit4" | "cockpit5" | "cockpit6";
+/** The four ships, and "car": the HC-5 space car (480 wide at home: its box is its middle 400, so give it width 480 to see all of it). */
+export type ShipKey = "cockpit1" | "cockpit4" | "cockpit5" | "cockpit6" | "car";
 export type ModuleType = "scanner" | "cpu" | "power_core" | "engine" | "weapon" | "cooling" | "mining_laser" | "navigation" | "cargo" | "beam_weapon" | "ownship";
 export type ScreenId = "radar" | "target" | "ownship" | "weapons";
 export type CautionName = "FIRE" | "BREACH" | "HULL" | "AIR" | "ENGINE" | "WEAPONS" | "POLICE" | "LOCK";
@@ -60,7 +61,7 @@ export interface CockpitOptions {
   /** Rename the printed labels (up to 6 letters each), e.g. { refit: "DOCK" }. The control ids stay the same. */
   labels?: Partial<Record<"pause" | "refit" | "repair" | "long" | "short" | "mine", string>>;
   /** Already-loaded art to use instead of the embedded PNGs. */
-  images?: Partial<Record<ShipKey, { on: CanvasImageSource; off: CanvasImageSource }>>;
+  images?: Partial<Record<ShipKey, { on: CanvasImageSource; off: CanvasImageSource; out?: CanvasImageSource; front?: { on: CanvasImageSource; off: CanvasImageSource } }>>;
   /** Canvas factory for hosts without a DOM (node-canvas). */
   env?: CockpitEnv;
 }

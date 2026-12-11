@@ -485,12 +485,28 @@ export function createKit(env, labels = {}, opts = {}) {
       stick: stickSprites(26, 52, 50), handle: handleSprite(10),
       ann: Object.fromEntries(CAUTIONS.map((t) => [t, [annSprite(t, 28, 9, 1), annSprite(t, 28, 9, 2)]])) };
   }
-  /** Build the kit for ship k with the fitted modules. glassAt keeps cast shadows off the glass. */
-  function build(k, fitted, glassAt) {
+  // ---------- the space car: its instruments are drawn into its own art (car.cjs); here they are found and their faces marked ----------
+  const CAR_T = { "car-caution": "caution", "car-scope": "mfd", "car-dial": "nav", "car-scanner": "radar", "car-lamp": "mining", "car-weapons": "weapons", "car-wheel": "stick", "car-lever": "throttle", "car-switches": "switchbank" };
+  const CAR_RAD = { "car-caution": 30, "car-scope": 14, "car-dial": 22, "car-scanner": 32, "car-lamp": 4, "car-gauge": 9, "car-weapons": 20, "car-wheel": 30, "car-lever": 12, "car-switches": 14 };
+  function carSlot(P, s) {
+    if (s.kind === "car-keys") return null; // the range keys belong to the scanner's instrument, as the ships' range knob does
+    const face = s.r != null ? (a, b) => Math.hypot(a + 0.5 - s.c[0] - 0.5, b + 0.5 - s.c[1] - 0.5) <= s.r
+      : s.f ? (a, b) => a >= s.f[0] && a < s.f[0] + s.f[2] && b >= s.f[1] && b < s.f[1] + s.f[3] : () => false;
+    for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) if (face(x, y) && P.sol[y * W + x]) P.sol[y * W + x] = 2;
+    const [cx, cy] = s.c || (s.f ? [s.f[0] + s.f[2] / 2, s.f[1] + s.f[3] / 2] : [s.x + s.w / 2, s.y + s.h / 2]);
+    return { t: s.kind === "car-gauge" ? s.id : CAR_T[s.kind], cx, cy, rad: CAR_RAD[s.kind], kg: (a, b) => face(Math.floor(a), Math.floor(b)) };
+  }
+  const unrle = (r, n) => { const a = new Uint8Array(n); let i = 0; for (const run of r.split(",")) { const [v, c] = run.split(":").map(Number); a.fill(v, i, i + c); i += c; } return a; };
+
+  /** Build the kit for ship k with the fitted modules. glassAt keeps cast shadows off the glass. data: the ship's
+   *  SHIP_DATA entry (a ship that draws its own instruments, the car, brings its housing mask there as .sol). */
+  function build(k, fitted, glassAt, data) {
     st = styleOf(k); SPR = sprites();
     const P = painter(W, H, glassAt), o = { inst: [], parts: [], ctl: [], scr: [], glass: [] };
+    if (data && data.sol) P.sol.set(unrle(data.sol, W * H));
     (KIT[k] || KIT.cockpit1).forEach((s, ord) => {
-      if (s.mod && !fitted.has(s.mod)) { if (s.kind !== "range") blank(P, s); return; }
+      if (s.mod && !fitted.has(s.mod)) { if (s.kind !== "range" && !s.kind.startsWith("car-")) blank(P, s); return; }
+      if (s.kind.startsWith("car-")) { const I = carSlot(P, s); if (I) { I.slot = s.id; I.mod = s.mod; I.kit = true; I.ord = ord; I.kind = s.kind; o.inst.push(I); } return; }
       const before = o.parts.length, I = B[s.kind](P, s, o);
       if (I) { I.slot = s.id; I.mod = s.mod; I.kit = true; I.ord = ord; I.kind = s.kind; o.inst.push(I); }
       for (let p = before; p < o.parts.length; p++) { o.parts[p].ord = ord; o.parts[p].slot = s.id; }

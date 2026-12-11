@@ -5,7 +5,8 @@
 // everywhere), light from the top left, ink outlines, and small imperfections: chips, scuffs, dull or missing rivets,
 // worn spots, dust, a smear on the glass.
 //   node car.cjs --mask                          masks/car_glass.png (the window shapes)
-//   python prep.py <out> && node car.cjs <out>   pieces into <out>/car/ (and 4x), paper-to-pixel stages, sheet
+//   python prep.py <out> && node car.cjs <out>   pieces into <out>/car/ (and 4x), paper-to-pixel stages, sheet, and
+//                                                the car as the engine's cockpit in <out>/car/engine/ (car-live.cjs)
 // The modules are the kit's own: the four gauges read engine, fuel, cooling and power; the screen is the scanner
 // with its LONG and SHORT range keys.
 const { createCanvas } = require("canvas");
@@ -848,6 +849,7 @@ async function main(OUT) {
   sx.fillStyle = "#101214"; sx.fillRect(0, 0, sheet.width, sheet.height); sx.imageSmoothingEnabled = false;
   stages.forEach(([, b], i) => sx.drawImage(toCanvas(b, 2), 8 + (i % 3) * (W * 2 + 8), 8 + ((i / 3) | 0) * (H * 2 + 8)));
   fs.writeFileSync(path.join(dir, "stages.png"), sheet.toBuffer("image/png"));
+  require("./car-live.cjs").write(L, field.map((f) => (f.d < 0 ? 1 : 0)), path.join(dir, "engine")); // the car as the engine's cockpit
   console.log("car pieces:", Object.keys(L).join(", "), "->", dir);
 }
 
@@ -855,4 +857,4 @@ if (require.main === module) {
   if (process.argv[2] === "--mask") writeMask();
   else main(process.argv[2] || "out").catch((e) => { console.error(e); process.exit(1); });
 }
-module.exports = { PIECES, W, H, SHIELD, DOOR, PANEL, GAUGES, SCREEN, WHEEL, MIRROR, VISORS };
+module.exports = { PIECES, W, H, CX, SHIELD, DOOR, DOORS, PANEL, GAUGES, GAUGE_R, SCREEN, WHEEL, MIRROR, VISORS, POD, SCOPE, WEAPONS, SWITCHES, KNOB_Y, KEY, SHIFT, CAUTION, WIPERS, SIDE_MIRROR };

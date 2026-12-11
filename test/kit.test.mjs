@@ -31,7 +31,7 @@ test("overhead and strut modules sit on the frame, never on glass", async () => 
 });
 
 test("controls(): every id, inside the cockpit, not overlapping, on no glass", async () => {
-  for (const ship of SHIP_KEYS) {
+  for (const ship of SHIP_KEYS.filter((k) => k !== "car")) { // the car's own: test/car-cockpit.test.mjs
     const c = await make({ ship }), list = c.controls();
     assert.deepEqual(list.map((r) => r.id).sort(), CONTROL_IDS.slice().sort(), ship);
     for (const r of list) {
@@ -47,7 +47,7 @@ test("controls(): every id, inside the cockpit, not overlapping, on no glass", a
 });
 
 test("screenRects(): four screens inside the cockpit, apart, on no glass", async () => {
-  for (const ship of SHIP_KEYS) {
+  for (const ship of SHIP_KEYS.filter((k) => k !== "car")) { // the car's own: test/car-cockpit.test.mjs
     const c = await make({ ship }), list = c.screenRects();
     assert.deepEqual(list.map((r) => r.id).sort(), ["ownship", "radar", "target", "weapons"]);
     assert.equal(list.find((r) => r.id === "radar").round, true);

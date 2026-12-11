@@ -111,6 +111,9 @@ export const KIT_STYLE = {
   cockpit5: { name: "luxury", haz: ["#140f06", "#a8822c", "#f4dc90"], bolt: "hex", paint: "#f4dc90", ph: "warm", face: "#d8ccaa", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a",
     H: ["#05060a", "#0a0c13", "#10131c", "#171b26", "#1f2532", "#2a3140", "#384154"], FR: ["#0a0c10", "#1c2228", "#2e3842", "#46525e", "#5e6c78", "#8a98a4", "#cfd8de"],
     S: ["#140f06", "#2c210c", "#4e3a14", "#7a5a1e", "#a8822c", "#d4ac48", "#f4dc90"], body: "FR", bez: "S", knob: "FR" },
+  car: { name: "civilian", haz: ["#2a0808", "#c02428", "#ff9480"], bolt: "rivet", paint: "#f8f2e2", ph: "green", face: "#050c06", tick: "#e8dec4", red: "#e2503e", needle: "#c02428", guard: ["#c02428", "#2a0808"], arm: ["#5c1012", "#c02428", "#e2503e"], lamp: "g",
+    H: ["#071615", "#0d2624", "#163a37", "#20524c", "#2e6c63", "#44897d", "#68aa9b"], FR: ["#121418", "#2a2e36", "#4c535e", "#7a828e", "#a6aeb8", "#d2d8de", "#f4f6f8"],
+    S: ["#24272c", "#3a3e44", "#52575e", "#6c7178", "#868b92", "#a2a6ac", "#c0c3c7"], body: "S", bez: "FR", knob: "FR" },
 };
 
 /** The caution panel's lamps, in grid order (two rows of four). */
@@ -158,4 +161,22 @@ export const KIT = {
     { id: "caution", mod: null, kind: "caution", x: 139, y: 8, w: 121, h: 25, mount: "overhead" },
     { id: "nav", mod: "navigation", kind: "nav", x: 278, y: 8, w: 44, h: 28, mount: "overhead" },
     ...BOTTOM(true)],
+  // The space car draws its own instruments (car.cjs); these are where they sit, in box x (the car's x - 40), and the
+  // face each one shows: c = centre, r = a round face's radius, f = a square face [x, y, w, h].
+  car: [
+    { id: "caution", mod: null, kind: "car-caution", x: 141, y: 3, w: 112, h: 23, mount: "overhead", f: [149, 5, 95, 17] },
+    { id: "target", mod: "cpu", kind: "car-scope", x: 3, y: 144, w: 29, h: 29, mount: "pillar-l", c: [17, 158], r: 11 },
+    { id: "ownship", mod: "ownship", kind: "car-scope", x: 371, y: 144, w: 29, h: 29, mount: "pillar-r", c: [385, 158], r: 11 },
+    { id: "nav", mod: "navigation", kind: "car-dial", x: 84, y: 190, w: 45, h: 45, mount: "dash", c: [106, 212], r: 17 },
+    { id: "radar", mod: "scanner", kind: "car-scanner", x: 167, y: 189, w: 77, h: 81, mount: "dash", f: [173, 197, 65, 45] },
+    { id: "range", mod: "scanner", kind: "car-keys", x: 190, y: 253, w: 46, h: 9, mount: "dash" },
+    { id: "mining", mod: "mining_laser", kind: "car-lamp", x: 228, y: 242, w: 7, h: 7, mount: "dash", c: [231, 245], r: 2 },
+    { id: "rpm", mod: "engine", kind: "car-gauge", x: 255, y: 218, w: 19, h: 19, mount: "dash", c: [264, 227], r: 7 },
+    { id: "fuel", mod: "engine", kind: "car-gauge", x: 292, y: 218, w: 19, h: 19, mount: "dash", c: [301, 227], r: 7 },
+    { id: "cooling", mod: "cooling", kind: "car-gauge", x: 255, y: 243, w: 19, h: 19, mount: "dash", c: [264, 252], r: 7 },
+    { id: "power", mod: "power_core", kind: "car-gauge", x: 292, y: 243, w: 19, h: 19, mount: "dash", c: [301, 252], r: 7 },
+    { id: "weapons", mod: "weapon", kind: "car-weapons", x: 327, y: 222, w: 39, h: 51, mount: "dash", f: [331, 226, 19, 6] },
+    { id: "stick", mod: null, kind: "car-wheel", x: 33, y: 165, w: 151, h: 135, mount: "column", c: [108, 233] },
+    { id: "throttle", mod: "engine", kind: "car-lever", x: 105, y: 197, w: 64, h: 52, mount: "column", c: [132, 222] },
+    { id: "switches", mod: null, kind: "car-switches", x: 145, y: 266, w: 168, h: 32, mount: "dash" }],
 };

@@ -105,9 +105,9 @@ export function createCockpit(o = {}) {
   function line(x0, y0, x1, y1, c) { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let k = 0; k <= n; k++) px(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, c); }
 
   // ---------- the cockpit: art, glass map, distance from each glass pixel to the frame ----------
-  let ck, pane, din, paneInfo, paneList, frameList, viewIds, imgOn = null, imgOff = null, ready = Promise.resolve(); // viewIds[p]: pane p's number in the wide map
+  let ck, pane, din, paneInfo, paneList, frameList, viewIds, imgOn = null, imgOff = null, imgOut = null, frontOn = null, frontOff = null, ready = Promise.resolve(); // front: a cockpit's own dash and fittings (the car), where a ship's kit goes // viewIds[p]: pane p's number in the wide map
   // The art comes larger than the cockpit. Sampling it down is the same picture every time, so it is done once a ship.
-  let artOn = null, artOff = null;
+  let artOn = null, artOff = null, artOut = null; // artOut: what a cockpit shows through its glass of its own (the car's hood), under the glass marks
   // Wide, the art is the ship's wide art (720 across, the box in its middle) cut to the view; art that is only the box's
   // (a host's own 4:3 pictures) gets plain hull plate beside it.
   const sized = (img) => {
@@ -124,9 +124,10 @@ export function createCockpit(o = {}) {
       d[j * 4] = c[0]; d[j * 4 + 1] = c[1]; d[j * 4 + 2] = c[2]; d[j * 4 + 3] = 255; }
     x.putImageData(id, 0, 0);
   };
-  const setArt = (on, off) => { imgOn = on; imgOff = off; artOn = on && sized(on); artOff = off && sized(off); };
+  const setArt = (on, off, out) => { imgOn = on; imgOff = off; imgOut = out || null; artOn = on && sized(on); artOff = off && sized(off); artOut = out ? sized(out) : null; };
   /** The art onto a context at x (box x on the view, 0 on a view-sized scratch canvas). Kept pictures off, the 4:3 art is sampled down every time. */
   const art = (c, on, x) => { if (PF.cache || VW !== W) c.drawImage(on ? artOn : artOff, x, 0); else c.drawImage(on ? imgOn : imgOff, 0, 0, W, H); };
+  const outArt = (c, x) => { if (PF.cache || VW !== W) c.drawImage(artOut, x, 0); else c.drawImage(imgOut, 0, 0, W, H); };
   let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
     if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
@@ -151,9 +152,10 @@ export function createCockpit(o = {}) {
     for (const j of frameList) { din[j] = 0; q.push(j); }
     for (let h = 0; h < q.length; h++) { const j = q[h], x = xOf(j), y = yOf(j), nd = din[j] + 1; if (nd > 40) continue;
       for (const k2 of [x > X0 ? j - 1 : -1, x < X1 - 1 ? j + 1 : -1, y > 0 ? j - VW : -1, y < H - 1 ? j + VW : -1]) if (k2 >= 0 && din[k2] > nd) { din[k2] = nd; q.push(k2); } }
-    const src = wide ? (given || ART[k]).wide : given || ART[k];
-    if (given) { setArt(src.on, src.off); ready = Promise.resolve(); }
-    else { setArt(null, null); ready = Promise.all([env.loadImage(src.on), env.loadImage(src.off)]).then(([a, b]) => { if (ck === k) setArt(a, b); }); }
+    const src = wide ? (given || ART[k]).wide : given || ART[k], front = (given || ART[k]).front || null;
+    frontOn = frontOff = null;
+    if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; } ready = Promise.resolve(); }
+    else { setArt(null, null); ready = Promise.all([env.loadImage(src.on), env.loadImage(src.off), src.out ? env.loadImage(src.out) : null, front ? env.loadImage(front.on) : null, front ? env.loadImage(front.off) : null]).then(([a, b, c, f0, f1]) => { if (ck === k) { setArt(a, b, c); frontOn = f0; frontOff = f1; } }); }
     reset();
     return ready;
   }
@@ -984,6 +986,7 @@ export function createCockpit(o = {}) {
     const sh = S.shake > 0 && !calm ? S.shake * 0.5 : 0, [kx, ky] = kickOffset(), [jx, jy] = XT.jolt; const ox = Math.round((rnd() - 0.5) * sh + kx) + jx, oy = Math.round((rnd() - 0.5) * sh + ky) + jy, roll = AN.roll; if (S.shake > 0) S.shake--;
     base(ox, oy);
     if (background === "space") drawSpace(roll); // as she tumbles the cockpit holds still and the world outside turns
+    if (imgOut) outArt(vx, X0); // the car's own body seen through the glass: in front of the world, behind the glass
     if (AN.active) AN.drawOutside(); // her own parts thrown out ahead of us, seen through the glass
     if (HB.count || HB.smoke) HB.draw(vx, "out"); // a heavy hit on the glass blows up just outside it
     if (L.glass.ink) vx.drawImage(L.glass.c, X0, 0); if (L.fluid.ink) vx.drawImage(L.fluid.c, X0, 0);
@@ -993,15 +996,15 @@ export function createCockpit(o = {}) {
     S.rings = S.rings.filter((r) => r.t < 6);
     for (const p of P) if (p.k === "shard") px(p.x, p.y, p.life % 4 < 2 ? "#e8f0ff" : "#9fb2d8"); else if (p.k === "chunk") chunk(p);
     for (const f of S.failing) for (let i = Math.max(0, f.drawn - 6); i < f.drawn; i++) if (f.pts[i][3] === 0 && rnd() < 0.5) px(f.pts[i][0], f.pts[i][1], "#ffffff"); // the running ends of the cracks glint
-    if (imgOff && imgOn && !S.blown.size && (onA > 0.999 || onA < 0.001)) { art(vx, false, X0); if (onA > 0.5) art(vx, true, X0); }
+    if (imgOff && imgOn && !S.blown.size && (onA > 0.999 || onA < 0.001)) { if (!(imgOut && onA > 0.5)) art(vx, false, X0); if (onA > 0.5) art(vx, true, X0); } // the car's gleam and shadows are see-through: laid once
     else if (imgOff && imgOn) { // the cockpit art, with blown panes cut out of it (its glare streaks are glass and go with the glass)
       const a = artX; a.clearRect(0, 0, VW, H); a.imageSmoothingEnabled = false;
-      art(a, false, 0); a.globalAlpha = clamp01(onA); art(a, true, 0); a.globalAlpha = 1;
+      if (!(imgOut && onA > 0.999)) art(a, false, 0); a.globalAlpha = clamp01(onA); art(a, true, 0); a.globalAlpha = 1;
       if (S.blown.size) { a.globalCompositeOperation = "destination-out"; a.drawImage(holeC, 0, 0); a.globalCompositeOperation = "source-over"; }
       vx.drawImage(artC, X0, 0);
     }
     if (L.burn.ink) vx.drawImage(L.burn.c, X0, 0); if (L.frame.ink) vx.drawImage(L.frame.c, X0, 0);
-    vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0); lap("cabin"); drawKit();
+    vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0); if (frontOn) vx.drawImage(onA > 0.5 ? frontOn : frontOff, (W - frontOn.width) / 2, 0); lap("cabin"); drawKit();
     if (L.screen.ink) vx.drawImage(L.screen.c, X0, 0); // engine oil splashed over the cockpit and its console; wires, fire and smoke sit in front
     lap("instruments"); lighting(1 - clamp01(onA)); lap("light");
     for (const m of S.marks) if (m.onFrame) {
@@ -1274,7 +1277,7 @@ export function createCockpit(o = {}) {
   // ---------- the kit: modules in slots, controls the host moves, a boot sequence ----------
   function buildKit(k) {
     SOLID.fill(0);
-    KB = kit.build(k, FITTED, glassAt);
+    KB = kit.build(k, FITTED, glassAt, SHIP_DATA[k]);
     for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { const s2 = KB.sol[j] & 7; if (s2) SOLID[at(x, y)] = s2; } // the kit is drawn in the box
     return KB.inst.map((i) => Object.assign(i, { dmg: 0, hist: null, v: 0, stuck: null, ph: rnd() * 6.28 })); // the kit's parts keep a hold of these very objects
   }

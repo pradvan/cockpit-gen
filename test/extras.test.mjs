@@ -55,7 +55,8 @@ test("gun mounts and the nose emitter sit on open glass on every ship", async ()
 test("mend bars sit on their instrument inside the view, bright while live", async () => {
   for (const ship of Object.keys(SHIPS)) {
     const c = await make({ ship });
-    for (const i of c.instruments()) {
+    for (const i0 of c.instruments()) {
+      const i = c.instruments().find((q) => q.module === i0.module); // work on a module is done at its first instrument (the car's engine has three)
       c.setWork([{ module: i.module, t: 1, need: 1, live: false }]); c.step();
       let found = null; const d = c.canvas.getContext("2d").getImageData(0, 0, 400, 300).data;
       for (let y = 0; y < 300 && !found; y++) for (let x = 0; x < 400; x++) { const o = (y * 400 + x) * 4; if (d[o] === 0x3d && d[o + 1] === 0x8a && d[o + 2] === 0x55) { found = [x, y]; break; } }

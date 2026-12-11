@@ -15,14 +15,14 @@ test("the copy is the one its stamp names", () => {
   assert.equal(K.UNIVERSE, U.UNIVERSE);
 });
 
-test("the four cockpit ships: the list's ids in its order, each with the list's designation, type, hull, lines, glass, door and ink", () => {
+test("the cockpits: the list's ids in its order, each with the list's designation, type, hull, lines, glass, door and ink", () => {
   assert.deepEqual(Object.keys(K.SHIPS), Object.keys(U.COCKPITS));
   for (const [k, c] of Object.entries(U.COCKPITS)) {
     assert.deepEqual(K.SHIPS[k], { name: c.name, type: U.upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker });
   }
 });
 
-test("every table keyed by cockpit has the list's four and no other", () => {
+test("every table keyed by cockpit has the list's cockpits and no other", () => {
   const ids = Object.keys(U.COCKPITS).sort();
   for (const [name, table] of Object.entries({ KIT_STYLE, KIT })) assert.deepEqual(Object.keys(table).sort(), ids, name);
 });
@@ -32,7 +32,7 @@ test("what is painted agrees with the list: each cockpit's trim, and her hazard 
     assert.equal(KIT_STYLE[k].name, c.trim, k + " trim");
     assert.equal(KIT_STYLE[k].haz.length, 3, k + " hazard stripes");
   }
-  assert.deepEqual(Object.values(KIT_STYLE).map((s) => s.name).sort(), [...U.TRIMS].sort());
+  assert.deepEqual([...new Set(Object.values(KIT_STYLE).map((s) => s.name))].sort(), [...U.TRIMS].sort());
 });
 
 test("the list rides along", () => {
