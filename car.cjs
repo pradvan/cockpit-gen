@@ -293,9 +293,12 @@ function gauges() {
         const a = Math.PI * (0.83 + (k / 4) * 1.33);
         set(gx + Math.cos(a) * (r - 3.6), gy + Math.sin(a) * (r - 3.6), k === 4 ? RED[3] : INK);
       }
+      for (let k = 0; k < 4; k++) { const a = Math.PI * (0.83 + ((k + 0.5) / 4) * 1.33); set(gx + Math.cos(a) * (r - 3.6), gy + Math.sin(a) * (r - 3.6), IVORY[3]); } // minor ticks
+      for (let t = 0.8; t < 1; t += 0.03) { const a = Math.PI * (0.83 + t * 1.33); set(gx + Math.cos(a) * (r - 2.8), gy + Math.sin(a) * (r - 2.8), RED[4]); } // the red band
       const a = Math.PI * (0.83 + v * 1.33); // the needle at its reading
       for (let d = 0; d < r - 3.5; d += 0.5) set(gx + Math.cos(a) * d, gy + Math.sin(a) * d, RED[3]);
       set(gx, gy, INK);
+      set(gx - 4, gy - 3, [255, 255, 255]); set(gx - 3, gy - 4, [255, 255, 255]); // a glint on the glass
     });
     text(label, Math.round(gx - textW(label) / 2), gy + GAUGE_R + 2, INK);
   }
@@ -323,7 +326,7 @@ function pod() {
     const h = -0.55; // the heading needle, turquoise, with a dark tail
     for (let d = -5; d < r - 6; d += 0.4) { const w = d > 0 ? Math.max(0, 1.2 - d / 12) : 0.6; for (let o = -w; o <= w; o += 0.5) set(px + Math.cos(h) * d - Math.sin(h) * o, py + Math.sin(h) * d + Math.cos(h) * o, d < 0 ? INK : TURQ[3]); }
     fill([px - 2, py - 2, px + 2, py + 2], disc(px, py, 1.8), () => CHROME[5]);
-    for (let k = 0; k < 6; k++) set(px - 12 + k, py - 12 + Math.round(k * 0.4), [255, 255, 255, 70]); // a glint on the glass
+    for (let k = 0; k < 6; k++) set(px - 12 + k, py - 12 + Math.round(k * 0.4), IVORY[6]); // a glint on the glass
   });
   return B;
 }
@@ -347,13 +350,18 @@ function screen() {
       const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy), a = Math.atan2(y + 0.5 - cy, x + 0.5 - cx), sweep = (a + Math.PI * 2 - 0.6) % (Math.PI * 2);
       if (Math.abs(d - 9) < 0.5 || Math.abs(d - 18) < 0.5) return PHOS[2];
       if (Math.abs(x + 0.5 - cx) < 0.5 || Math.abs(y + 0.5 - cy) < 0.5) return d < 20 ? PHOS[1] : PHOS[0];
-      if (sweep < 0.5 && d < 20) return sweep < 0.12 ? PHOS[4] : PHOS[2];
+      if (sweep < 0.7 && d < 20) return sweep < 0.1 ? PHOS[4] : sweep < 0.3 ? PHOS[3] : sweep < 0.5 || (x + y) & 1 ? PHOS[2] : PHOS[1]; // the sweep fades behind itself
       return d < 20 ? PHOS[1] : PHOS[0];
     });
     for (const [bx, by] of [[cx + 10, cy - 8], [cx - 13, cy + 5], [cx + 4, cy + 14]]) { set(bx, by, PHOS[4]); set(bx + 1, by, PHOS[3]); set(bx, by + 1, PHOS[3]); }
     set(cx, cy, PHOS[4]);
     for (let k = 0; k < 6; k++) set(sx + 4 + k, sy + 2 + k, [255, 255, 255, 40]); // glass glint
   });
+  part(() => { // a red power lamp in a chrome ring, over the keys
+    const lx = x1 - 10, ly = y0 + 58;
+    fill([lx - 3, ly - 3, lx + 3, ly + 3], disc(lx, ly, 2.8), (x, y) => (Math.hypot(x + 0.5 - lx, y + 0.5 - ly) > 1.7 ? (y < ly ? CHROME[5] : CHROME[2]) : x + y < lx + ly ? RED[5] : RED[4]));
+  }, { outline: false });
+  for (const sx of [x0 + 4, x1 - 5]) { set(sx, y1 - 5, CHROME[6]); set(sx + 1, y1 - 5, STEEL[1]); set(sx, y1 - 4, STEEL[1]); } // two screws
   for (const [label, kx] of [["LONG", 239], ["SHORT", 263]]) part(() => { // ivory keys
     const w = textW(label) + 4, bx = Math.round(kx - w / 2), by = y1 - 16;
     fill([bx, by, bx + w, by + 8], inBox(bx + w / 2, by + 4, w / 2, 4, 1.5), (x, y) => (y < by + 2 ? IVORY[6] : y > by + 6 ? IVORY[3] : IVORY[5]));
@@ -362,7 +370,7 @@ function screen() {
   return B;
 }
 
-// ---------- the sun visors: the roof's own dark seafoam, hung from it on chrome rods and hinges ----------
+// ---------- the sun visors: light leather, the wheel's ivory (owner), hung from the roof on chrome loops and stalks ----------
 function visors() {
   B = blank(); seed = 71;
   for (const [i, v] of VISORS.entries()) {
@@ -398,14 +406,14 @@ function visors() {
       const box = [v.x - v.hw - 10, v.y - v.hh - 14, v.x + v.hw + 10, v.y + v.hh + 14];
       fill(box, (x, y) => inside(...local(x, y)), (x, y) => {
         const [u, l] = local(x, y);
-        if (!inside(u, l, 1.6)) return ROOF[0]; // the welt binding
-        if (l < -v.hh + 3) return SEA[3]; // the lit top edge
+        if (!inside(u, l, 1.6)) return IVORY[1]; // the welt binding
+        if (l < -v.hh + 3) return IVORY[6]; // the lit top edge
         const tab = l > bottom(u) - 9 && Math.abs(u + v.hw * 0.25) < 17 - (bottom(u) - l) * 0.9; // the pull tab, toward the inner end
-        if (tab) return l < bottom(u) - 8 ? SEA[2] : ROOF[0]; // dark vinyl, its sewn top edge catching the light
-        return l > bottom(u) - 5 ? ROOF[2] : l > 4 ? ROOF[3] : ROOF[4]; // padded: rounding under
+        if (tab) return l < bottom(u) - 8 ? IVORY[1] : IVORY[2]; // a darker leather tab, its sewn top edge catching the light
+        return l > bottom(u) - 5 ? IVORY[3] : l > 4 ? IVORY[4] : IVORY[5]; // padded leather (owner: the wheel's colour), rounding under
       });
-      fill(box, (x, y) => { const [u, l] = local(x, y); return inside(u, l, 2.6) && !inside(u, l, 3.4); }, (x, y) => ((x + y) % 3 ? ROOF[1] : null)); // stitching inside the binding
-      for (let k = 0; k < 8; k++) { const x = v.x - v.hw + 12 + rnd() * (v.hw * 2 - 24), y = v.y - 8 + rnd() * 16; if (get(x, y) && get(x, y) !== ROOF[0]) set(x, y, rnd() < 0.5 ? SEA[3] : ROOF[1]); } // scuffs
+      fill(box, (x, y) => { const [u, l] = local(x, y); return inside(u, l, 2.6) && !inside(u, l, 3.4); }, (x, y) => ((x + y) % 3 ? IVORY[2] : null)); // stitching inside the binding
+      for (let k = 0; k < 8; k++) { const x = v.x - v.hw + 12 + rnd() * (v.hw * 2 - 24), y = v.y - 8 + rnd() * 16; if (get(x, y) && get(x, y) !== IVORY[1]) set(x, y, rnd() < 0.5 ? IVORY[5] : IVORY[2]); } // scuffs
     });
   }
   return B;
@@ -423,7 +431,8 @@ function mirror() {
     fill([m.x - m.hw, m.y - m.hh, m.x + m.hw, m.y + m.hh], (x, y) => body(x, y) && !glass(x, y), (x, y) => (y < m.y - m.hh + 3 ? CHROME[5] : y > m.y + m.hh - 4 ? CHROME[2] : CHROME[4]));
     // the glass shows what is behind: dark space, a few stars, the car's own rear window frame across the bottom
     fill([m.x - m.hw, m.y - m.hh, m.x + m.hw, m.y + m.hh], glass, (x, y) => {
-      if (y > m.y + 4) return ROOF[2];
+      if (y > m.y + 5) return y === m.y + 6 ? IVORY[5] : IVORY[3]; // the top of the leather bench seat
+      if (!inBox(m.x, m.y - 2, m.hw - 10, 7, 4)(x + 0.5, y + 0.5)) return ROOF[y < m.y - 6 ? 3 : 2]; // the cabin round the rear window
       if (rnd() < 0.05) return [200, 210, 236];
       return y < m.y - 4 ? [10, 12, 26] : [16, 18, 40];
     });
@@ -566,26 +575,30 @@ function fenders() {
 
 // ---------- the side mirrors: round chrome mirrors on stalks, out on each door, seen through the door glass ----------
 // Like the '51's: a round head on a bent stalk standing off the door top. Outside the glass, so the frame draws over it.
-const SIDE_MIRROR = { x: 30, y: 166, r: 10, foot: [44, 214] };
+const SIDE_MIRROR = { x: 30, y: 184, r: 8, foot: [45, 213] }; // owner: smaller, shorter, and a shape with something to it
 function mirrors() {
   B = blank(); seed = 121;
   for (const flip of [false, true]) {
-    const X = (x) => (flip ? 2 * CX - x : x), m = SIDE_MIRROR, hx = X(m.x), [fx, fy] = [X(m.foot[0]), m.foot[1]];
-    part(() => { // the stalk: from the door top up and out to the back of the head
+    const X = (x) => (flip ? 2 * CX - x : x), m = SIDE_MIRROR, hx = X(m.x), [fx, fy] = [X(m.foot[0]), m.foot[1]], out = flip ? 1 : -1;
+    part(() => { // a short curved stalk off the door top
       for (let t = 0; t <= 1; t += 0.02) {
-        const x = fx + (hx - fx) * t + (flip ? -1 : 1) * Math.sin(t * Math.PI) * 4, y = fy + (m.y + m.r * 0.6 - fy) * t;
+        const x = fx + (hx - fx) * t - out * Math.sin(t * Math.PI) * 3, y = fy + (m.y + m.r * 0.7 - fy) * t;
         set(x - 1, y, CHROME[5]); set(x, y, CHROME[4]); set(x + 1, y, CHROME[2]);
       }
       fill([fx - 5, fy - 3, fx + 5, fy + 3], inBox(fx, fy, 5, 2.5, 2), (x, y) => (y < fy ? CHROME[5] : CHROME[3])); // its foot on the door
     });
-    part(() => { // the head: a chrome rim, the glass tilted toward us showing dark space and a streak of light
-      const rx = m.r * 0.8, ry = m.r;
-      fill([hx - rx - 1, m.y - ry - 1, hx + rx + 1, m.y + ry + 1], (x, y) => ((x + 0.5 - hx) / rx) ** 2 + ((y + 0.5 - m.y) / ry) ** 2 <= 1, (x, y) => {
-        const dx = (x + 0.5 - hx) / rx, dy = (y + 0.5 - m.y) / ry, q = Math.hypot(dx, dy);
-        if (q > 0.72) return tone(CHROME, 0.55 + lit(dx / q, dy / q) * 0.45, x, y);
-        if (Math.abs(dx + dy * 0.6 + 0.15) < 0.12) return [190, 200, 226]; // a streak across the glass
-        return dy > 0.2 ? [22, 26, 44] : [12, 14, 28];
+    part(() => { // the head: a chrome bullet shell tapering away ahead of the glass, a peak over the top, a round glass facing us
+      const r = m.r, tip = [hx + out * (r + 7), m.y - 5];
+      fill([hx - r - 9, m.y - r - 7, hx + r + 9, m.y + r + 2], (x, y) => { // the shell: every circle between the head and the tip
+        for (let t = 0; t <= 1; t += 0.1) if (Math.hypot(x - (hx + (tip[0] - hx) * t), y - (m.y + (tip[1] - m.y) * t)) <= r * (1 - t) + 0.6) return true; return false;
+      }, (x, y) => tone(CHROME, 0.62 - (y - (m.y - r)) / (r * 2.4) + (Math.abs(y - (m.y - 3)) < 1 ? 0.3 : 0), x, y));
+      fill([hx - r - 1, m.y - r - 1, hx + r + 1, m.y + r + 1], disc(hx, m.y, r), (x, y) => {
+        const dx = (x + 0.5 - hx) / r, dy = (y + 0.5 - m.y) / r, q = Math.hypot(dx, dy);
+        if (q > 0.7) return tone(CHROME, 0.55 + lit(dx / q, dy / q) * 0.45, x, y);
+        if (Math.abs(dx + dy * 0.6 + 0.15) < 0.16) return [190, 200, 226]; // a streak across the glass
+        return dy > 0.15 ? [26, 30, 52] : [12, 14, 28];
       });
+      for (let k = -3; k <= 3; k++) set(hx + k, m.y - r - 1 - (Math.abs(k) < 2 ? 1 : 0), CHROME[6]); // the little peak over the glass
     });
   }
   return B;
@@ -593,14 +606,15 @@ function mirrors() {
 
 // ---------- the wipers: two chrome arms parked along the foot of the windshield, outside the glass ----------
 // Both lie the same way (tandem, as the era's did). The driver's is mostly behind the dial and the wheel.
-const WIPERS = [{ x: 176, y: 203 }, { x: 300, y: 203 }]; // the pivots, on the cowl
-function wipers() {
+const WIPERS = [{ x: 160, y: 203 }, { x: 287, y: 203 }]; // the pivots, on the cowl
+function wipers() { // sized to the glass (owner: the first ones were too small): a long blade on a stout arm
   B = blank(); seed = 131;
   for (const w of WIPERS) part(() => {
-    const mx = w.x + 44, my = w.y - 8; // where the arm meets the blade
-    for (let t = 0; t <= 1; t += 0.01) { const x = w.x + (mx - w.x) * t, y = w.y + (my - w.y) * t; set(x, y, CHROME[5]); } // the arm
-    for (let d = -25; d <= 25; d += 0.5) { const x = mx + d, y = my - 1 - d * 0.04; set(x, y, CHROME[d < 0 ? 6 : 4]); set(x, y + 1, STEEL[0]); } // the blade: a chrome spine over the rubber
-    fill([w.x - 3, w.y - 3, w.x + 3, w.y + 3], disc(w.x, w.y, 2.6), (x, y) => (y < w.y ? CHROME[6] : CHROME[3])); // the pivot
+    const mx = w.x + 56, my = w.y - 12; // where the arm meets the blade
+    for (let t = 0; t <= 1; t += 0.005) { const x = w.x + (mx - w.x) * t, y = w.y + (my - w.y) * t; set(x, y - 1, CHROME[6]); set(x, y, CHROME[4]); set(x, y + 1, CHROME[2]); } // the arm
+    for (let d = -40; d <= 40; d += 0.5) { const x = mx + d, y = my - 2 - d * 0.06; set(x, y, CHROME[d < 0 ? 6 : 5]); set(x, y + 1, CHROME[3]); set(x, y + 2, STEEL[0]); set(x, y + 3, STEEL[0]); } // the blade: a chrome spine over the rubber
+    fill([mx - 3, my - 4, mx + 3, my + 2], inBox(mx, my - 1, 3, 2.5, 1), (x, y) => (y < my - 1 ? CHROME[6] : CHROME[3])); // the clip that holds the blade
+    fill([w.x - 4, w.y - 4, w.x + 4, w.y + 4], disc(w.x, w.y, 3.6), (x, y) => (y < w.y ? CHROME[6] : CHROME[3])); // the pivot
   });
   return B;
 }
