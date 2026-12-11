@@ -54,7 +54,7 @@
   .pill { font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; border-radius: 20px; padding: 1px 9px; border: 1px solid var(--edge); color: var(--dim); }
   .pill.on { color: var(--ok); border-color: #2a5a38; } .pill.boot { color: var(--hot2); border-color: #5a4520; } .pill.cold { color: var(--faint); } .pill.end { color: #ff8a7a; border-color: #5a2a26; }
   .vwrap { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
-  #view { width: min(100cqw, 133.333cqh); aspect-ratio: 4 / 3; display: block; cursor: crosshair; border-radius: 4px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55); }
+  #view { --ar: 1.3333; width: min(100cqw, calc(var(--ar) * 100cqh)); aspect-ratio: var(--ar); display: block; cursor: crosshair; border-radius: 4px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55); }
   #view.mend { cursor: cell; }
   #view:focus { outline: none; } #view:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
   .dock { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
@@ -103,7 +103,7 @@
 <main>
   <div class="head">
     <div class="title"><b id="name"></b><div class="tags" id="tags"></div></div>
-    <div class="mode">Click to <span class="seg" id="mode"><button data-v="shoot" class="on" title="A click on the glass or frame fires the weapon below">Shoot</button><button data-v="mend" title="A click on a broken instrument sends the repair rig (M)">Mend</button></span></div>
+    <div class="mode"><span class="seg" id="aspect" title="The screen's shape: the cockpit grows left and right of the 4:3 box"></span> Click to <span class="seg" id="mode"><button data-v="shoot" class="on" title="A click on the glass or frame fires the weapon below">Shoot</button><button data-v="mend" title="A click on a broken instrument sends the repair rig (M)">Mend</button></span></div>
   </div>
   <div class="status" id="status"></div>
   <div class="vwrap"><canvas id="view" width="400" height="300" tabindex="0" aria-label="The cockpit: click to fire there"></canvas></div>
@@ -155,7 +155,9 @@
 const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS } = window.CockpitGen;
 const $ = (id) => document.getElementById(id), view = $("view"), vx = view.getContext("2d");
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-const cp = createCockpit({ background: "space", ownHull: true });
+let cp = createCockpit({ background: "space", ownHull: true });
+// the screen's shape: the view's width at 300 tall (the 4:3 box stays in its middle)
+const ASPECTS = [[400, "4:3"], [480, "16:10"], [536, "16:9"], [704, "21:9"]];
 const WEAPONS = [["bullet", "Bullet"], ["laser", "Laser"], ["missile", "Missile"], ["collision", "Collision"], ["chip", "Chip"], ["scrape", "Scrape"]];
 const DEATHS = [["", "Any"], ["core", "Core breach"], ["chain", "Chain reaction"], ["shear", "Hull shears"], ["impact", "One huge hit"], ["hulk", "Dead hulk"]];
 const BURSTS = [["engine", "Engine oil"], ["reactor", "Reactor coolant"], ["hydraulics", "Hydraulics"], ["leak", "Leak"]];
@@ -265,7 +267,7 @@ function cycle(k) { // a click on a control in the cockpit: guards lift and drop
   setCtl(k, k === "stick" ? (ctl.stick >= 1 ? -1 : ctl.stick + 1) : (ctl[k] + 1) % (SPAN[k] || 2)); }
 
 // ---------- the view ----------
-view.onclick = (e) => { const b = view.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width * 400) | 0, y = ((e.clientY - b.top) / b.height * 300) | 0;
+view.onclick = (e) => { const b = view.getBoundingClientRect(), x = (((e.clientX - b.left) / b.width * view.width) | 0) - cp.box.x, y = ((e.clientY - b.top) / b.height * 300) | 0; // box x
   if (mode === "mend") { const i = cp.instruments().filter((q) => q.level > 0).sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
     if (i && Math.hypot(i.x - x, i.y - y) < 40) job = { module: i.module, x: i.x, y: i.y, t: 0, need: 2.5 + 2.5 * i.level, live: true }; else toast("Nothing broken there");
     return; }
@@ -288,7 +290,18 @@ addEventListener("keydown", (e) => { if (e.ctrlKey || e.metaKey || e.altKey || /
 const EVENT_TEXT = { crack: "a pane is giving way", blowout: "a pane blew out", instrument: "an instrument broke", wires: "wires came down", annihilate: "she is going", explosion: "an explosion",
   blast: "a blast", eject: "a part flew off", burst: "a line burst", breach: "the glass is gone", powerdown: "power down", breakup: "she breaks up", dark: "dark", gone: "gone" };
 let lastAt = 0;
-for (const ev of Object.keys(EVENT_TEXT)) cp.on(ev, (d) => { const what = d && d.module ? MODULE_LABELS[d.module] + " " + d.condition : ""; $("last").innerHTML = `Last: <b>${EVENT_TEXT[ev]}</b>${what ? " (" + what + ")" : ""}`; lastAt = performance.now(); });
+const listen = (c) => { for (const ev of Object.keys(EVENT_TEXT)) c.on(ev, (d) => { const what = d && d.module ? MODULE_LABELS[d.module] + " " + d.condition : ""; $("last").innerHTML = `Last: <b>${EVENT_TEXT[ev]}</b>${what ? " (" + what + ")" : ""}`; lastAt = performance.now(); }); };
+listen(cp);
+/** A new shape is a new cockpit: she is saved, made again that wide and loaded, so every mark, fire and pane comes along. */
+async function setAspect(w) {
+  if (w === cp.width) return;
+  const s = cp.save(), next = createCockpit({ background: "space", ownHull: true, width: w });
+  listen(next); await next.ready; await next.load(s);
+  next.setControls(ctl); next.setReadings({ caution }); if (cutOn) next.emitter(true);
+  cp = next; window.cockpit = cp; view.width = cp.width; view.style.setProperty("--ar", cp.width / 300); aspects();
+  try { localStorage.setItem("cockpit-aspect", String(w)); } catch (e) { /* a private window */ }
+}
+function aspects() { seg($("aspect"), ASPECTS, (v) => v === cp.width, setAspect, "seg"); }
 const meter = (t, v, cls) => `<span class="meter"><span>${t}</span><span class="bar"><b class="${cls}" style="width:${Math.round(v * 100)}%"></b></span><em>${Math.round(v * 100)}%</em></span>`;
 const level = (v) => (v < 0.25 ? "fail" : v < 0.6 ? "low" : "");
 /** The Systems tab follows what happens to her: a module whose instrument a hit broke (or the rig mended) shows it. */
@@ -306,13 +319,14 @@ function status() { const s = cp.state, a = cp.annihilation; follow(s);
 let last = performance.now(), statT = 0;
 function frame(now) {
   crew(now - last); cp.update(now - last); last = now;
-  vx.clearRect(0, 0, 400, 300); vx.drawImage(cp.canvas, 0, 0);
+  vx.clearRect(0, 0, view.width, 300); vx.drawImage(cp.canvas, 0, 0);
   if (now - statT > 200) { statT = now; status(); }
   requestAnimationFrame(frame);
 }
 window.cockpit = cp; // for the console and headless checks
-title(); cards(); weapons(); looks(); bursts(); mods(); switches(); lamps(); hint();
-cp.ready.then(() => { status(); requestAnimationFrame(frame); paintThumbs(); });
+title(); cards(); weapons(); looks(); bursts(); mods(); switches(); lamps(); hint(); aspects();
+cp.ready.then(async () => { const w = +(() => { try { return localStorage.getItem("cockpit-aspect"); } catch (e) { return 0; } })();
+  if (ASPECTS.some(([v]) => v === w)) await setAspect(w); status(); requestAnimationFrame(frame); paintThumbs(); });
 </script>
 </body>
 </html>

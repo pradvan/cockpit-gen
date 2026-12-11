@@ -31,6 +31,12 @@ then a blown pane with the cabin venting and the hull nearly gone.
 
 ![Damage building up on one cockpit](docs/damage.png)
 
+**Wide screens.** On a 16:9 monitor, a phone on its side or a 21:9 screen the cockpit fills the width: the 4:3 box
+stays as it is in the middle and the canopy carries on left and right of it, then the cabin wall in perspective,
+worn and patched. Hits, cracks, fire light, smoke, the power going out and the ship's end all reach the true edges.
+
+![The four cockpits at 21:9](docs/wide.png)
+
 **Cold and dark to lit.** Power on runs a boot sequence: a lamp test across the panel, screens rolling in behind a
 bright line, needles sweeping full scale and back.
 
@@ -135,6 +141,35 @@ How it behaves:
 - **Runs in Node too.** Pass `env: { createCanvas, createImageData, loadImage }` from the `canvas` package.
 
 The whole API, with a comment on every call, is in [`src/index.d.ts`](src/index.d.ts).
+
+### Wide screens
+
+A cockpit is 300 tall and 400 to 720 wide. Ask for the width when you make it; everything else stays in box
+coordinates, so a game written for 4:3 keeps every number it has.
+
+```js
+import { createCockpit, viewWidth } from "./cockpit.mjs";
+
+let cockpit = createCockpit({ ship: "cockpit6", width: viewWidth(innerWidth, innerHeight) }); // 400 (4:3) .. 720, steps of 8
+canvas.width = cockpit.width * 2; canvas.height = 600; // the game's canvas, as wide as the cockpit
+
+// draw your world cockpit.width wide (the wing glass shows it), then the cockpit over it
+ctx.drawImage(cockpit.canvas, 0, 0, canvas.width, canvas.height);
+
+// every x the cockpit takes and gives is a box x: the box starts at cockpit.box.x on its canvas, the wings are x < 0 and x >= 400
+const boxX = (canvasX / 2) - cockpit.box.x;
+cockpit.hit("bullet", boxX, canvasY / 2);
+
+// the window changed shape: a new cockpit that wide, with the old one's save (marks, fires, panes come along)
+const w = viewWidth(innerWidth, innerHeight);
+if (w !== cockpit.width) { const s = cockpit.save(); cockpit = createCockpit({ ship: s.ship, width: w }); await cockpit.load(s); }
+```
+
+- **The console stays in the box.** `controls()`, `instruments()`, `screenRects()` and `mounts()` are where they were.
+- **Pane numbers stay.** A pane keeps its number at every width; wing panes come after the box's.
+- **A world that is dear to draw wide:** `wings: "shut"` closes armour shutters over every pane outside the box, so the
+  game draws its world no wider than 4:3 and the wings are wall.
+- **Upright phones** and screens narrower than 4:3 get the 4:3 box, as before.
 
 ### The instruments
 

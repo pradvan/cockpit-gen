@@ -3392,9 +3392,9 @@ var CockpitGen = (() => {
     WIDE_MAPS.set(k, m);
     return m;
   }
-  function idsAt(k, vw) {
+  function idsAt(k, vw, shut) {
     const d = SHIP_DATA[k];
-    if (vw === W || !d.wide) return d.panes.map((_, p) => p);
+    if (vw === W || !d.wide || shut) return d.panes.map((_, p) => p);
     const m = wideMap(k), c0 = (MAX_W - vw) / 2, seen = /* @__PURE__ */ new Set();
     for (let y = 0; y < H; y++) for (let x = c0; x < c0 + vw; x++) {
       const q = m[y * MAX_W + x];
@@ -3405,6 +3405,8 @@ var CockpitGen = (() => {
   function createCockpit(o = {}) {
     const env = o.env || browserEnv();
     const { VW, OX, X0, X1 } = viewOf(snapWidth(o.width));
+    const SHUTTERS = VW !== W && o.wings === "shut";
+    let shutMask = null;
     const canvasOf = (w = VW, h = H) => env.createCanvas(w, h);
     const imageData = (w = VW, h = H) => env.createImageData(w, h);
     const at = (x, y) => y * VW + x + OX, xOf = (j) => j % VW - OX, yOf = (j) => j / VW | 0;
@@ -3500,6 +3502,7 @@ var CockpitGen = (() => {
       }
       if (img.width * H === img.height * MAX_W) {
         x.drawImage(img, (VW - MAX_W) / 2, 0, MAX_W, H);
+        if (shutMask) shutters(x);
         return c;
       }
       x.fillStyle = (KIT_STYLE[ck] || KIT_STYLE.cockpit6).H[3];
@@ -3507,6 +3510,18 @@ var CockpitGen = (() => {
       x.fillRect(OX + W, 0, OX, H);
       x.drawImage(img, OX, 0, W, H);
       return c;
+    };
+    const shutters = (x) => {
+      const id = x.getImageData(0, 0, VW, H), d = id.data, R2 = (KIT_STYLE[ck] || KIT_STYLE.cockpit6).H.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+      for (let j = 0; j < VW * H; j++) {
+        if (!shutMask[j]) continue;
+        const y = yOf(j), r = y % 7, c = r === 0 ? R2[0] : r === 1 ? R2[5] : r < 4 ? R2[3] : BAYER[y & 3][j & 3] < 8 ? R2[2] : R2[3];
+        d[j * 4] = c[0];
+        d[j * 4 + 1] = c[1];
+        d[j * 4 + 2] = c[2];
+        d[j * 4 + 3] = 255;
+      }
+      x.putImageData(id, 0, 0);
     };
     const setArt = (on, off) => {
       imgOn = on;
@@ -3526,13 +3541,17 @@ var CockpitGen = (() => {
       pane = new Int8Array(VW * H);
       if (wide) {
         const full = wideMap(k);
-        viewIds = idsAt(k, VW);
+        viewIds = idsAt(k, VW, SHUTTERS);
         const to = new Int8Array(128).fill(-1);
         viewIds.forEach((q2, p) => to[q2] = p);
         const c0 = (MAX_W - VW) / 2;
+        shutMask = SHUTTERS ? new Uint8Array(VW * H) : null;
         for (let y = 0; y < H; y++) for (let x = 0; x < VW; x++) {
-          const q2 = full[y * MAX_W + c0 + x];
-          pane[y * VW + x] = q2 < 0 ? -1 : to[q2];
+          const q2 = full[y * MAX_W + c0 + x], j = y * VW + x;
+          if (shutMask && q2 >= 0 && (x < OX || x >= OX + W)) {
+            shutMask[j] = 1;
+            pane[j] = -1;
+          } else pane[j] = q2 < 0 ? -1 : to[q2];
         }
       } else {
         const box = VW === W ? pane : new Int8Array(W * H);
@@ -3547,6 +3566,7 @@ var CockpitGen = (() => {
           for (let y = 0; y < H; y++) pane.set(box.subarray(y * W, y * W + W), at(0, y));
         }
         viewIds = d.panes.map((_, p) => p);
+        shutMask = null;
       }
       paneList = viewIds.map(() => []);
       frameList = [];
@@ -6041,6 +6061,7 @@ var CockpitGen = (() => {
       return {
         v: SAVE_VERSION,
         width: VW,
+        ...SHUTTERS && { shut: true },
         ship: ck,
         fitted: [...FITTED],
         frame,
@@ -6073,7 +6094,7 @@ var CockpitGen = (() => {
       const sw = d.v === 1 ? W : snapWidth(d.width);
       FITTED = new Set(d.fitted.filter((m) => MODULES.includes(m)));
       const p = loadShip(d.ship);
-      const from = sw === VW ? null : idsAt(d.ship, sw), mp = (q) => from ? from[q] == null ? -1 : viewIds.indexOf(from[q]) : q;
+      const from = sw === VW && !!d.shut === SHUTTERS ? null : idsAt(d.ship, sw, d.shut), mp = (q) => from ? from[q] == null ? -1 : viewIds.indexOf(from[q]) : q;
       const seen = (x) => sw === VW || x >= X0 && x < X1, ps = (a) => a.map(mp).filter((q) => q >= 0);
       const hits = {};
       for (const [q, v] of Object.entries(d.hits)) if (mp(+q) >= 0) hits[mp(+q)] = v;

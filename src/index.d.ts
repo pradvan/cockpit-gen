@@ -33,6 +33,9 @@ export interface CockpitOptions {
    *  stays in the middle and the cockpit carries on left and right of it; box coordinates never move, so the wings
    *  are x < 0 and x >= 400. Fixed for the cockpit's life: for a new shape, make a new cockpit and load() the old one's save(). */
   width?: number;
+  /** "shut": armour shutters closed over every pane outside the box, so a wide cockpit asks the game to draw its world
+   *  no wider than 4:3 (the wings are wall). Default "open". No effect at width 400. */
+  wings?: "open" | "shut";
   /** Draw into this canvas (width x 300) instead of a new one. */
   canvas?: HTMLCanvasElement;
   /** "transparent" (default): intact glass is see-through so the game shows behind it. "space": a placeholder starfield. */
@@ -108,7 +111,8 @@ export interface CockpitState {
 }
 
 /** Opaque, versioned save data: store it as JSON, hand it back to load(). */
-export interface CockpitSave { v: 1; ship: ShipKey; [k: string]: unknown }
+/** v 2 keeps the view's width (and shut wings); a v 1 save is a 4:3 one. Either loads at any width. */
+export interface CockpitSave { v: 1 | 2; ship: ShipKey; width?: number; shut?: boolean; [k: string]: unknown }
 
 export interface CockpitEvents {
   /** A pane has started to give way: cracks race across it from (x, y), and it blows out `seconds` later (a creak, a crackle). */

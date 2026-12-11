@@ -1,5 +1,5 @@
 // The pictures in the README: every ship, damage as it builds up, power from cold, the crew at work, heavy hits,
-// the ship's end, the pop-out monitors and an animated GIF of a cockpit in a fight. Everything is rendered by the engine itself with a fixed seed.
+// the ship's end, the pop-out monitors, the wide cockpits and an animated GIF of a cockpit in a fight. Everything is rendered by the engine itself with a fixed seed.
 //   node scripts/showcase.mjs [outdir]   (default docs/)
 import fs from "node:fs";
 import path from "node:path";
@@ -66,7 +66,13 @@ sheet(ships, 2, "ships.png");
     paint(L, "#7dffa0"); po.draw(vx, { ...L, open: 1, content }); paint(T, "#ffb030"); po.draw(vx, { ...T, open: 0.8, content }); f.push(v); }
   sheet(f, 2, "monitors.png"); }
 
-// 8. the GIF: the DE-32 in a fight, about four seconds
+// 8. wide screens: each ship at 21:9, the 4:3 box in the middle and the cockpit carried on to the edges
+{ const WW = 704, sky = paintSky(createCanvas, WW, H), f = [];
+  for (const ship of SHIP_KEYS) { const c = await make({ ship, width: WW }), s = createCanvas(WW, H), x = s.getContext("2d"); x.drawImage(sky, 0, 0); x.drawImage(c.canvas, 0, 0); f.push(s); }
+  const cv = createCanvas(WW, f.length * H + (f.length - 1) * GAP), x = cv.getContext("2d"); x.fillStyle = "#05060a"; x.fillRect(0, 0, cv.width, cv.height);
+  f.forEach((s, i) => x.drawImage(s, 0, i * (H + GAP))); const p = path.join(OUT, "wide.png"); fs.writeFileSync(p, cv.toBuffer("image/png")); console.log(p); }
+
+// 9. the GIF: the DE-32 in a fight, about four seconds
 { const c = await make({ ship: "cockpit6", ownHull: true }), frames = [];
   const plan = (i) => { if (i === 30) c.hit("laser", 150, 110); if (i === 55) c.hit("missile"); if (i === 70) c.setModules({ scanner: "destroyed" });
     if (i === 90) c.hit("laser", 260, 80); if (i === 120) c.hit("missile"); if (i === 150) { c.blowout(); c.dropWires(); } if (i === 175) c.hit("missile");

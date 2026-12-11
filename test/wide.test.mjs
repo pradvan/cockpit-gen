@@ -170,3 +170,15 @@ test("a save with wing panes blown moves between widths: the same panes, by wher
   const back = await make({ width: 720, ship: "cockpit4" }); await back.load(b.save());
   assert.deepEqual([...back._internals.S.blown], [near], "back at 720: the near one still out, the far one whole");
 });
+
+test('wings: "shut": shutters over all the glass outside the box; the box as it is; saves keep it', async () => {
+  for (const k of SHIPS) {
+    const c = await make({ ship: k, width: 704, wings: "shut", background: "transparent" }), o = await make({ ship: k, width: 704, background: "transparent" }); steps(c, 2); steps(o, 2);
+    let wingGlass = 0, boxDiff = 0; const pc = c._internals.pane, po = o._internals.pane, d = shot(c);
+    for (let y = 0; y < 300; y++) for (let x = 0; x < 704; x++) { const j = y * 704 + x, inBox = x >= 152 && x < 552;
+      if (!inBox && (pc[j] >= 0 || d[j * 4 + 3] < 255)) wingGlass++; if (inBox && pc[j] !== po[j]) boxDiff++; }
+    assert.equal(wingGlass, 0, k + ": nothing to see through outside the box"); assert.equal(boxDiff, 0, k + ": the box's glass as it was");
+    const s = c.save(); assert.equal(s.shut, true);
+    const n = await make({ ship: k }); await n.load(s); const back = await make({ ship: k, width: 704, wings: "shut" }); await back.load(n.save()); assert.ok(back);
+  }
+});
