@@ -687,19 +687,19 @@ function plate(x0, y0, x1, y1, r) {
   fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : y < y0 + 4 ? STEEL[5] : STEEL[4]; });
 }
 
-// ---------- the tell-tales: the kit's eight cautions, hung under the rear-view mirror as one bar with it ----------
+// ---------- the tell-tales: the kit's eight cautions in a low bar on the dash top, built on to the scanner's right side ----------
+// (owner: under the mirror it looked slapped on)
 const CAUTIONS = [["FIRE", "BREACH", "HULL", "AIR"], ["ENGINE", "WEAPONS", "POLICE", "LOCK"]]; // the kit's own words and order
-const CAUTION = { y: 78, cols: [25, 29, 25, 17] };
+const CAUTION = { x: SCREEN.x1 + 2, y: 196, cols: [25, 29, 25, 17] };
 function caution() {
   B = blank(); seed = 171;
-  const total = CAUTION.cols.reduce((a, b) => a + b + 1, -1), x0 = MIRROR.x - Math.floor(total / 2) - 2, y0 = CAUTION.y, x1 = x0 + total + 4, y1 = y0 + 21;
+  const total = CAUTION.cols.reduce((a, b) => a + b + 1, -1), x0 = CAUTION.x, y0 = CAUTION.y, x1 = x0 + total + 6, y1 = y0 + 23;
   part(() => {
-    for (const hx of [MIRROR.x - 22, MIRROR.x + 22]) for (let y = MIRROR.y + MIRROR.hh; y <= y0 + 1; y++) { set(hx, y, CHROME[5]); set(hx + 1, y, CHROME[2]); } // two hangers off the mirror
-    const sd = sdBox((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 4);
-    fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : [16, 14, 13]; });
-    CAUTIONS.forEach((row, j) => { let tx = x0 + 2; row.forEach((t, i) => { // dark glass tiles, the word unlit on each
-      const w = CAUTION.cols[i], ty = y0 + 2 + j * 9;
-      for (let b = 0; b < 8; b++) for (let a = 0; a < w; a++) if (sd(tx + a + 0.5, ty + b + 0.5) < -1.5) set(tx + a, ty + b, b === 0 ? [42, 38, 34] : b < 4 ? [30, 26, 21] : [22, 19, 15]);
+    const sd = sdBox((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 3);
+    fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? STEEL[6] : STEEL[2]) : e < 2.5 ? STEEL[4] : [16, 14, 13]; }); // the scanner's own steel
+    CAUTIONS.forEach((row, j) => { let tx = x0 + 3; row.forEach((t, i) => { // dark glass tiles, the word unlit on each
+      const w = CAUTION.cols[i], ty = y0 + 3 + j * 9;
+      for (let b = 0; b < 8; b++) for (let a = 0; a < w; a++) if (sd(tx + a + 0.5, ty + b + 0.5) < -2.5) set(tx + a, ty + b, b === 0 ? [42, 38, 34] : b < 4 ? [30, 26, 21] : [22, 19, 15]);
       text(t, tx + Math.round((w - textW(t)) / 2), ty + 2, [118, 106, 90]);
       tx += w + 1; }); });
   });
@@ -830,7 +830,7 @@ async function main(OUT) {
     b.forEach((p, i) => { if (p) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
     boxes[name] = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
-  const meaning = { caution: "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) under the mirror", overhead: "pause, refit, repair toggles and lamps", scopes: "pillar tubes: target (left), own ship (right)", weapons: "weapons window and ready lamps, selector (gun, beam, msl, all), guarded arm switch", wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "power toggle, wiper toggle, lamp knob, ignition key, throttle notches (0 S C F)", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys, the mining lamp", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
+  const meaning = { caution: "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) on the dash top beside the scanner", overhead: "pause, refit, repair toggles and lamps", scopes: "pillar tubes: target (left), own ship (right)", weapons: "weapons window and ready lamps, selector (gun, beam, msl, all), guarded arm switch", wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "power toggle, wiper toggle, lamp knob, ignition key, throttle notches (0 S C F)", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys, the mining lamp", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
   fs.writeFileSync(path.join(dir, "pieces.json"), JSON.stringify({ size: [W, H], order: PIECES, boxes, meaning }, null, 1) + "\n");
   const full = PIECES.slice(1).reduce((a, n) => over(a, L[n]), L.backdrop);
   fs.writeFileSync(path.join(dir, "car.png"), toCanvas(full).toBuffer("image/png"));

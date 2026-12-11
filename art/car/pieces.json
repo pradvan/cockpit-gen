@@ -110,10 +110,10 @@
    "h": 49
   },
   "caution": {
-   "x": 183,
-   "y": 73,
-   "w": 105,
-   "h": 27
+   "x": 284,
+   "y": 195,
+   "w": 107,
+   "h": 25
   },
   "overhead": {
    "x": 193,
@@ -147,7 +147,7 @@
   }
  },
  "meaning": {
-  "caution": "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) under the mirror",
+  "caution": "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) on the dash top beside the scanner",
   "overhead": "pause, refit, repair toggles and lamps",
   "scopes": "pillar tubes: target (left), own ship (right)",
   "weapons": "weapons window and ready lamps, selector (gun, beam, msl, all), guarded arm switch",
