@@ -1,10 +1,10 @@
-// The pictures in the README: every ship, damage as it builds up, power from cold, the crew at work,
-// and an animated GIF of a cockpit in a fight. Everything is rendered by the engine itself with a fixed seed.
+// The pictures in the README: every ship, damage as it builds up, power from cold, the crew at work, heavy hits,
+// the ship's end, the pop-out monitors and an animated GIF of a cockpit in a fight. Everything is rendered by the engine itself with a fixed seed.
 //   node scripts/showcase.mjs [outdir]   (default docs/)
 import fs from "node:fs";
 import path from "node:path";
 import { createCanvas, ImageData, loadImage } from "canvas";
-import { createCockpit, SHIPS } from "../src/index.js";
+import { createCockpit, createPopout, SHIPS } from "../src/index.js";
 import { paintSky } from "./sky.mjs";
 
 const OUT = process.argv[2] || "docs", env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
@@ -46,7 +46,27 @@ sheet(ships, 2, "ships.png");
     c.muzzle(0); c.muzzle(1); c.hurt(9); c.step(); f.push(snap(c)); }
   sheet(f, 2, "crew.png"); }
 
-// 5. the GIF: the DE-32 in a fight, about four seconds
+// 5. heavy hits: a missile bursting on the glass, a pane cracking as it gives way, the pane blown out
+{ const c = await make({ ship: "cockpit4", hitBlasts: true }), f = [];
+  c.hit("missile", 250, 110, 2.4); run(c, 6); f.push(snap(c));
+  c.blowout(); run(c, 14); f.push(snap(c)); run(c, 50); f.push(snap(c));
+  sheet(f, 3, "hits.png"); }
+
+// 6. the ship's end, four ways, each caught as she comes apart
+{ const f = []; for (const [kind, t] of [["core", 2.8], ["chain", 3.4], ["shear", 3.4], ["impact", 0.8]]) {
+    const c = await make({ ship: "cockpit6" }); c.annihilate({ kind }); run(c, Math.round(t * 60)); f.push(snap(c)); }
+  sheet(f, 2, "end.png"); }
+
+// 7. pop-out monitors: one swinging in from the side, one folded down from the frame; the game draws what is on them
+{ const f = []; for (const ship of ["cockpit1", "cockpit6"]) { const c = await make({ ship }), po = createPopout({ env, ship });
+    const content = createCanvas(W, H), cx = content.getContext("2d"), v = snap(c), vx = v.getContext("2d");
+    const paint = (m, ink) => { const r = po.screen(m); cx.clearRect(0, 0, W, H); cx.fillStyle = "#07140e"; cx.fillRect(r.x, r.y, r.w, r.h); cx.fillStyle = ink;
+      for (let k = 0; k < 6; k++) cx.fillRect(r.x + 6, r.y + 8 + k * 14, k ? r.w - 30 - (k * 13) % 40 : 60, k ? 5 : 7); };
+    const L = { x: 8, y: 4, w: 196, h: 150, from: "left" }, T = { x: 210, y: 60, w: 170, h: 100, from: "top" };
+    paint(L, "#7dffa0"); po.draw(vx, { ...L, open: 1, content }); paint(T, "#ffb030"); po.draw(vx, { ...T, open: 0.8, content }); f.push(v); }
+  sheet(f, 2, "monitors.png"); }
+
+// 8. the GIF: the DE-32 in a fight, about four seconds
 { const c = await make({ ship: "cockpit6", ownHull: true }), frames = [];
   const plan = (i) => { if (i === 30) c.hit("laser", 150, 110); if (i === 55) c.hit("missile"); if (i === 70) c.setModules({ scanner: "destroyed" });
     if (i === 90) c.hit("laser", 260, 80); if (i === 120) c.hit("missile"); if (i === 150) { c.blowout(); c.dropWires(); } if (i === 175) c.hit("missile");

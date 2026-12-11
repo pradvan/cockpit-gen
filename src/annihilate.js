@@ -8,7 +8,7 @@
 // burns), never one sprite twice the same. Debris is thrown by the blast nearest it, kicked again by later ones, and not all
 // of it goes far: some of the wreck stays round us, turning slowly, as a dead ship hangs where she died.
 // Inside, her lines burst behind the console as she fails: engine oil, reactor coolant and hydraulic fluid sprayed over the glass.
-// Every death ends in the same dithered fade to black as boarding; "gone" is raised at full black.
+// Every death ends in a dithered fade to black; "gone" is raised at full black.
 // outside: false is for a game that draws its own world behind the glass and makes her outside happen there: the engine
 // draws none of her parts, the things from behind us, the blasts on her hull or the debris flying at the glass, and she
 // does not roll, but every event still comes (explosion outside true, eject with the part, pelt with its mark on the glass).
