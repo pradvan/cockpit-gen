@@ -17,10 +17,9 @@
   "pod",
   "gauges",
   "screen",
-  "overhead",
+  "caution",
   "visors",
   "mirror",
-  "caution",
   "shifter",
   "wheel"
  ],
@@ -76,7 +75,7 @@
   "controls": {
    "x": 165,
    "y": 240,
-   "w": 131,
+   "w": 191,
    "h": 57
   },
   "pod": {
@@ -87,9 +86,9 @@
   },
   "gauges": {
    "x": 294,
-   "y": 221,
+   "y": 217,
    "w": 57,
-   "h": 55
+   "h": 50
   },
   "screen": {
    "x": 206,
@@ -110,16 +109,10 @@
    "h": 49
   },
   "caution": {
-   "x": 284,
-   "y": 195,
-   "w": 107,
-   "h": 25
-  },
-  "overhead": {
-   "x": 193,
+   "x": 185,
    "y": 2,
-   "w": 91,
-   "h": 25
+   "w": 101,
+   "h": 24
   },
   "scopes": {
    "x": 42,
@@ -147,12 +140,11 @@
   }
  },
  "meaning": {
-  "caution": "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) on the dash top beside the scanner",
-  "overhead": "pause, refit, repair toggles and lamps",
+  "caution": "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) overhead, between the visors",
   "scopes": "pillar tubes: target (left), own ship (right)",
   "weapons": "weapons window and ready lamps, selector (gun, beam, msl, all), guarded arm switch",
   "wipers": "wiper arms parked at the foot of the windshield (outside the glass)",
-  "controls": "power toggle, wiper toggle, lamp knob, ignition key, throttle notches (0 S C F)",
+  "controls": "power and wiper toggles, lamp knob, ignition key, pause, refit and repair toggles with lamps, throttle notches (0 S C F)",
   "shifter": "column gear lever",
   "hood": "hood panel, rocket ornament (seen through the glass)",
   "fenders": "the body and the fender tubes either side, tapering under the door glass (under the hood)",

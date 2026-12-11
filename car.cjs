@@ -100,7 +100,7 @@ function writeMask() {
 // ---------- where things sit (all measured off the sketch) ----------
 const PANEL = { x0: 120, x1: 362, y0: 216, y1: 288, r: 12 }; // the steel instrument panel, centre of the dash
 // label, x, y, reading: a 2x2 cluster right of the scanner, clear of the wheel
-const GAUGES = [["ENG", 304, 231, 0.62], ["FUEL", 341, 231, 0.7], ["COOL", 304, 260, 0.42], ["PWR", 341, 260, 0.8]];
+const GAUGES = [["ENG", 304, 227, 0.62], ["FUEL", 341, 227, 0.7], ["COOL", 304, 252, 0.42], ["PWR", 341, 252, 0.8]]; // owner: up a few pixels, to clear the switch row
 const GAUGE_R = 9;
 const SCREEN = { x0: 207, x1: 283, y0: 189, y1: 269 }; // the scanner stands up above the dash line
 const WHEEL = { x: 148, y: 233, rx: 75, ry: 68, t: 8 }; // a thin rim, like the v0.1 wheel
@@ -298,7 +298,7 @@ function gauges() {
       set(gx, gy, INK);
       set(gx - 4, gy - 3, [255, 255, 255]); set(gx - 3, gy - 4, [255, 255, 255]); // a glint on the glass
     });
-    text(label, Math.round(gx - textW(label) / 2), gy + GAUGE_R + 2, INK);
+    text(label, Math.round(gx - textW(label) / 2), gy + GAUGE_R + 1, INK);
   }
   return B;
 }
@@ -616,8 +616,8 @@ function wipers() { // sized to the glass (owner: the first ones were too small)
 
 // ---------- the small controls: toggle switches for power and the wipers, the lamp's pull knob, the key in its switch ----------
 // Owner: a spaceship car needs a power toggle, the wipers a toggle too; no heat or air, no clock.
-const SWITCHES = [["POWER", 227, "on"], ["WIPE", 249, "off"], ["LAMP", 268, "knob"]]; // label, x, kind; the row sits under the scanner
-const KNOB_Y = 282, KEY = { x: 291, y: 282 };
+const SWITCHES = [["POWER", 225, "on"], ["WIPE", 246, "off"], ["LAMP", 265, "knob"], ["PAUSE", 296, "off", "a"], ["REFIT", 319, "off", "b"], ["REPAIR", 344, "off", "g"]]; // label, x, kind, lamp; one row along the foot of the panel
+const KNOB_Y = 282, KEY = { x: 280, y: 282 };
 function controls() {
   B = blank(); seed = 151;
   for (const [label, kx, kind] of SWITCHES) {
@@ -637,6 +637,7 @@ function controls() {
     });
     text(label, Math.round(kx - textW(label) / 2), KNOB_Y - 11, INK);
   }
+  for (const [, kx, , lamp] of SWITCHES) if (lamp) jewel(kx + 5, KNOB_Y - 3, lamp, 2); // the kit's lamp beside each of its three switches
   part(() => { // the throttle quadrant: the gear lever's four notches (the kit's 0 S C F) on an ivory plate, a red mark at the one in use
     const qx = 166, qy = 241;
     fill([qx, qy, qx + 21, qy + 8], inBox(qx + 10.5, qy + 4, 10.5, 4, 1.5), (x, y) => (y < qy + 2 ? IVORY[6] : IVORY[5]));
@@ -687,35 +688,21 @@ function plate(x0, y0, x1, y1, r) {
   fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : y < y0 + 4 ? STEEL[5] : STEEL[4]; });
 }
 
-// ---------- the tell-tales: the kit's eight cautions in a low bar on the dash top, built on to the scanner's right side ----------
-// (owner: under the mirror it looked slapped on)
+// ---------- the tell-tales: the kit's eight cautions in an overhead bar on the roof, between the visors (owner's pick) ----------
 const CAUTIONS = [["FIRE", "BREACH", "HULL", "AIR"], ["ENGINE", "WEAPONS", "POLICE", "LOCK"]]; // the kit's own words and order
-const CAUTION = { x: SCREEN.x1 + 2, y: 196, cols: [25, 29, 25, 17] };
+const CAUTION = { x: 186, y: 3, cols: [24, 28, 24, 16] };
 function caution() {
   B = blank(); seed = 171;
-  const total = CAUTION.cols.reduce((a, b) => a + b + 1, -1), x0 = CAUTION.x, y0 = CAUTION.y, x1 = x0 + total + 6, y1 = y0 + 23;
+  const total = CAUTION.cols.reduce((a, b) => a + b + 1, -1), x0 = CAUTION.x, y0 = CAUTION.y, x1 = x0 + total + 4, y1 = y0 + 22;
   part(() => {
     const sd = sdBox((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 3);
-    fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? STEEL[6] : STEEL[2]) : e < 2.5 ? STEEL[4] : [16, 14, 13]; }); // the scanner's own steel
-    CAUTIONS.forEach((row, j) => { let tx = x0 + 3; row.forEach((t, i) => { // dark glass tiles, the word unlit on each
-      const w = CAUTION.cols[i], ty = y0 + 3 + j * 9;
-      for (let b = 0; b < 8; b++) for (let a = 0; a < w; a++) if (sd(tx + a + 0.5, ty + b + 0.5) < -2.5) set(tx + a, ty + b, b === 0 ? [42, 38, 34] : b < 4 ? [30, 26, 21] : [22, 19, 15]);
+    fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : [16, 14, 13]; });
+    CAUTIONS.forEach((row, j) => { let tx = x0 + 2; row.forEach((t, i) => { // dark glass tiles, the word unlit on each
+      const w = CAUTION.cols[i], ty = y0 + 2 + j * 9;
+      for (let b = 0; b < 8; b++) for (let a = 0; a < w; a++) if (sd(tx + a + 0.5, ty + b + 0.5) < -1.5) set(tx + a, ty + b, b === 0 ? [42, 38, 34] : b < 4 ? [30, 26, 21] : [22, 19, 15]);
       text(t, tx + Math.round((w - textW(t)) / 2), ty + 2, [118, 106, 90]);
       tx += w + 1; }); });
   });
-  return B;
-}
-
-// ---------- the overhead console: PAUSE, REFIT, REPAIR toggles with their lamps, on the roof between the visors ----------
-const OVERHEAD = { x0: 194, y0: 3, x1: 282, y1: 25, sw: [["PAUSE", 210, "a"], ["REFIT", 237, "b"], ["REPAIR", 265, "g"]] };
-function overhead() {
-  B = blank(); seed = 181;
-  const o = OVERHEAD;
-  part(() => {
-    plate(o.x0, o.y0, o.x1, o.y1, 4);
-    for (const [label, kx, col] of o.sw) { toggle(kx - 2, o.y0 + 8, false); jewel(kx + 3, o.y0 + 6, col, 2); text(label, Math.round(kx - textW(label) / 2), o.y1 - 8, INK); }
-    set(o.x0 + 3, o.y0 + 3, CHROME[6]); set(o.x1 - 4, o.y0 + 3, CHROME[6]); // two screws
-  }, { shadow: 2 });
   return B;
 }
 
@@ -778,7 +765,7 @@ async function backdrop() {
   return B;
 }
 
-const PIECES = ["backdrop", "fenders", "hood", "mirrors", "wipers", "frame", "scopes", "dash", "weapons", "controls", "pod", "gauges", "screen", "overhead", "visors", "mirror", "caution", "shifter", "wheel"]; // back to front
+const PIECES = ["backdrop", "fenders", "hood", "mirrors", "wipers", "frame", "scopes", "dash", "weapons", "controls", "pod", "gauges", "screen", "caution", "visors", "mirror", "shifter", "wheel"]; // back to front
 
 // ---------- output ----------
 function toCanvas(b, scale = 1) {
@@ -818,7 +805,7 @@ async function main(OUT) {
   loadField(JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8")).car);
   const dir = path.join(OUT, "car"), big = path.join(dir, "4x");
   fs.mkdirSync(big, { recursive: true });
-  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), wipers: wipers(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), controls: controls(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), caution: caution(), overhead: overhead(), scopes: scopes(), weapons: weapons(), shifter: shifter(), wheel: wheel() };
+  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), wipers: wipers(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), controls: controls(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), caution: caution(), scopes: scopes(), weapons: weapons(), shifter: shifter(), wheel: wheel() };
   const boxes = {};
   for (const [name, b] of Object.entries(L)) {
     fs.writeFileSync(path.join(dir, name + ".png"), toCanvas(b).toBuffer("image/png"));
@@ -827,12 +814,12 @@ async function main(OUT) {
     b.forEach((p, i) => { if (p) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
     boxes[name] = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
-  const meaning = { caution: "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) on the dash top beside the scanner", overhead: "pause, refit, repair toggles and lamps", scopes: "pillar tubes: target (left), own ship (right)", weapons: "weapons window and ready lamps, selector (gun, beam, msl, all), guarded arm switch", wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "power toggle, wiper toggle, lamp knob, ignition key, throttle notches (0 S C F)", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys, the mining lamp", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
+  const meaning = { caution: "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) overhead, between the visors", scopes: "pillar tubes: target (left), own ship (right)", weapons: "weapons window and ready lamps, selector (gun, beam, msl, all), guarded arm switch", wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "power and wiper toggles, lamp knob, ignition key, pause, refit and repair toggles with lamps, throttle notches (0 S C F)", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys, the mining lamp", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
   fs.writeFileSync(path.join(dir, "pieces.json"), JSON.stringify({ size: [W, H], order: PIECES, boxes, meaning }, null, 1) + "\n");
   const full = PIECES.slice(1).reduce((a, n) => over(a, L[n]), L.backdrop);
   fs.writeFileSync(path.join(dir, "car.png"), toCanvas(full).toBuffer("image/png"));
   fs.writeFileSync(path.join(big, "car.png"), toCanvas(full, SCALE).toBuffer("image/png"));
-  const Pp = paper(), mods = ["scopes", "dash", "weapons", "controls", "pod", "gauges", "screen", "overhead", "visors", "mirror", "caution", "shifter", "wheel"];
+  const Pp = paper(), mods = ["scopes", "dash", "weapons", "controls", "pod", "gauges", "screen", "caution", "visors", "mirror", "shifter", "wheel"];
   const glassEdge = edges(L.frame.map((p) => (p && (p.length < 4 || p[3] > 200) ? null : [0, 0, 0])));
   const stages = [
     ["1-points", over(Pp, dots())],
