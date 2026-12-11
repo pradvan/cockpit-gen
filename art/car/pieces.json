@@ -7,8 +7,10 @@
   "backdrop",
   "fenders",
   "hood",
+  "mirrors",
   "frame",
   "dash",
+  "pod",
   "gauges",
   "screen",
   "visors",
@@ -23,10 +25,16 @@
    "h": 300
   },
   "hood": {
-   "x": 109,
-   "y": 171,
-   "w": 264,
-   "h": 129
+   "x": 0,
+   "y": 158,
+   "w": 480,
+   "h": 142
+  },
+  "mirrors": {
+   "x": 20,
+   "y": 154,
+   "w": 441,
+   "h": 64
   },
   "fenders": {
    "x": 0,
@@ -48,9 +56,15 @@
   },
   "dash": {
    "x": 0,
-   "y": 215,
+   "y": 213,
    "w": 480,
-   "h": 85
+   "h": 87
+  },
+  "pod": {
+   "x": 117,
+   "y": 183,
+   "w": 57,
+   "h": 52
   },
   "gauges": {
    "x": 294,
@@ -65,10 +79,10 @@
    "h": 83
   },
   "visors": {
-   "x": 39,
+   "x": 37,
    "y": 0,
-   "w": 394,
-   "h": 85
+   "w": 397,
+   "h": 55
   },
   "mirror": {
    "x": 191,
@@ -86,6 +100,8 @@
  "meaning": {
   "hood": "hood panel, rocket ornament (seen through the glass)",
   "fenders": "the body and the fender tubes either side, tapering under the door glass (under the hood)",
+  "mirrors": "side mirrors out on each door (seen through the glass)",
+  "pod": "navigation compass in a hooded dial before the driver",
   "gauges": "engine, fuel, cooling, power readings",
   "screen": "scanner, LONG and SHORT range keys",
   "wheel": "steering",

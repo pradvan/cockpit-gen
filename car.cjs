@@ -86,9 +86,9 @@ function writeMask() {
   const c = createCanvas(W, H), x = c.getContext("2d");
   x.antialias = "none";
   x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.fillStyle = "#fff";
-  x.beginPath(); roundPoly(x, SHIELD, [30, 0, 30, 6, 6]); x.fill();
-  x.beginPath(); roundPoly(x, DOOR, [0, 6, 4, 0]); x.fill();
-  x.beginPath(); roundPoly(x, flipX(DOOR), [0, 6, 4, 0]); x.fill();
+  x.beginPath(); roundPoly(x, SHIELD, [34, 0, 34, 16, 16]); x.fill(); // owner: rounder where the pillars meet the roof and the dash
+  x.beginPath(); roundPoly(x, DOOR, [0, 14, 12, 0]); x.fill();
+  x.beginPath(); roundPoly(x, flipX(DOOR), [0, 14, 12, 0]); x.fill();
   const d = x.getImageData(0, 0, W, H).data, o = createCanvas(W, H), ox = o.getContext("2d"), od = ox.createImageData(W, H);
   for (let i = 0; i < W * H; i++) { const v = d[i * 4] > 127 ? 255 : 0; od.data[i * 4] = od.data[i * 4 + 1] = od.data[i * 4 + 2] = v; od.data[i * 4 + 3] = 255; }
   ox.putImageData(od, 0, 0);
@@ -103,9 +103,9 @@ const PANEL = { x0: 120, x1: 362, y0: 216, y1: 288, r: 12 }; // the steel instru
 const GAUGES = [["ENG", 304, 231, 0.62], ["FUEL", 341, 231, 0.7], ["COOL", 304, 260, 0.42], ["PWR", 341, 260, 0.8]];
 const GAUGE_R = 9;
 const SCREEN = { x0: 207, x1: 283, y0: 189, y1: 269 }; // the scanner stands up above the dash line
-const WHEEL = { x: 148, y: 233, rx: 75, ry: 68, t: 12 };
+const WHEEL = { x: 148, y: 233, rx: 75, ry: 68, t: 8 }; // a thin rim, like the v0.1 wheel
 const MIRROR = { x: 235, y: 62, hw: 43, hh: 12, clip: 30 };
-const VISORS = [{ x: 113, y: 42, hw: 72, hh: 32, a: -0.03 }, { x: 359, y: 44, hw: 71, hh: 33, a: 0.11 }];
+const VISORS = [{ x: 113, y: 28, hw: 74, hh: 18, a: -0.03 }, { x: 359, y: 30, hw: 73, hh: 18, a: 0.11 }]; // the era's long thin boards (owner's reference)
 const DOORS = { left: 72, right: 2 * CX - 72 }; // the dash runs between the door cards
 const segD = (px, py, [ax, ay], [bx, by]) => { const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy))); return Math.hypot(px - ax - vx * t, py - ay - vy * t); };
 const polyD = (P, x, y) => { let m = 1e9; for (let i = 0; i < P.length; i++) m = Math.min(m, segD(x, y, P[i], P[(i + 1) % P.length])); return m; };
@@ -206,6 +206,7 @@ function dash() {
       let c;
       if (k === 0) c = INK; // the beltline trim's shadow edge
       else if (k < 3) c = SEA[door ? 2 : 3];
+      else if (!door && k < 12) c = k < 4 ? ROOF[4] : k < 7 ? ROOF[3] : k < 10 ? ROOF[2] : ROOF[1]; // the dark top roll, lit along its lip
       else if (post) c = tone(SEA, 0.3 - k / 300, x, y);
       else c = tone(SEA, (door ? 0.42 : 0.5) - k / 240, x, y);
       set(x, y, c);
@@ -214,10 +215,10 @@ function dash() {
     for (const x of [DOORS.left, DOORS.left + 10, DOORS.right - 10, DOORS.right]) for (let y = belt[x] + 1; y < H; y++) { set(x, y, INK); set(x + 1, y, SEA[5]); }
     // one chrome spear the full width of the cabin (a period touch): level across the dash under the panel, then
     // falling away along each door card toward us
-    const SPEAR = { y: 263, drop: 17 };
+    const SPEAR = { y: 263, drop: 40 }; // owner: a steeper, curving sweep down each door
     for (let x = 0; x < W; x++) {
       const out = x < DOORS.left ? (DOORS.left - x) / DOORS.left : x > DOORS.right ? (x - DOORS.right) / (W - 1 - DOORS.right) : 0;
-      const y = SPEAR.y + Math.round(out * SPEAR.drop);
+      const y = SPEAR.y + Math.round(out ** 1.5 * SPEAR.drop);
       set(x, y, CHROME[out ? 5 : 6]); set(x, y + 1, CHROME[3]); set(x, y + 2, INK);
     }
   }, { outline: false });
@@ -246,6 +247,26 @@ function dash() {
       set(sx, sy, CHROME[5]); set(sx + 1, sy, CHROME[3]); set(sx, sy + 1, CHROME[3]); set(sx + 1, sy + 1, INK); set(sx - 1, sy, CHROME[2]);
     }
   });
+  // a chrome speaker grille right of the panel, horizontal bars in a rounded frame (a '50s American dash signature)
+  part(() => {
+    const g = { x0: PANEL.x1 + 6, x1: DOORS.right - 6, y0: 224, y1: 270 }, sd = sdBox((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, (g.x1 - g.x0) / 2, (g.y1 - g.y0) / 2, 5);
+    fill([g.x0, g.y0, g.x1, g.y1], (x, y) => sd(x + 0.5, y + 0.5) <= 0, (x, y) => {
+      const e = -sd(x + 0.5, y + 0.5);
+      if (e < 1.5) return y < (g.y0 + g.y1) / 2 ? CHROME[5] : CHROME[2];
+      if (e < 2.5) return CHROME[3];
+      const r = (y - g.y0 - 3) % 4;
+      return r === 0 ? CHROME[6] : r === 1 ? CHROME[4] : r === 2 ? CHROME[2] : INK;
+    });
+  });
+  // chrome door hardware on each door card: a lever handle and a window crank
+  for (const flip of [false, true]) part(() => {
+    const X = (x) => (flip ? 2 * CX - 1 - x : x), hx = 30, hy = 244, kx = 42, ky = 270;
+    for (let i = 0; i <= 16; i++) { const x = X(hx - i), y = hy + Math.round(i * 0.35); set(x, y, CHROME[6]); set(x, y + 1, CHROME[4]); set(x, y + 2, CHROME[2]); } // the lever
+    fill([X(hx) - 3, hy - 2, X(hx) + 3, hy + 4], disc(X(hx), hy + 1, 3), (x, y) => (y < hy + 1 ? CHROME[5] : CHROME[3])); // its rose
+    fill([X(kx) - 4, ky - 4, X(kx) + 4, ky + 4], disc(X(kx), ky, 3.5), (x, y) => (y < ky ? CHROME[5] : CHROME[3])); // crank boss
+    for (let i = 0; i <= 9; i++) { const x = X(kx + i), y = ky - Math.round(i * 0.6); set(x, y, CHROME[5]); set(x, y + 1, CHROME[2]); } // crank arm
+    fill([X(kx + 10) - 3, ky - 9, X(kx + 10) + 3, ky - 3], disc(X(kx + 10), ky - 6, 2.5), (x, y) => (y < ky - 6 ? IVORY[5] : IVORY[3])); // its knob
+  });
   // dust on the dash top, scuffs on the door paint
   for (let k = 0; k < 60; k++) { const x = rnd() * W | 0, y = belt[x] + 2 + ((rnd() * 8) | 0); const c = get(x, y); if (c && c.length === 3 && (x < PANEL.x0 || x > PANEL.x1)) set(x, y, SEA[5]); }
   for (let k = 0; k < 50; k++) { const x = rnd() * W | 0, y = 230 + rnd() * 70 | 0; if (x < DOORS.left - 2 || x > DOORS.right + 2) set(x, y, rnd() < 0.5 ? SEA[4] : SEA[0]); }
@@ -270,6 +291,32 @@ function gauges() {
     });
     text(label, Math.round(gx - textW(label) / 2), gy + GAUGE_R + 2, INK);
   }
+  return B;
+}
+
+// ---------- the driver's dial: a round hooded dial standing up off the dash top, seen through the wheel ----------
+// Like the '51's speedometer pod; here it is the navigation compass. A dark cowl over a chrome bezel, an ivory face.
+const POD = { x: 146, y: 212, r: 22 }; // big, like the '51's speedometer dome (owner: "that big gauge thing")
+function pod() {
+  B = blank(); seed = 55;
+  const { x: px, y: py, r } = POD;
+  part(() => { // a hood arched over the top half of the dial, like the '51's binnacle
+    fill([px - r - 6, py - r - 6, px + r + 6, py + 4], (x, y) => { const d = Math.hypot(x + 0.5 - px, y + 0.5 - py); return d >= r - 0.5 && d <= r + 5.5 && y <= py + 3; }, (x, y) => {
+      const d = Math.hypot(x + 0.5 - px, y + 0.5 - py); return d > r + 4.2 ? ROOF[4] : d > r + 2 ? ROOF[2] : ROOF[1];
+    });
+  });
+  part(() => {
+    ring(px, py, r - 2.6, r + 0.4, CHROME);
+    fill([px - r, py - r, px + r, py + r], disc(px, py, r - 2.6), (x, y) => { const d = Math.hypot(x + 0.5 - px, y + 0.5 - py); return y < py - r * 0.45 ? IVORY[4] : d > r - 5 ? IVORY[5] : IVORY[6]; }); // shaded under its hood
+    for (let k = 0; k < 32; k++) { // a compass rose: long ticks at the quarters, red at north
+      const a = (k / 32) * Math.PI * 2 - Math.PI / 2, long = k % 8 === 0, mid = k % 4 === 0;
+      for (let d = r - (long ? 7.5 : mid ? 6 : 4.8); d <= r - 3.6; d += 0.5) set(px + Math.cos(a) * d, py + Math.sin(a) * d, k === 0 ? RED[3] : INK);
+    }
+    const h = -0.55; // the heading needle, turquoise, with a dark tail
+    for (let d = -5; d < r - 6; d += 0.4) { const w = d > 0 ? Math.max(0, 1.2 - d / 12) : 0.6; for (let o = -w; o <= w; o += 0.5) set(px + Math.cos(h) * d - Math.sin(h) * o, py + Math.sin(h) * d + Math.cos(h) * o, d < 0 ? INK : TURQ[3]); }
+    fill([px - 2, py - 2, px + 2, py + 2], disc(px, py, 1.8), () => CHROME[5]);
+    for (let k = 0; k < 6; k++) set(px - 12 + k, py - 12 + Math.round(k * 0.4), [255, 255, 255, 70]); // a glint on the glass
+  });
   return B;
 }
 
@@ -313,25 +360,44 @@ function visors() {
   for (const [i, v] of VISORS.entries()) {
     const out = i === 0 ? -1 : 1, rod = v.y - v.hh - 1; // the rod runs along the top edge; the hinge is at the outer end
     part(() => { // hinge bracket up into the roof at the outer end, a clip at the inner end
-      const hx = v.x + out * (v.hw - 6), cx = v.x - out * (v.hw - 4);
-      fill([hx - 3, 0, hx + 3, rod + 3], (x, y) => Math.abs(x - hx) <= 2.5 && y < rod + 3, (x) => (x < hx ? CHROME[5] : CHROME[3]));
-      fill([cx - 3, rod - 4, cx + 3, rod + 3], inBox(cx, rod, 3, 3.5, 1), (x, y) => (y < rod ? CHROME[5] : CHROME[2]));
+      // the visor is tilted: find its top edge at each end where it really is, so the bracket and clip meet it
+      const at = (lx) => [v.x + lx * Math.cos(v.a) + (v.hh + 1) * Math.sin(v.a), v.y + lx * Math.sin(v.a) - (v.hh + 1) * Math.cos(v.a)];
+      const [hx, hy] = at(out * (v.hw - 6)).map(Math.round), [cx, cy] = at(-out * (v.hw - 4)).map(Math.round);
+      // mounted like the rear-view mirror (owner): a small chrome loop clipped to the roof and a thin stalk down to it
+      const loop = (lx, ly) => fill([lx - 3, ly - 3, lx + 3, ly + 3], (x, y) => { const d = Math.hypot(x - lx, y - ly); return d <= 3 && d >= 1.4; }, (x, y) => (y < ly ? CHROME[5] : CHROME[3]));
+      const hl = Math.max(4, hy - 9);
+      loop(hx, hl);
+      fill([hx - 1, hl + 3, hx + 1, hy + 1], (x) => Math.abs(x - hx) <= 1, (x) => (x < hx ? CHROME[5] : CHROME[2]));
+      loop(cx, cy - 1); // the clip that holds the inner end up
     });
     part(() => {
-      const shape = rot(v.x, v.y, v.a, inBox(v.x, v.y, v.hw, v.hh, 7));
-      const ly = (x, y) => (y - v.y) * Math.cos(v.a) - (x - v.x) * Math.sin(v.a); // local y
-      fill([v.x - v.hw - 8, v.y - v.hh - 14, v.x + v.hw + 8, v.y + v.hh + 14], shape, (x, y) => {
-        const l = ly(x + 0.5, y + 0.5);
-        if (l < -v.hh + 3) return CHROME[4]; // the rod
-        if (l < -v.hh + 5) return SEA[3]; // the lit top edge
-        return l > v.hh - 4 ? ROOF[1] : l > v.hh - 10 ? ROOF[3] : ROOF[4]; // padded: rounding under
+      // The '50s visor: a long thin board, flat along the top, a big sweeping curve down from the hinge at the outer
+      // end, a small rounded corner at the inner end, the bottom edge bowed a little; a dark welt binding all round
+      // and a dark pull tab sewn on at the bottom.
+      const c = Math.cos(v.a), sn = Math.sin(v.a);
+      const local = (x, y) => { const dx = x + 0.5 - v.x, dy = y + 0.5 - v.y; return [(dx * c + dy * sn) * out, -dx * sn + dy * c]; }; // u: toward the outer end
+      const bottom = (u) => v.hh + 2 * (1 - (u / v.hw) ** 2);
+      const Ro = v.hh * 1.5, Ri = 6;
+      const inside = (u, l, g = 0) => { // g: shrink, for the binding
+        const hw = v.hw - g, top = -v.hh + g, bot = bottom(u) - g;
+        if (u > hw || u < -hw || l < top || l > bot) return false;
+        if (u > hw - Ro && l > bot - Ro && ((u - (hw - Ro)) / Ro) ** 2 + ((l - (bot - Ro)) / Ro) ** 2 > 1) return false; // the sweep under the hinge
+        if (u > hw - 3 && l < top + 3 && ((u - (hw - 3)) / 3) ** 2 + ((l - (top + 3)) / 3) ** 2 > 1) return false;
+        if (u < -hw + Ri && l > bot - Ri && ((u + hw - Ri) / Ri) ** 2 + ((l - (bot - Ri)) / Ri) ** 2 > 1) return false; // the inner end
+        if (u < -hw + 3 && l < top + 3 && ((u + hw - 3) / 3) ** 2 + ((l - (top + 3)) / 3) ** 2 > 1) return false;
+        return true;
+      };
+      const box = [v.x - v.hw - 10, v.y - v.hh - 14, v.x + v.hw + 10, v.y + v.hh + 14];
+      fill(box, (x, y) => inside(...local(x, y)), (x, y) => {
+        const [u, l] = local(x, y);
+        if (!inside(u, l, 1.6)) return ROOF[0]; // the welt binding
+        if (l < -v.hh + 3) return SEA[3]; // the lit top edge
+        const tab = l > bottom(u) - 9 && Math.abs(u + v.hw * 0.25) < 17 - (bottom(u) - l) * 0.9; // the pull tab, toward the inner end
+        if (tab) return l < bottom(u) - 8 ? SEA[2] : ROOF[0]; // dark vinyl, its sewn top edge catching the light
+        return l > bottom(u) - 5 ? ROOF[2] : l > 4 ? ROOF[3] : ROOF[4]; // padded: rounding under
       });
-      // stitching inset round the edge
-      const a1 = rot(v.x, v.y, v.a, inBox(v.x, v.y + 2, v.hw - 4, v.hh - 5, 5)), a2 = rot(v.x, v.y, v.a, inBox(v.x, v.y + 2, v.hw - 3, v.hh - 4, 6));
-      fill([v.x - v.hw - 8, v.y - v.hh - 14, v.x + v.hw + 8, v.y + v.hh + 14], (x, y) => a2(x, y) && !a1(x, y), (x, y) => ((x + y) % 3 ? ROOF[1] : null));
-      // a crease where it has been folded down a thousand times, and a few scuffs
-      for (let x = v.x - v.hw + 14; x < v.x + v.hw - 20; x++) { const y = v.y - 2 + Math.round((x - v.x) * Math.tan(v.a)) + (x % 17 === 0 ? 1 : 0); if (get(x, y)) set(x, y, ROOF[2]); }
-      for (let k = 0; k < 10; k++) { const x = v.x - v.hw + 10 + rnd() * (v.hw * 2 - 20), y = v.y + rnd() * v.hh * 0.6; if (get(x, y)) set(x, y, rnd() < 0.5 ? SEA[3] : ROOF[1]); } // chips and scuffs, like the roof
+      fill(box, (x, y) => { const [u, l] = local(x, y); return inside(u, l, 2.6) && !inside(u, l, 3.4); }, (x, y) => ((x + y) % 3 ? ROOF[1] : null)); // stitching inside the binding
+      for (let k = 0; k < 8; k++) { const x = v.x - v.hw + 12 + rnd() * (v.hw * 2 - 24), y = v.y - 8 + rnd() * 16; if (get(x, y) && get(x, y) !== ROOF[0]) set(x, y, rnd() < 0.5 ? SEA[3] : ROOF[1]); } // scuffs
     });
   }
   return B;
@@ -359,26 +425,34 @@ function mirror() {
 }
 
 // ---------- the wheel: a thick ivory rim, a chrome bar across, a hexagon hub, a half horn ring ----------
-function wheel() {
+function wheel() { // the v0.1 wheel design, right for a '50s car: thin ivory rim, chrome horn ring, three chrome spokes, a domed hub
   B = blank(); seed = 91;
   const { x: cx, y: cy, rx, ry, t } = WHEEL;
   const rho = (x, y) => Math.hypot((x - cx) / rx, (y - cy) / ry);
-  part(() => { // the half horn ring under the bar
-    const hr = 0.68;
-    fill([cx - rx, cy, cx + rx, cy + ry], (x, y) => { const p = rho(x, y); return y > cy + 10 && p > hr - 0.035 && p < hr + 0.035; }, (x, y) => (y < cy + ry * 0.55 ? CHROME[5] : CHROME[3]));
-  });
-  part(() => { // the bar from rim to rim and the hub
-    const inner = 1 - t / rx;
-    fill([cx - rx, cy - 9, cx + rx, cy + 9], (x, y) => Math.abs(y - cy - 0.5) <= 7.5 && rho(x, y) < inner + 0.04, (x, y) => (y < cy - 4 ? CHROME[5] : y < cy + 2 ? CHROME[4] : y < cy + 6 ? CHROME[3] : CHROME[2]));
-    const hexa = (x, y) => { const dx = Math.abs(x - cx), dy = Math.abs(y - cy); return dy <= 20 && dx <= 26 - dy * 0.55; };
-    fill([cx - 27, cy - 21, cx + 27, cy + 21], hexa, (x, y) => {
-      const dx = x - cx, dy = y - cy, inside = Math.abs(dy) <= 14 && Math.abs(dx) <= 19 - Math.abs(dy) * 0.55;
-      if (!inside) return dy < 0 ? (dx < 0 ? CHROME[5] : CHROME[4]) : dx < 0 ? CHROME[3] : CHROME[2];
-      return dy < -6 ? TURQ[4] : dy < 6 ? TURQ[3] : TURQ[2]; // turquoise enamel badge
+  const dome = (ox, oy, r, C, base = 0.5) => (x, y) => { const dx = (x + 0.5 - ox) / r, dy = (y + 0.5 - oy) / r, q = Math.min(1, Math.hypot(dx, dy)); return tone(C, base + lit(dx, dy) * q * 0.55 + (1 - q) * 0.12, x, y); };
+  part(() => { // the column below the hub, in a seafoam shroud
+    fill([cx - 9, cy, cx + 9, H - 1], (x) => Math.abs(x + 0.5 - cx) <= 8, (x, y) => tone(SEA, 0.5 + lit((x + 0.5 - cx) / 8, 0) * 0.4 - (y - cy) / 260, x, y));
+  }, { shadow: 0 });
+  part(() => {
+    // spokes: left, right and down, chrome bars from the hub out to the rim, a little thicker at the hub
+    for (const a of [Math.PI, 0, Math.PI / 2]) {
+      const ux = Math.cos(a), uy = Math.sin(a), reach = (a === Math.PI / 2 ? ry : rx) - t + 1;
+      fill([cx - rx, cy - ry, cx + rx, cy + ry], (x, y) => {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy, along = dx * ux + dy * uy, across = -dx * uy + dy * ux;
+        return along > 10 && along < reach && Math.abs(across) <= 2.6 + Math.max(0, 1 - along / 30) * 2;
+      }, (x, y) => { const across = -(x + 0.5 - cx) * uy + (y + 0.5 - cy) * ux; return tone(CHROME, 0.6 + lit(-uy, ux) * (across / 3.5) * 0.5, x, y); });
+    }
+    // the horn ring: a chrome tube round the hub, held by the spokes
+    const hr = 0.6, hw = 0.045;
+    fill([cx - rx, cy - ry, cx + rx, cy + ry], (x, y) => Math.abs(rho(x + 0.5, y + 0.5) - hr) <= hw, (x, y) => {
+      const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, p = Math.hypot(dx, dy) || 1, u = (p - hr) / hw;
+      return tone(CHROME, 0.58 + lit(dx / p, dy / p) * u * 0.5, x, y);
     });
-    for (let k = -6; k <= 6; k++) set(cx + k, cy - 3 + Math.abs(k) * 0.5, CHROME[6]); // a chrome V on the badge
-    set(cx + 9, cy + 7, TURQ[1]); set(cx + 10, cy + 7, TURQ[1]); set(cx + 9, cy + 8, TURQ[2]); // a chip in the enamel
-  }, { shadow: 2 });
+    // the hub: a chrome dome, a turquoise enamel badge on it, one glint
+    fill([cx - 15, cy - 14, cx + 15, cy + 14], (x, y) => ((x + 0.5 - cx) / 14) ** 2 + ((y + 0.5 - cy) / 13) ** 2 <= 1, dome(cx, cy, 14, CHROME, 0.55));
+    fill([cx - 8, cy - 8, cx + 8, cy + 8], (x, y) => ((x + 0.5 - cx) / 7.5) ** 2 + ((y + 0.5 - cy) / 7) ** 2 <= 1, dome(cx, cy, 7.5, TURQ, 0.5));
+    set(cx - 3, cy - 3, TURQ[5]); set(cx - 2, cy - 3, TURQ[5]); set(cx - 3, cy - 2, TURQ[5]); set(cx + 4, cy + 3, TURQ[1]); // glint, and a chip
+  }, { shadow: 3 });
   part(() => { // the rim, lit from the top left; worn bright where the hands go, grubby at the bottom
     fill([cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1], (x, y) => { const p = rho(x, y); return p <= 1 && p >= 1 - t / rx; }, (x, y) => {
       const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, p = Math.hypot(dx, dy) || 1, u = ((p - (1 - t / rx)) / (t / rx)) * 2 - 1;
@@ -400,31 +474,62 @@ function wheel() {
 // A long glossy seafoam panel with shut lines round it, a chrome strip down its middle and a rocket ornament at its
 // far end; under it, the dark body between hood and fenders. Lit by space: a bright crest, a dark band where the
 // paint mirrors the black overhead, a soft streak of light, then the colour.
-const HOOD = { crest: 186, half: 104, spread: 0.75, ornament: 182 };
-const hoodTop = (x) => { const a = Math.abs(x - CX); return HOOD.crest + (a / 150) ** 2 * 6 + (a > HOOD.half - 10 ? ((a - HOOD.half + 10) / 10) ** 2 * 8 : 0); };
-const inHood = (x, y) => y >= hoodTop(x) && Math.abs(x - CX) <= HOOD.half + (y - HOOD.crest) * HOOD.spread;
+// It runs pillar to pillar (owner). In perspective: the far edge crowns, highest in the middle and falling to each
+// side; the sides flare out as they come toward us; two creases run back to the ornament, where the lines meet.
+const HOOD = { crest: 172, flat: 60, half: 166, drop: 28, spread: 1.3, ornament: 172 }; // owner's red line
+const hoodTop = (x) => { const a = Math.abs(x - CX), t = Math.max(0, a - HOOD.flat) / (HOOD.half - HOOD.flat); return HOOD.crest + t * t * HOOD.drop; };
+const hoodHalf = (y) => HOOD.half + Math.max(0, y - HOOD.crest - HOOD.drop) * HOOD.spread;
+const inHood = (x, y) => y >= hoodTop(x) && Math.abs(x - CX) <= hoodHalf(y);
 function hood() {
   B = blank(); seed = 101;
   part(() => {
+    // Shaded as one rounded form, like a '50s hood (owner's reference): it bulges across, highest along a soft
+    // centre spine, and turns down toward the fenders at each side; its far end rolls away out of sight. Lit from
+    // the top left: a long highlight runs along the crown left of the spine, the right side falls into shadow, and
+    // the sides that turn away mirror dark space.
     fill([0, HOOD.crest - 2, W - 1, H - 1], inHood, (x, y) => {
-      const k = y - Math.round(hoodTop(x)), side = HOOD.half + (y - HOOD.crest) * HOOD.spread - Math.abs(x - CX);
-      if (side < 1.5) return x < CX ? SEA[6] : SEA[2]; // its rolled edges: lit on the left, shaded on the right
-      const gloss = k >= 8 && k <= 9 && Math.abs(x - CX) < 120 - (k - 8) * 30;
-      return k === 0 ? SEA[7] : k < 2 ? SEA[6] : k < 4 ? SEA[3] : gloss ? SEA[6] : tone(SEA, 0.64 - (k - 4) / 90, x, y);
+      const top = hoodTop(x), k = y - top, v = Math.min(1, (y - HOOD.crest) / (H - HOOD.crest));
+      const hw = HOOD.half * (0.82 + 0.3 * v), u = Math.max(-1, Math.min(1, (x + 0.5 - CX) / hw));
+      const roll = Math.max(0, 1 - k / 6); // the far end turning away
+      const nx = Math.sign(u) * Math.abs(u) ** 1.6 * 0.95, ny = -0.55 + 0.35 * v + roll * 0.5;
+      let t = 0.6 + lit(nx, ny) * 0.26 - roll * 0.14 - Math.max(0, Math.abs(u) - 0.8) * 0.6;
+      const hx = CX - hw * 0.28, hlw = 1.2 + v * 5; // the long highlight along the crown
+      const dh = Math.abs(x + 0.5 - hx);
+      if (k > 3 && dh < hlw) return dh < hlw * 0.45 ? SEA[7] : SEA[6];
+      if (k > 5 && Math.abs(x + 0.5 - (CX + hw * 0.5)) < 1 + v * 3 && u < 0.62) t -= 0.12; // space mirrored on the right
+      if (k < 1) return SEA[5]; // the edge of the roll catches the light
+      return tone(SEA, Math.max(0.05, Math.min(0.95, t)), x, y);
     });
     for (let y = HOOD.ornament + 4; y < H; y++) { const w = Math.round((y - HOOD.ornament) / 18); for (let dx = -w; dx <= w; dx++) set(CX + dx, y, dx < 0 ? CHROME[5] : dx > 0 ? CHROME[3] : CHROME[6]); }
-    for (let k = 0; k < 18; k++) { const x = CX - 90 + rnd() * 180, y = hoodTop(x) + 4 + rnd() * 16; if (get(x, y)) set(x, y, rnd() < 0.5 ? SEA[1] : SEA[7]); } // stone chips
+    for (let k = 0; k < 22; k++) { const x = CX - 140 + rnd() * 280, y = hoodTop(x) + 4 + rnd() * 16; if (get(x, y)) set(x, y, rnd() < 0.5 ? SEA[1] : SEA[7]); } // stone chips
   });
-  part(() => { // the rocket on the hood: a chrome body, swept fins, a turquoise nose
-    const ox = CX, oy = HOOD.ornament;
-    for (let y = oy - 10; y <= oy + 3; y++) { const half = y < oy - 7 ? 0 : 1; for (let dx = -half; dx <= half; dx++) set(ox + dx, y, y < oy - 7 ? TURQ[4] : dx < 0 ? CHROME[6] : dx > 0 ? CHROME[3] : CHROME[5]); }
-    for (const sx of [-1, 1]) { set(ox + sx * 2, oy + 1, CHROME[4]); set(ox + sx * 3, oy + 2, CHROME[3]); set(ox + sx * 3, oy + 3, CHROME[2]); set(ox + sx * 2, oy + 2, CHROME[4]); }
-  });
+  part(() => { // the hood ornament: a little chrome rocket with swept wings, a turquoise porthole, on a chrome plinth
+    const ROCKET = [
+      "......K......",
+      ".....KWK.....",
+      ".....KWDK....",
+      "....KWLDK....",
+      "....KTOtK....",
+      "....KtTtK....",
+      "....KWLDK....",
+      "...KKWLDKK...",
+      "..KWKWLDKdK..",
+      ".KWLKWLDKDdK.",
+      "KWLDKWLDKDdDK",
+      "KKKK.KMDK.KKK",
+      "....KTKtK....",
+      "...KWWLDdK...",
+      "..KKKKKKKKK..",
+    ];
+    const C = { K: INK, W: CHROME[6], L: CHROME[5], M: CHROME[4], D: CHROME[3], d: CHROME[2], T: TURQ[4], t: TURQ[2], O: TURQ[5] };
+    const ox = CX - 6, oy = HOOD.crest + 1 - ROCKET.length; // its plinth sits on the paint
+    ROCKET.forEach((row, j) => [...row].forEach((ch, i) => { if (C[ch]) set(ox + i, oy + j, C[ch]); }));
+  }, { outline: false });
   return B;
 }
 
 // ---------- the fenders: two round tubes either side of the hood that taper off under the door glass ----------
-// Each runs on a curve from its front end (beside the hood, a chrome headlight bezel on its nose) out and back under
+// Each runs on a curve from its front end (beside the hood) out and back under
 // the side window, thinning as it goes. Shaded as a tube: lit across its section from the top left, a chrome line
 // along its crest.
 const FENDER = { p0: [134, 196], p1: [64, 198], p2: [-6, 224], r0: 10, r1: 2 };
@@ -443,12 +548,38 @@ function fenders() {
       for (const p of pts) { const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) / p.r; if (d < bd) { bd = d; best = p; } }
       if (bd > 1) return null;
       const nx = (x + 0.5 - best.x) / (bd * best.r || 1), ny = (y + 0.5 - best.y) / (bd * best.r || 1), l = lit(nx, ny);
-      if (best.t < 0.05) return tone(CHROME, 0.55 + l * bd * 0.5, x, y); // the headlight bezel on its nose
       if (ny < -0.6 && bd > 0.45 && bd < 0.7) return CHROME[5]; // chrome along the crest
       return tone(SEA, 0.56 + l * bd * 0.5 + (1 - bd) * 0.1, x, y);
     });
     for (let k = 0; k < 6; k++) { const p = pts[(20 + rnd() * 160) | 0]; const x = p.x + (rnd() - 0.5) * p.r, y = p.y + (rnd() - 0.3) * p.r; if (get(x, y)) set(x, y, SEA[1]); } // chips
   });
+  return B;
+}
+
+// ---------- the side mirrors: round chrome mirrors on stalks, out on each door, seen through the door glass ----------
+// Like the '51's: a round head on a bent stalk standing off the door top. Outside the glass, so the frame draws over it.
+const SIDE_MIRROR = { x: 30, y: 166, r: 10, foot: [44, 214] };
+function mirrors() {
+  B = blank(); seed = 121;
+  for (const flip of [false, true]) {
+    const X = (x) => (flip ? 2 * CX - x : x), m = SIDE_MIRROR, hx = X(m.x), [fx, fy] = [X(m.foot[0]), m.foot[1]];
+    part(() => { // the stalk: from the door top up and out to the back of the head
+      for (let t = 0; t <= 1; t += 0.02) {
+        const x = fx + (hx - fx) * t + (flip ? -1 : 1) * Math.sin(t * Math.PI) * 4, y = fy + (m.y + m.r * 0.6 - fy) * t;
+        set(x - 1, y, CHROME[5]); set(x, y, CHROME[4]); set(x + 1, y, CHROME[2]);
+      }
+      fill([fx - 5, fy - 3, fx + 5, fy + 3], inBox(fx, fy, 5, 2.5, 2), (x, y) => (y < fy ? CHROME[5] : CHROME[3])); // its foot on the door
+    });
+    part(() => { // the head: a chrome rim, the glass tilted toward us showing dark space and a streak of light
+      const rx = m.r * 0.8, ry = m.r;
+      fill([hx - rx - 1, m.y - ry - 1, hx + rx + 1, m.y + ry + 1], (x, y) => ((x + 0.5 - hx) / rx) ** 2 + ((y + 0.5 - m.y) / ry) ** 2 <= 1, (x, y) => {
+        const dx = (x + 0.5 - hx) / rx, dy = (y + 0.5 - m.y) / ry, q = Math.hypot(dx, dy);
+        if (q > 0.72) return tone(CHROME, 0.55 + lit(dx / q, dy / q) * 0.45, x, y);
+        if (Math.abs(dx + dy * 0.6 + 0.15) < 0.12) return [190, 200, 226]; // a streak across the glass
+        return dy > 0.2 ? [22, 26, 44] : [12, 14, 28];
+      });
+    });
+  }
   return B;
 }
 
@@ -461,7 +592,7 @@ async function backdrop() {
   return B;
 }
 
-const PIECES = ["backdrop", "fenders", "hood", "frame", "dash", "gauges", "screen", "visors", "mirror", "wheel"]; // back to front
+const PIECES = ["backdrop", "fenders", "hood", "mirrors", "frame", "dash", "pod", "gauges", "screen", "visors", "mirror", "wheel"]; // back to front
 
 // ---------- output ----------
 function toCanvas(b, scale = 1) {
@@ -501,7 +632,7 @@ async function main(OUT) {
   loadField(JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8")).car);
   const dir = path.join(OUT, "car"), big = path.join(dir, "4x");
   fs.mkdirSync(big, { recursive: true });
-  const L = { backdrop: await backdrop(), hood: hood(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), wheel: wheel() };
+  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), wheel: wheel() };
   const boxes = {};
   for (const [name, b] of Object.entries(L)) {
     fs.writeFileSync(path.join(dir, name + ".png"), toCanvas(b).toBuffer("image/png"));
@@ -510,19 +641,19 @@ async function main(OUT) {
     b.forEach((p, i) => { if (p) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
     boxes[name] = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
-  const meaning = { hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
+  const meaning = { hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
   fs.writeFileSync(path.join(dir, "pieces.json"), JSON.stringify({ size: [W, H], order: PIECES, boxes, meaning }, null, 1) + "\n");
   const full = PIECES.slice(1).reduce((a, n) => over(a, L[n]), L.backdrop);
   fs.writeFileSync(path.join(dir, "car.png"), toCanvas(full).toBuffer("image/png"));
   fs.writeFileSync(path.join(big, "car.png"), toCanvas(full, SCALE).toBuffer("image/png"));
-  const Pp = paper(), mods = ["dash", "gauges", "screen", "visors", "mirror", "wheel"];
+  const Pp = paper(), mods = ["dash", "pod", "gauges", "screen", "visors", "mirror", "wheel"];
   const glassEdge = edges(L.frame.map((p) => (p && (p.length < 4 || p[3] > 200) ? null : [0, 0, 0])));
   const stages = [
     ["1-points", over(Pp, dots())],
     ["2-rough", [glassEdge, edges(L.dash), edges(L.gauges)].reduce(over, over(Pp, dots()))],
     ["3-frame", over(Pp, L.frame)],
     ["4-dash", over(over(Pp, L.frame), L.dash)],
-    ["5-cutouts", mods.reduce((a, n) => over(a, L[n]), over(over(over(Pp, L.fenders), L.hood), L.frame))],
+    ["5-cutouts", mods.reduce((a, n) => over(a, L[n]), over(over(over(over(Pp, L.fenders), L.hood), L.mirrors), L.frame))],
     ["6-final", full],
   ];
   for (const [n, b] of stages) fs.writeFileSync(path.join(big, "stage-" + n + ".png"), toCanvas(b, SCALE).toBuffer("image/png"));
