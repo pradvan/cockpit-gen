@@ -139,6 +139,9 @@ export function createAnnihilation(K) {
   let A = null; const C = CACHE.get(K.envKey) || { tiles: null }; if (K.envKey) CACHE.set(K.envKey, C);
   let tiles = C.tiles;
   const rnd = K.rnd, vx = K.vx;
+  // the view: box x everywhere; a wide view runs X0..X1 and the canvas carries the box's offset (base())
+  const { VW, X0, X1 } = K.view || { VW: W, X0: 0, X1: W }, base = K.base || ((x = 0, y = 0) => vx.setTransform(1, 0, 0, 1, x, y));
+  const onView = (v) => Math.round(Math.max(X0, Math.min(X1, v)));
   const toScreen = (o) => [VPX + o.X / o.z, VPY + o.Y / o.z];
   const kit = createBlasts({ envKey: K.envKey, canvasOf: K.canvasOf, emit: K.emit, calm: K.calm }, (x, y, str, reach, flav, layer) => A && kick(x, y, str, reach, flav, layer));
   const seed = () => (rnd() * 4294967296) >>> 0;
@@ -214,9 +217,9 @@ export function createAnnihilation(K) {
       add("reactor", x, y - 10, { R: 64, flav: "reactor", delay: 0 }); core(x, y - 10, 2.2, "reactor");
       const x2 = x + (rnd() - 0.5) * 120, y2 = y - 50 - rnd() * 30; add("reactor", x2, y2, { R: 48, flav: "reactor", delay: 6 }); core(x2, y2, 1.6, "reactor");
       const n = 6 + ((rnd() * 3) | 0); for (let k = 0; k < n; k++) { const a = (k / n) * 6.28 + rnd() * 0.5, d = 90 + rnd() * 60; add(rnd() < 0.5 ? "fuel" : "burst", x + Math.cos(a) * d, y - 20 + Math.sin(a) * d * 0.7, { R: rnd() < 0.5 ? 32 : 48, flav: rnd() < 0.5 ? "fuel" : "oil", delay: 8 + rnd() * 22 }); }
-      for (let k = 0; k < 3; k++) add("fuel", 40 + rnd() * 320, 40 + rnd() * 200, { R: 48, flav: "oil", delay: 40 + rnd() * 30 });
+      for (let k = 0; k < 3; k++) add("fuel", X0 + 40 + rnd() * (VW - 80), 40 + rnd() * 200, { R: 48, flav: "oil", delay: 40 + rnd() * 30 });
     } else if (A.kind === "chain") { // the fire walks in from her far side and meets us
-      const ex = s > 0 ? 410 : -10, ey = y + (rnd() - 0.5) * 60;
+      const ex = s > 0 ? X1 + 10 : X0 - 10, ey = y + (rnd() - 0.5) * 60;
       for (let k = 0; k < 5; k++) { const u = k / 4, px = ex + (x - ex) * u, py = ey + (y - ey) * u + (rnd() - 0.5) * 40; add(k % 2 ? "burst" : "fuel", px, py, { R: k < 2 ? 32 : 48, flav: rnd() < 0.5 ? "fuel" : "oil", delay: k * 4 }); core(px, py, 1 + u, "fuel");
         if (k < 4) add("string", px, py, { R: 16, flav: "oil", dir: Math.atan2(y - ey, x - ex), delay: k * 4 + 2 }); }
       add("burst", x, y, { R: 64, flav: "fuel", delay: 18 }); core(x, y, 2, "fuel");
@@ -252,7 +255,7 @@ export function createAnnihilation(K) {
     return u < ws ? (A.down ? "tumble" : "stay") : u < ws + t ? "tumble" : "fling"; // on the ground nothing hangs in the air
   }
   function after() { // something in the wreck goes up: a piece of the cockpit, one of her parts, or a tank we cannot see
-    const ps = (A.pieces || []).filter((p) => p.x > 0 && p.x < W && p.y > 0 && p.y < H);
+    const ps = (A.pieces || []).filter((p) => p.x > X0 && p.x < X1 && p.y > 0 && p.y < H);
     const parts = A.own ? A.parts.filter((p) => !p.at && p.z < 4) : [];
     const recs = ["burst", "fuel", "pop", "burst", "string", "fuel"], rec = recs[(rnd() * recs.length) | 0];
     if (ps.length && (rnd() < 0.7 || !parts.length)) {
@@ -304,7 +307,7 @@ export function createAnnihilation(K) {
       else if (how === "side") { X = A.sides * (220 + rnd() * 60); Y = 40 + rnd() * 160; }
       else { X = (rnd() - 0.5) * 420; Y = 175 + rnd() * 50; if (rnd() < 0.3) { X = (rnd() < 0.5 ? -1 : 1) * 240; Y = 60 + rnd() * 120; } }
     }
-    if (!A.own) { const [sx, sy] = toScreen({ X, Y, z }); K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) }); return; } // the game throws it in its own world
+    if (!A.own) { const [sx, sy] = toScreen({ X, Y, z }); K.emit("eject", { part: type, x: onView(sx), y: Math.round(Math.max(0, Math.min(H, sy))) }); return; } // the game throws it in its own world
     const cls = how === "drift" ? "stay" : type === "gun" || type === "nose" ? "fling" : debrisClass(type === "slab" || type === "girder" || type === "dish");
     const slow = cls === "stay" ? 0.14 : cls === "tumble" ? 0.45 : how === "slab" ? 0.55 : 1;
     const out = Math.sign(X) || 1;
@@ -312,21 +315,21 @@ export function createAnnihilation(K) {
       drag: cls === "stay" ? 0.965 : cls === "tumble" ? 0.99 : 1, flav: A.kind === "core" && rnd() < 0.4 ? "reactor" : rnd() < 0.5 ? "oil" : "fuel" };
     if (type === "gun" || type === "nose") { p.vY = -2 - rnd(); p.vz = 0.05; }
     A.parts.push(p);
-    const [sx, sy] = toScreen(p); K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) });
+    const [sx, sy] = toScreen(p); K.emit("eject", { part: type, x: onView(sx), y: Math.round(Math.max(0, Math.min(H, sy))) });
   }
   function pelt() { // a piece of her thrown back at the glass
     const g = K.panes().filter((p) => !K.blown(p.i) && !K.failing(p.i)); if (!g.length) return;
-    let tx = 0, ty = 0; for (let k = 0; k < 40; k++) { tx = 30 + rnd() * 340; ty = 20 + rnd() * 220; if (K.glassAt(tx, ty)) break; }
+    let tx = 0, ty = 0; for (let k = 0; k < 40; k++) { tx = X0 + 30 + rnd() * (VW - 60); ty = 20 + rnd() * 220; if (K.glassAt(tx, ty)) break; }
     const z = 2.6, big = rnd() < 0.5;
     if (!A.own) { K.hit(big ? "collision" : "chip", tx, ty); K.emit("pelt", { x: tx | 0, y: ty | 0, big }); return; } // no piece flies at us: only its mark on the glass
     A.parts.push({ type: big ? "plate" : "bit", spr: PARTS[big ? "plate" : "bit"](K, A.pal, A.sr), X: (tx - VPX) * 0.7, Y: (ty - VPY) * 0.7, z, vX: 0, vY: 0, vz: -0.05 - rnd() * 0.03, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.3, burn: rnd() < 0.5, life: 0, at: [tx, ty], big, flav: "fuel" });
   }
   function rear(drift, wave) { // a piece of her from behind the camera: close and huge at the edge, then away past us and shrinking ahead
     const type = REAR[(rnd() * REAR.length) | 0], a = rnd() * 6.28, sx = VPX + Math.cos(a) * (230 + rnd() * 80), sy = VPY + Math.sin(a) * (170 + rnd() * 60);
-    if (!A.own) { K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) }); return; }
+    if (!A.own) { K.emit("eject", { part: type, x: onView(sx), y: Math.round(Math.max(0, Math.min(H, sy))) }); return; }
     const z = drift ? 0.7 + rnd() * 0.5 : 0.3 + rnd() * 0.35, k = drift ? 0.25 : wave ? 1.3 : 1;
     const p = { type, rear: true, cls: drift ? "stay" : "fling", spr: PARTS[type](K, A.pal, A.sr), X: (sx - VPX) * z, Y: (sy - VPY) * z, z, vX: Math.cos(a) * rnd() * 2 * k, vY: Math.sin(a) * rnd() * 2 * k, vz: (0.03 + rnd() * 0.06) * k, a: rnd() * 6.28, va: (rnd() - 0.5) * (drift ? 0.06 : 0.35), burn: !drift && rnd() < 0.7, life: 0, drag: 1, flav: type === "core" ? "reactor" : type === "tank" ? "oil" : "fuel" };
-    A.parts.push(p); K.emit("eject", { part: type, x: Math.round(Math.max(0, Math.min(W, sx))), y: Math.round(Math.max(0, Math.min(H, sy))) });
+    A.parts.push(p); K.emit("eject", { part: type, x: onView(sx), y: Math.round(Math.max(0, Math.min(H, sy))) });
   }
   function stepOutside(broken) {
     for (const p of A.parts) {
@@ -369,21 +372,22 @@ export function createAnnihilation(K) {
   // Where the cuts run depends only on the seed and the glass, not on the picture: it is worked out a few rows a frame
   // while she fails (cutRows), so the break-up frame only has to lift the pixels.
   function cutPlan() {
-    const [cols, rows] = A.P.grid, cw = W / cols, ch = H / rows, r = A.sr, N = cols * rows, sx = new Float32Array(N), sy = new Float32Array(N);
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { sx[j * cols + i] = (i + 0.15 + r() * 0.7) * cw; sy[j * cols + i] = (j + 0.15 + r() * 0.7) * ch; }
+    // own, clear: one entry a view pixel, row by row from X0; sx, WY: box x
+    const [cols, rows] = A.P.grid, cw = VW / cols, ch = H / rows, r = A.sr, N = cols * rows, sx = new Float32Array(N), sy = new Float32Array(N);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { sx[j * cols + i] = X0 + (i + 0.15 + r() * 0.7) * cw; sy[j * cols + i] = (j + 0.15 + r() * 0.7) * ch; }
     const ph = r() * 6.28;
-    return { cols, rows, cw, ch, N, sx, sy, y: 0, own: new Int16Array(W * H).fill(-1), clear: K.clearMask(),
-      WX: Float32Array.from({ length: H }, (_, y) => 7 * Math.sin(y * 0.19 + ph)), WY: Float32Array.from({ length: W }, (_, x) => 7 * Math.sin(x * 0.17 + ph * 2)), J: Float32Array.from({ length: 64 }, (_, k) => 3 * Math.sin(k * 0.61 + ph)) };
+    return { cols, rows, cw, ch, N, sx, sy, y: 0, own: new Int16Array(VW * H).fill(-1), clear: K.clearMask(),
+      WX: Float32Array.from({ length: H }, (_, y) => 7 * Math.sin(y * 0.19 + ph)), WY: Float32Array.from({ length: VW }, (_, i) => 7 * Math.sin((X0 + i) * 0.17 + ph * 2)), J: Float32Array.from({ length: 64 }, (_, k) => 3 * Math.sin(k * 0.61 + ph)) };
   }
   function cutRows(n) {
     const C = A.cut; if (!C || C.y >= H) return;
     const { cols, rows, cw, ch, sx, sy, own, clear, WX, WY, J } = C;
     for (const y1 = Math.min(H, C.y + n); C.y < y1; C.y++) { const y = C.y;
-      for (let x = 0; x < W; x++) {
-        const j = y * W + x; if (clear[j]) continue; // the glass shatters on its own; it is not a piece of the cockpit
+      for (let x = X0, j = y * VW; x < X1; x++, j++) {
+        if (clear[j]) continue; // the glass shatters on its own; it is not a piece of the cockpit
         // the cut lines wander (a smooth warp, stepped to whole pixels) so the pieces have torn, jagged edges but no speckle
-        const wx = x + Math.round(WX[y] + J[(y + (x >> 4)) & 63]), wy = y + Math.round(WY[x] + J[(x + (y >> 4) + 17) & 63]);
-        const ci = Math.max(0, Math.min(cols - 1, (wx / cw) | 0)), cj = Math.max(0, Math.min(rows - 1, (wy / ch) | 0));
+        const wx = x + Math.round(WX[y] + J[(y + (x >> 4)) & 63]), wy = y + Math.round(WY[x - X0] + J[(x + (y >> 4) + 17) & 63]);
+        const ci = Math.max(0, Math.min(cols - 1, ((wx - X0) / cw) | 0)), cj = Math.max(0, Math.min(rows - 1, (wy / ch) | 0));
         let best = -1, bd = Infinity;
         for (let b = Math.max(0, cj - 1); b <= Math.min(rows - 1, cj + 1); b++) for (let a = Math.max(0, ci - 1); a <= Math.min(cols - 1, ci + 1); a++) { const k = b * cols + a, dx = wx - sx[k], dy = wy - sy[k], d = dx * dx + dy * dy; if (d < bd) { bd = d; best = k; } }
         own[j] = best;
@@ -393,18 +397,18 @@ export function createAnnihilation(K) {
   function breakup() {
     if (K.calm()) { A.stage = "dark"; A.darkAt = A.f; A.skipBreak = true; K.emit("breakup", { pieces: 0 }); return; }
     cutRows(H); // a quick death may not have finished the cuts
-    const snap = A.snap || K.canvasOf(W, H), sxc = snap.getContext("2d"); if (!A.snap) sxc.drawImage(K.view, 0, 0); // the cockpit before the fire was drawn over it
-    const src = sxc.getImageData(0, 0, W, H).data, { own, N } = A.cut, r = A.sr;
-    const box = new Int16Array(N * 4); for (let k = 0; k < N; k++) { box[k * 4] = W; box[k * 4 + 1] = H; box[k * 4 + 2] = -1; box[k * 4 + 3] = -1; }
-    for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { const k = own[j]; if (k < 0 || src[j * 4 + 3] < 8) continue; const b = k * 4; if (x < box[b]) box[b] = x; if (y < box[b + 1]) box[b + 1] = y; if (x > box[b + 2]) box[b + 2] = x; if (y > box[b + 3]) box[b + 3] = y; }
+    const snap = A.snap || K.canvasOf(VW, H), sxc = snap.getContext("2d"); if (!A.snap) sxc.drawImage(K.canvas, 0, 0); // the cockpit before the fire was drawn over it
+    const src = sxc.getImageData(0, 0, VW, H).data, { own, N } = A.cut, r = A.sr; // src and own run row by row from X0; box[] holds box x
+    const box = new Int16Array(N * 4); for (let k = 0; k < N; k++) { box[k * 4] = X1; box[k * 4 + 1] = H; box[k * 4 + 2] = X0 - 1; box[k * 4 + 3] = -1; }
+    for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) { const k = own[j]; if (k < 0 || src[j * 4 + 3] < 8) continue; const b = k * 4; if (x < box[b]) box[b] = x; if (y < box[b + 1]) box[b + 1] = y; if (x > box[b + 2]) box[b + 2] = x; if (y > box[b + 3]) box[b + 3] = y; }
     A.pieces = [];
     const sp = A.P.speed, made = new Array(N).fill(null);
-    for (let k = 0; k < N; k++) { if (box[k * 4 + 2] < 0) continue; const w = box[k * 4 + 2] - box[k * 4] + 1, h = box[k * 4 + 3] - box[k * 4 + 1] + 1, c = K.canvasOf(w, h), cx = c.getContext("2d"), im = cx.createImageData(w, h), g = K.canvasOf(w, h), gx = g.getContext("2d"), gm = gx.createImageData(w, h);
+    for (let k = 0; k < N; k++) { if (box[k * 4 + 3] < 0) continue; const w = box[k * 4 + 2] - box[k * 4] + 1, h = box[k * 4 + 3] - box[k * 4 + 1] + 1, c = K.canvasOf(w, h), cx = c.getContext("2d"), im = cx.createImageData(w, h), g = K.canvasOf(w, h), gx = g.getContext("2d"), gm = gx.createImageData(w, h);
       made[k] = { c, cx, im, d: im.data, g, gx, gm, gd: gm.data, n: 0 }; }
-    for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { // one pass over the picture lifts every piece and its hot torn edge
+    for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) { // one pass over the picture lifts every piece and its hot torn edge
       const k = own[j]; if (k < 0 || src[j * 4 + 3] < 8) continue; const m = made[k], d = m.d; m.n++;
-      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own[j - 1] !== k || own[j + 1] !== k || own[j - W] !== k || own[j + W] !== k;
-      const t = edge ? 0.75 : own[j - 2] !== k || own[j + 2] !== k || own[j - 2 * W] !== k || own[j + 2 * W] !== k ? 0.25 : 0; // the torn metal goes dark; its glow is a layer of its own that cools
+      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own[j - 1] !== k || own[j + 1] !== k || own[j - VW] !== k || own[j + VW] !== k;
+      const t = edge ? 0.75 : own[j - 2] !== k || own[j + 2] !== k || own[j - 2 * VW] !== k || own[j + 2 * VW] !== k ? 0.25 : 0; // the torn metal goes dark; its glow is a layer of its own that cools
       d[o] = src[j * 4] + (60 - src[j * 4]) * t; d[o + 1] = src[j * 4 + 1] + (22 - src[j * 4 + 1]) * t; d[o + 2] = src[j * 4 + 2] + (14 - src[j * 4 + 2]) * t; d[o + 3] = 255;
       if (edge) { const gd = m.gd; gd[o] = 255; gd[o + 1] = 214; gd[o + 2] = 120; gd[o + 3] = 255; }
     }
@@ -429,7 +433,7 @@ export function createAnnihilation(K) {
     const want = A.down ? 0 : Math.max(1, Math.round(A.pieces.length * A.P.debris[2] * 0.6));
     if (want) for (const p of A.pieces.slice().sort((a, b) => b.w * b.h - a.w * a.h)) { if (A.pieces.filter((q) => q.cls === "stay").length >= want) break; if (p.cls === "stay") continue;
       const v = 0.5 + r() * 0.8; Object.assign(p, { cls: "stay", vx: p.ux * v, vy: p.uy * v, push: 0, drag: 0.93, keep: 0.08 + r() * 0.15, va: (r() - 0.5) * 0.02, vs: 0.0006 }); }
-    for (let k = 0; k < 220; k++) { const gx = 20 + r() * 360, gy = 10 + r() * 250; if (!K.glassAt(gx, gy)) continue; const dx = gx - A.x, dy = gy - A.y, l = Math.hypot(dx, dy) || 1; A.glass ||= []; A.glass.push({ x: gx, y: gy, vx: (dx / l) * (1 + r() * 3), vy: (dy / l) * (1 + r() * 3), life: 0, max: 30 + r() * 50 }); }
+    for (let k = 0; k < 220; k++) { const gx = X0 + 20 + r() * (VW - 40), gy = 10 + r() * 250; if (!K.glassAt(gx, gy)) continue; const dx = gx - A.x, dy = gy - A.y, l = Math.hypot(dx, dy) || 1; A.glass ||= []; A.glass.push({ x: gx, y: gy, vx: (dx / l) * (1 + r() * 3), vy: (dy / l) * (1 + r() * 3), life: 0, max: 30 + r() * 50 }); }
     for (let k = 0; k < 170; k++) { const a = r() * 6.28, v = 3 + r() * 8; A.bits.push({ X: (A.x - VPX) * 0.9, Y: (A.y - VPY) * 0.9, z: 0.9, vX: Math.cos(a) * v, vY: Math.sin(a) * v, vz: 0, life: 0, max: 18 + r() * 30, hot: true, streak: true }); } // a spray of white-hot metal
     A.stage = "breakup"; A.white = A.kind === "core" ? 8 : 6; A.flash = 0; A.quake = 16;
     K.emit("breakup", { pieces: A.pieces.length });
@@ -449,11 +453,11 @@ export function createAnnihilation(K) {
       if (p.heat > 0.3 && rnd() < 0.18 * p.heat) kit.puff(p.x + (rnd() - 0.5) * p.w * 0.4, p.y + (rnd() - 0.5) * p.h * 0.4, p.flav, -p.vx * 0.15, -p.vy * 0.15 - 0.05, rnd() < 0.5 ? 1 : 2, 28 + rnd() * 30, "in"); // it trails smoke of what burns
       if (p.heat > 0.4 && rnd() < 0.1) A.bits.push({ X: (p.x - VPX) * 0.9, Y: (p.y - VPY) * 0.9, z: 0.9, vX: p.vx * 0.3, vY: p.vy * 0.3, vz: 0, life: 0, max: 20 + rnd() * 20, hot: true });
     }
-    A.pieces = A.pieces.filter((p) => !p.gone && p.x > -p.w * p.s && p.x < W + p.w * p.s && p.y > -p.h * p.s && p.y < H + p.h * p.s);
+    A.pieces = A.pieces.filter((p) => !p.gone && p.x > X0 - p.w * p.s && p.x < X1 + p.w * p.s && p.y > -p.h * p.s && p.y < H + p.h * p.s);
   }
   function drawBroken() {
     vx.imageSmoothingEnabled = false;
-    if (A.quake > 0.5 && !K.calm()) { vx.setTransform(1, 0, 0, 1, Math.round((rnd() - 0.5) * A.quake), Math.round((rnd() - 0.5) * A.quake)); A.quake *= 0.9; }
+    if (A.quake > 0.5 && !K.calm()) { base(Math.round((rnd() - 0.5) * A.quake), Math.round((rnd() - 0.5) * A.quake)); A.quake *= 0.9; }
     drawOutside("back");
     kit.draw(vx, "in", "old"); // the fire that has burned a while, and all the smoke, behind the wreckage
     for (const p of A.pieces) {
@@ -466,7 +470,7 @@ export function createAnnihilation(K) {
     if (A.glass) A.glass = A.glass.filter((g) => g.life < g.max);
     kit.draw(vx, "in", "young"); // fresh blasts burst over the pieces
     drawOutside("front"); // her parts from behind us, close and huge, in front of everything
-    vx.setTransform(1, 0, 0, 1, 0, 0);
+    base();
   }
 
   // ---------- the fade ----------
@@ -475,9 +479,9 @@ export function createAnnihilation(K) {
     const u = Math.min(1, (A.f - A.darkAt) / S60(A.P.darkLen));
     let lv = Math.round(16 * u * u * (3 - 2 * u));
     if (lv < 16 && lv > 3 && rnd() < 0.12) lv = Math.max(0, lv - 4); // the last lights stutter
-    vx.setTransform(1, 0, 0, 1, 0, 0);
-    if (lv >= 16) { vx.fillStyle = "#000"; vx.fillRect(0, 0, W, H); }
-    else if (lv > 0) { vx.fillStyle = vx.createPattern(tiles[lv], "repeat"); vx.fillRect(0, 0, W, H); }
+    base();
+    if (lv >= 16) { vx.fillStyle = "#000"; vx.fillRect(X0, 0, VW, H); }
+    else if (lv > 0) { vx.fillStyle = vx.createPattern(tiles[lv], "repeat"); vx.fillRect(X0, 0, VW, H); }
     A.fadeLv = lv;
     if (u >= 1 && A.stage === "dark") { A.stage = "gone"; K.emit("gone", { kind: A.kind }); }
   }
@@ -490,7 +494,7 @@ export function createAnnihilation(K) {
     else if (A.white > 0) { a = 1; if (--A.white === 0) A.flash = A.P.flash; }
     else if (A.flash > 0) { a = Math.min(1, A.flash); if (A.flash < 0.55) c = "255,190,110"; A.flash -= 0.06; }
     if (a <= 0) return;
-    vx.setTransform(1, 0, 0, 1, 0, 0); vx.fillStyle = `rgba(${c},${a})`; vx.fillRect(0, 0, W, H);
+    base(); vx.fillStyle = `rgba(${c},${a})`; vx.fillRect(X0, 0, VW, H);
   }
 
   return {
@@ -522,8 +526,8 @@ export function createAnnihilation(K) {
     drawTop() {
       if (!A) return;
       if (!A.pieces) {
-        if (A.pre != null) { if (!A.snap) A.snap = K.canvasOf(W, H); const c = A.snap.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.drawImage(K.view, 0, 0); A.pre++; } // the cockpit as it is, before the fire is drawn over it
-        vx.setTransform(1, 0, 0, 1, 0, 0); vx.imageSmoothingEnabled = false; kit.draw(vx, "in");
+        if (A.pre != null) { if (!A.snap) A.snap = K.canvasOf(VW, H); const c = A.snap.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, VW, H); c.drawImage(K.canvas, 0, 0); A.pre++; } // the cockpit as it is, before the fire is drawn over it
+        base(); vx.imageSmoothingEnabled = false; kit.draw(vx, "in");
       }
       drawFlash(); drawFade();
     },

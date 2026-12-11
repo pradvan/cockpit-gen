@@ -46,18 +46,18 @@
   const L = (window.__lab = { on: false, upd: [], host: [], gap: [], ticks: [], long: [], calls: {}, n: 0, ready: false, scn, hostMode: host, boot: T, note: "" });
 
   const t0 = performance.now();
-  const c = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0", ...(q.get("wear") === "0" && { wear: false }) });
+  const c = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0", ...(q.get("width") && { width: +q.get("width") }), ...(q.get("wear") === "0" && { wear: false }) });
   T.create = performance.now() - t0;
   if (q.get("perf") && c.setPerf) c.setPerf(JSON.parse(q.get("perf"))); // the kit's switches, e.g. perf={"cache":false}
 
   // the host: how the cockpit reaches the screen
-  const dpr = window.devicePixelRatio || 1, vw = innerWidth, vh = innerHeight, k = Math.min(vw / 400, vh / 300), cw = Math.round(400 * k), ch = Math.round(300 * k);
+  const dpr = window.devicePixelRatio || 1, vw = innerWidth, vh = innerHeight, CW = c.canvas.width, k = Math.min(vw / CW, vh / 300), cw = Math.round(CW * k), ch = Math.round(300 * k); // a wide cockpit fills more of the screen
   const place = (cv, cls) => { cv.style.width = cw + "px"; cv.style.height = ch + "px"; cv.style.left = ((vw - cw) >> 1) + "px"; cv.style.top = ((vh - ch) >> 1) + "px"; if (cls) cv.className = cls; document.body.appendChild(cv); };
   let present = () => {};
   if (host === "css") place(c.canvas, "px");
   else if (host === "world") {
-    const v = document.createElement("canvas"); v.width = 400; v.height = 300; const x = v.getContext("2d"); x.imageSmoothingEnabled = false; place(v, "px");
-    present = () => { x.fillStyle = "#16306a"; x.fillRect(0, 0, 400, 300); x.fillStyle = "#2c5a3a"; x.fillRect(0, 170, 400, 130); x.drawImage(c.canvas, 0, 0); };
+    const v = document.createElement("canvas"); v.width = c.canvas.width; v.height = 300; const x = v.getContext("2d"); x.imageSmoothingEnabled = false; place(v, "px");
+    present = () => { x.fillStyle = "#16306a"; x.fillRect(0, 0, v.width, 300); x.fillStyle = "#2c5a3a"; x.fillRect(0, 170, v.width, 130); x.drawImage(c.canvas, 0, 0); };
   } else if (host === "blit") {
     const v = document.createElement("canvas"); v.width = Math.round(cw * dpr); v.height = Math.round(ch * dpr); const x = v.getContext("2d"); x.imageSmoothingEnabled = false; place(v, "");
     present = () => { x.clearRect(0, 0, v.width, v.height); x.drawImage(c.canvas, 0, 0, v.width, v.height); };
@@ -84,7 +84,7 @@
   window.__bench = async (runs = 5, ticks = 240, warm = 60) => {
     const all = [];
     for (let r = 0; r < runs; r++) {
-      const b = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0" }); await b.ready;
+      const b = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0", ...(q.get("width") && { width: +q.get("width") }) }); await b.ready;
       if (q.get("perf") && b.setPerf) b.setPerf(JSON.parse(q.get("perf")));
       if (S.setup) S.setup(b);
       const ms = [];
@@ -103,7 +103,7 @@
   };
   // once: one fresh cockpit on a fresh page (nothing painted ahead by an earlier run), every frame's ms and what stage it was in
   window.__once = async (ticks = 400) => {
-    const b = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0" }); await b.ready;
+    const b = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0", ...(q.get("width") && { width: +q.get("width") }) }); await b.ready;
     if (q.get("perf") && b.setPerf) b.setPerf(JSON.parse(q.get("perf")));
     if (S.setup) S.setup(b);
     const ms = [], stage = [], at = [];

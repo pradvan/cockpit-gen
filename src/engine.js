@@ -1,8 +1,11 @@
 // The cockpit engine: a 400x300 pixel cockpit that takes damage and runs its instruments.
 // One createCockpit() call = one cockpit with all its own state. No DOM besides canvases, no game code:
 // the host feeds it hits and numbers, calls update(dt), and draws cockpit.canvas wherever it likes.
-import { W, H, mulberry, BAYER, clamp01, hyp } from "./util.js";
-import { MODULES, CONDITIONS, WEAPONS, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD } from "./data.js";
+// A wide cockpit (width > 400) keeps the 400x300 box in the middle of its canvas: every x the engine and the host use is
+// a box x, so the box keeps its numbers; the wings are x < 0 and x >= 400. Pixel buffers cover the whole view and are
+// indexed through at() / xOf() / yOf(); the canvas carries a base translate of OX so drawing calls take box x as they are.
+import { W, H, mulberry, BAYER, clamp01, hyp, snapWidth, viewOf } from "./util.js";
+import { MODULES, CONDITIONS, WEAPONS, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD, KIT_STYLE } from "./data.js";
 import { SHIP_DATA, ART } from "./assets.js";
 import { createKit } from "./kit.js";
 import { createExtras } from "./extras.js";
@@ -31,7 +34,9 @@ function browserEnv() {
  * @param {object} [o]
  * @param {string} [o.ship="cockpit1"] which cockpit art and style
  * @param {number} [o.seed] seed for every random choice (same seed + same calls = same pixels)
- * @param {HTMLCanvasElement} [o.canvas] draw into this 400x300 canvas instead of a new one
+ * @param {number} [o.width=400] the view's width at 300 tall, 400 (4:3) to 720, in steps of 8 (others are rounded):
+ *   the box stays in the middle and the cockpit carries on left and right of it. Fixed for the cockpit's life.
+ * @param {HTMLCanvasElement} [o.canvas] draw into this canvas (width x 300) instead of a new one
  * @param {"space"|"transparent"} [o.background="transparent"] "space" draws a placeholder starfield behind the glass
  * @param {boolean} [o.ownHull=false] hits lower the hull by themselves (the lab); otherwise the host sets the hull
  * @param {Object<string,string|null>} [o.modules] module type -> condition; omitted = every module fitted and new
@@ -42,9 +47,12 @@ function browserEnv() {
  */
 export function createCockpit(o = {}) {
   const env = o.env || browserEnv();
-  const canvasOf = (w = W, h = H) => env.createCanvas(w, h);
-  const imageData = (w = W, h = H) => env.createImageData(w, h);
+  const { VW, OX, X0, X1 } = viewOf(snapWidth(o.width)); // VW: the view's width; the box sits from OX on the canvas; the view runs X0..X1 in box x
+  const canvasOf = (w = VW, h = H) => env.createCanvas(w, h);
+  const imageData = (w = VW, h = H) => env.createImageData(w, h);
+  const at = (x, y) => y * VW + x + OX, xOf = (j) => j % VW - OX, yOf = (j) => (j / VW) | 0; // a whole-view buffer's index for box (x, y), and back
   const view = o.canvas || canvasOf(), vx = view.getContext("2d"); vx.imageSmoothingEnabled = false;
+  const base = (x = 0, y = 0) => vx.setTransform(1, 0, 0, 1, x + OX, y); // the box's origin on the canvas, plus a shake
   let rs = (o.seed ?? Math.random() * 2 ** 31) | 0; // the same generator as mulberry, its state kept where save() can read it
   const rnd = () => { rs = (rs + 0x6d2b79f5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const listeners = {}; const emit = (ev, d) => { for (const f of listeners[ev] || []) f(d); };
@@ -81,42 +89,50 @@ export function createCockpit(o = {}) {
   let ck, pane, din, paneInfo, paneList, frameList, imgOn = null, imgOff = null, ready = Promise.resolve();
   // The art comes larger than the cockpit. Sampling it down is the same picture every time, so it is done once a ship.
   let artOn = null, artOff = null;
-  const sized = (img) => { if (img.width === W && img.height === H) return img; const c = canvasOf(), x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, W, H); return c; };
+  // Wide, the art is the box's art with the wings beside it; until a ship has wide art its wings are plain hull plate.
+  const sized = (img) => {
+    if (VW === W && img.width === W && img.height === H) return img;
+    const c = canvasOf(), x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+    if (VW === W) { x.drawImage(img, 0, 0, W, H); return c; }
+    x.fillStyle = (KIT_STYLE[ck] || KIT_STYLE.cockpit6).H[3]; x.fillRect(0, 0, OX, H); x.fillRect(OX + W, 0, OX, H); x.drawImage(img, OX, 0, W, H); return c;
+  };
   const setArt = (on, off) => { imgOn = on; imgOff = off; artOn = on && sized(on); artOff = off && sized(off); };
-  const art = (x, on) => { if (PF.cache) x.drawImage(on ? artOn : artOff, 0, 0); else x.drawImage(on ? imgOn : imgOff, 0, 0, W, H); };
+  /** The art onto a context at x (box x on the view, 0 on a view-sized scratch canvas). Kept pictures off, the 4:3 art is sampled down every time. */
+  const art = (c, on, x) => { if (PF.cache || VW !== W) c.drawImage(on ? artOn : artOff, x, 0); else c.drawImage(on ? imgOn : imgOff, 0, 0, W, H); };
   let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
     if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
     ck = k; const d = SHIP_DATA[k];
-    pane = new Int8Array(W * H); let i = 0;
-    for (const run of d.rle.split(",")) { const [v, n] = run.split(":").map(Number); pane.fill(v, i, i + n); i += n; }
+    pane = new Int8Array(VW * H); const box = VW === W ? pane : new Int8Array(W * H); let i = 0;
+    for (const run of d.rle.split(",")) { const [v, n] = run.split(":").map(Number); box.fill(v, i, i + n); i += n; }
+    if (box !== pane) { pane.fill(-1); for (let y = 0; y < H; y++) pane.set(box.subarray(y * W, y * W + W), at(0, y)); } // the wings are frame until the ship has a wide glass map
     paneInfo = d.panes;
     paneList = paneInfo.map(() => []); frameList = []; shardsOf = []; shardAhead = null;
-    for (let j = 0; j < W * H; j++) (pane[j] >= 0 ? paneList[pane[j]] : frameList).push(j);
+    for (let j = 0; j < VW * H; j++) (pane[j] >= 0 ? paneList[pane[j]] : frameList).push(j);
     // multi-source BFS: how deep each pixel sits from the glass/frame boundary (capped)
-    din = new Uint8Array(W * H).fill(255); const q = [];
+    din = new Uint8Array(VW * H).fill(255); const q = [];
     for (const j of frameList) { din[j] = 0; q.push(j); }
-    for (let h = 0; h < q.length; h++) { const j = q[h], x = j % W, y = (j / W) | 0, nd = din[j] + 1; if (nd > 40) continue;
-      for (const k2 of [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, y > 0 ? j - W : -1, y < H - 1 ? j + W : -1]) if (k2 >= 0 && din[k2] > nd) { din[k2] = nd; q.push(k2); } }
+    for (let h = 0; h < q.length; h++) { const j = q[h], x = xOf(j), y = yOf(j), nd = din[j] + 1; if (nd > 40) continue;
+      for (const k2 of [x > X0 ? j - 1 : -1, x < X1 - 1 ? j + 1 : -1, y > 0 ? j - VW : -1, y < H - 1 ? j + VW : -1]) if (k2 >= 0 && din[k2] > nd) { din[k2] = nd; q.push(k2); } }
     const given = o.images && o.images[k];
     if (given) { setArt(given.on, given.off); ready = Promise.resolve(); }
     else { setArt(null, null); ready = Promise.all([env.loadImage(ART[k].on), env.loadImage(ART[k].off)]).then(([a, b]) => { if (ck === k) setArt(a, b); }); }
     reset();
     return ready;
   }
-  const glassAt = (x, y) => { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < W && y < H && pane[y * W + x] >= 0; };
-  const frameAt = (x, y) => { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < W && y < H && pane[y * W + x] < 0; };
-  const paneAt = (x, y) => (glassAt(x, y) ? pane[(y | 0) * W + (x | 0)] : -1);
+  const glassAt = (x, y) => { x |= 0; y |= 0; return x >= X0 && y >= 0 && x < X1 && y < H && pane[at(x, y)] >= 0; };
+  const frameAt = (x, y) => { x |= 0; y |= 0; return x >= X0 && y >= 0 && x < X1 && y < H && pane[at(x, y)] < 0; };
+  const paneAt = (x, y) => (glassAt(x, y) ? pane[at(x | 0, y | 0)] : -1);
 
   // ---------- pixel buffers: glass marks, glass fluids, frame damage, oil on the screen ----------
-  // dirty: the whole layer goes up to its canvas; part: only the rectangle x0..x1, y0..y1 that put() wrote since the last time
-  const layer = () => { const c = canvasOf(); return { img: imageData(), c, x: c.getContext("2d"), dirty: false, ink: false, part: false, x0: W, y0: H, x1: -1, y1: -1 }; };
+  // dirty: the whole layer goes up to its canvas; part: only the rectangle x0..x1, y0..y1 (canvas x) that put() wrote since the last time
+  const layer = () => { const c = canvasOf(); return { img: imageData(), c, x: c.getContext("2d"), dirty: false, ink: false, part: false, x0: VW, y0: H, x1: -1, y1: -1 }; };
   const L = { glass: layer(), fluid: layer(), frame: layer(), burn: layer(), screen: layer() };
-  const px32 = (l) => l.u32 || (l.u32 = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, W * H)); // a layer's pixels, four bytes at a time
+  const px32 = (l) => l.u32 || (l.u32 = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, VW * H)); // a layer's pixels, four bytes at a time
   function put(lay, x, y, c) { // alpha-over one pixel, c = [r,g,b,a]
-    x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return;
-    lay.ink = true;
-    const i = (y * W + x) * 4, d = lay.img.data, A = c[3] / 255, B = d[i + 3] / 255, oo = A + B * (1 - A); if (oo <= 0) return;
+    x |= 0; y |= 0; if (x < X0 || y < 0 || x >= X1 || y >= H) return;
+    lay.ink = true; x += OX; // from here on, canvas x
+    const i = (y * VW + x) * 4, d = lay.img.data, A = c[3] / 255, B = d[i + 3] / 255, oo = A + B * (1 - A); if (oo <= 0) return;
     for (let k = 0; k < 3; k++) d[i + k] = (c[k] * A + d[i + k] * B * (1 - A)) / oo;
     d[i + 3] = oo * 255; lay.part = true;
     if (x < lay.x0) lay.x0 = x; if (x > lay.x1) lay.x1 = x; if (y < lay.y0) lay.y0 = y; if (y > lay.y1) lay.y1 = y;
@@ -124,7 +140,7 @@ export function createCockpit(o = {}) {
   function flush() {
     for (const k in L) { const l = L[k]; if (!l.dirty && !l.part) continue;
       if (l.dirty || !PF.cache) l.x.putImageData(l.img, 0, 0); else l.x.putImageData(l.img, 0, 0, l.x0, l.y0, l.x1 - l.x0 + 1, l.y1 - l.y0 + 1);
-      l.dirty = l.part = false; l.x0 = W; l.y0 = H; l.x1 = l.y1 = -1; }
+      l.dirty = l.part = false; l.x0 = VW; l.y0 = H; l.x1 = l.y1 = -1; }
   }
   let S; // all damage state
   const G = (x, y, c) => { const p = paneAt(x, y); if (p >= 0 && !S.blown.has(p)) put(L.glass, x, y, c); };
@@ -285,8 +301,8 @@ export function createCockpit(o = {}) {
   };
   function craze(p) { // a pane past its limit: frosted film and a dense web
     const r = mulberry(p * 977 + 3);
-    for (const j of paneList[p]) { const x = j % W, y = (j / W) | 0; if ((x * 7 + y * 3) % 5 === 0) G(x, y, [215, 225, 240, 70]); }
-    for (let k = 0; k < Math.max(12, paneList[p].length / 900); k++) { const j = paneList[p][(r() * paneList[p].length) | 0]; crack(j % W, (j / W) | 0, r() * 6.28, 10 + r() * 25, true, r); }
+    for (const j of paneList[p]) { const x = xOf(j), y = yOf(j); if ((x * 7 + y * 3) % 5 === 0) G(x, y, [215, 225, 240, 70]); }
+    for (let k = 0; k < Math.max(12, paneList[p].length / 900); k++) { const j = paneList[p][(r() * paneList[p].length) | 0]; crack(xOf(j), yOf(j), r() * 6.28, 10 + r() * 25, true, r); }
   }
   const SHARD = [[40, 48, 60, 170], [245, 250, 255, 220], [190, 208, 232, 120]];
   let shardsOf = []; // by pane: [pixel, colour, pixel, colour, ..]; the same for a pane every time, so worked out once a ship
@@ -295,7 +311,7 @@ export function createCockpit(o = {}) {
     const { ph, k, list } = job, c = paneInfo[job.p], px = paneList[job.p], far = 12 * k, end = Math.min(px.length, job.i + n);
     for (; job.i < end; job.i++) {
       const j = px[job.i], d = din[j]; if (d > far) continue; // deeper in than the longest shard reaches: no sums
-      const x = j % W, y = (j / W) | 0, a = Math.atan2(y - c.cy, x - c.cx);
+      const x = xOf(j), y = yOf(j), a = Math.atan2(y - c.cy, x - c.cx);
       const len = 2 * k + 9 * k * Math.abs(Math.sin(a * 5 + ph[0]) * 0.6 + Math.sin(a * 13 + ph[1]) * 0.3 + Math.sin(a * 29 + ph[2]) * 0.2);
       if (d > len) continue;
       list.push(j, d <= 1 ? 0 : d >= len - 1 ? 1 : 2);
@@ -316,7 +332,7 @@ export function createCockpit(o = {}) {
       shardWork(job, 1e9); list = job.list;
       if (PF.cache) shardsOf[p] = list;
     }
-    for (let i = 0; i < list.length; i += 2) { const j = list[i]; put(L.glass, j % W, (j / W) | 0, SHARD[list[i + 1]]); }
+    for (let i = 0; i < list.length; i += 2) { const j = list[i]; put(L.glass, xOf(j), yOf(j), SHARD[list[i + 1]]); }
   }
 
   // ---------- marks on the frame (the inside of the ship) ----------
@@ -458,11 +474,11 @@ export function createCockpit(o = {}) {
   function film(w, x0, y0, rx, ry, c, amt) { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const d = Math.hypot(x / rx, y / ry); if (d < 1 && (BAYER[(y0 + y) & 3][(x0 + x) & 3] + 0.5) / 16 < amt * (1 - d)) w(x0 + x, y0 + y, c); } }
   // k: "oil" a thick run that wanders and ends in a bulb, "thin" a quick 1-px streak (coolant); none: the first kind. hi: the glint at its foot
   const drip = (x, y, len, speed, c, wide, scr, k, hi) => S.drips.push({ x, y, len, cur: 0, speed, c, wide, scr: !!scr, ...(k && { k }), ...(hi && { hi }) });
-  function fromBelow(spread) { const ox = 40 + rnd() * 320; return [ox, H + 4, -Math.PI / 2 + (rnd() - 0.5) * spread]; }
+  function fromBelow(spread) { const ox = X0 + 40 + rnd() * (VW - 80); return [ox, H + 4, -Math.PI / 2 + (rnd() - 0.5) * spread]; }
   function glassSpot(y0, y1) { // a point on intact glass between those rows, on the biggest pane when it can
     let big = -1; for (let q = 0; q < paneList.length; q++) if (!S.blown.has(q) && (big < 0 || paneList[q].length > paneList[big].length)) big = q;
-    for (let k = 0; k < 300; k++) { const x = 20 + rnd() * 360, y = y0 + rnd() * (y1 - y0), p = paneAt(x, y); if (p >= 0 && !S.blown.has(p) && (p === big || k > 150)) return [Math.round(x), Math.round(y)]; }
-    const j = paneList[0][(rnd() * paneList[0].length) | 0]; return [j % W, (j / W) | 0];
+    for (let k = 0; k < 300; k++) { const x = X0 + 20 + rnd() * (VW - 40), y = y0 + rnd() * (y1 - y0), p = paneAt(x, y); if (p >= 0 && !S.blown.has(p) && (p === big || k > 150)) return [Math.round(x), Math.round(y)]; }
+    const j = paneList[0][(rnd() * paneList[0].length) | 0]; return [xOf(j), yOf(j)];
   }
   let wantV = null; // the look the host asked for: moduleHit(kind, { variant })
   const OIL = { core: OILC[0], body: OILC[6], glint: OILC[2], film: OILC[3], rim: OILC[4], hi: OILC[5] };
@@ -478,7 +494,7 @@ export function createCockpit(o = {}) {
     for (let i = 0; i < runs; i++) drip(cx + (rnd() - 0.5) * R * 1.4, cy + R * 0.6, 20 + rnd() * 70, k === "oil" ? 0.05 + rnd() * 0.1 : 0.2 + rnd() * 0.3, c.core, rnd() < 0.5, scr, k, c.hi);
   }
   function oilOnScreen() { // oil on the screen itself (the camera / HUD), over the cockpit: a few splats, one big crown, or a smear dragged across
-    const v = choose(rnd, [["splat", 2], ["crown", 1], ["smear", 1]]), cx = 40 + rnd() * 320, cy = 150 + rnd() * 130;
+    const v = choose(rnd, [["splat", 2], ["crown", 1], ["smear", 1]]), cx = X0 + 40 + rnd() * (VW - 80), cy = 150 + rnd() * 130;
     if (v === "smear") { const L = 50 + rnd() * 60, bend = (rnd() - 0.5) * 0.03; let x = cx, y = cy, a = rnd() * 6.28;
       for (let s = 0; s < L; s++) { a += bend; x += Math.cos(a); y += Math.sin(a); const wd = 5 * (1 - s / L) + 1.5;
         for (let o = -Math.ceil(wd); o <= Math.ceil(wd); o++) { const X = Math.round(x - Math.sin(a) * o), Y = Math.round(y + Math.cos(a) * o), q = Math.abs(o) / wd;
@@ -507,7 +523,7 @@ export function createCockpit(o = {}) {
         }
       } else if (v === "gob") { const [cx, cy] = glassSpot(70, 210); film(F, cx, cy, 40, 30, OIL.film, 0.6); crown(F, cx, cy, 7 + rnd() * 6, OIL, 3 + (rnd() * 4 | 0), false, "oil"); }
       else if (v === "spatter") { // droplets in a cone, each drawn out into a tail that points back where it came from
-        const side = rnd() < 0.5, ox = side ? -6 : W + 6, oy = 170 + rnd() * 110, base = side ? -(0.15 + rnd() * 0.45) : Math.PI + 0.15 + rnd() * 0.45;
+        const side = rnd() < 0.5, ox = side ? X0 - 6 : X1 + 6, oy = 170 + rnd() * 110, base = side ? -(0.15 + rnd() * 0.45) : Math.PI + 0.15 + rnd() * 0.45;
         for (let k = 0; k < 80 + rnd() * 40; k++) { const a = base + (rnd() - 0.5) * 0.8, s = 40 + Math.pow(rnd(), 0.8) * 300, x = ox + Math.cos(a) * s, y = oy + Math.sin(a) * s, rad = 0.8 + rnd() * 2.6 * (1 - s / 400);
           for (let j = 1, n = 2 + rad * 3; j < n; j++) F(x - Math.cos(a) * j, y - Math.sin(a) * j, j < n * 0.5 ? OIL.core : OIL.body);
           oilDrop(F, x, y, rad); if (rad > 1.8 && rnd() < 0.3) drip(x, y + rad, 6 + rnd() * 20, 0.06 + rnd() * 0.08, OIL.core, false, false, "oil"); }
@@ -523,8 +539,8 @@ export function createCockpit(o = {}) {
         for (let k = 0; k < 1100; k++) { const a = base + (rnd() - 0.5) * 1.1, s = 20 + Math.pow(rnd(), 0.7) * 220; F(ox + Math.cos(a) * s, oy + Math.sin(a) * s, [...C.mist, 110 + rnd() * 100]); }
         for (let k = 0; k < 40; k++) { const a = base + (rnd() - 0.5) * 1, s = 40 + rnd() * 180, x = ox + Math.cos(a) * s, y = oy + Math.sin(a) * s; bead(x, y, 1 + rnd()); if (rnd() < 0.25) run(x, y + 2, 6 + rnd() * 18); }
       } else if (v === "jet") { // a pinhole: a fine jet arcs up the glass, beading as it goes, and bursts into mist where it lands
-        const a = -Math.PI / 2 + (rnd() - 0.5) * 1.1, sp = 4 + rnd() * 1.3, gx = (rnd() - 0.5) * 0.05; let x = 40 + rnd() * 320, y = H + 2, vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
-        for (let k = 0; k < 160 && y > 8 && x > 0 && x < W; k++) { x += vx; y += vy; vy += 0.035; vx += gx; if (k < 3) continue;
+        const a = -Math.PI / 2 + (rnd() - 0.5) * 1.1, sp = 4 + rnd() * 1.3, gx = (rnd() - 0.5) * 0.05; let x = X0 + 40 + rnd() * (VW - 80), y = H + 2, vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
+        for (let k = 0; k < 160 && y > 8 && x > X0 && x < X1; k++) { x += vx; y += vy; vy += 0.035; vx += gx; if (k < 3) continue;
           F(x, y, [...C.mist, 230]); F(x + 1, y, [...C.mist, 170]); if (rnd() < 0.5) F(x + (rnd() - 0.5) * 4, y + (rnd() - 0.5) * 4, [...C.mist, 150]);
           if (rnd() < 0.3) bead(x + (rnd() - 0.5) * 4, y + (rnd() - 0.5) * 4, 0.9 + rnd() * 0.8); if (rnd() < 0.07) run(x, y + 1, 8 + rnd() * 30);
           if (vy > 1.2) break; }
@@ -537,7 +553,7 @@ export function createCockpit(o = {}) {
       }
     },
     hydraulics() { // hydraulic fluid, red and thinner than oil: spatter from the side, a pulsing jet, or a fine mist with a few big splats
-      const v = choose(rnd, FLUID_VARIANTS.hydraulics, wantV), side = rnd() < 0.5, ox = side ? -4 : W + 4, oy = 160 + rnd() * 100, base = (side ? 0 : Math.PI) + (rnd() - 0.5) * 0.6;
+      const v = choose(rnd, FLUID_VARIANTS.hydraulics, wantV), side = rnd() < 0.5, ox = side ? X0 - 4 : X1 + 4, oy = 160 + rnd() * 100, base = (side ? 0 : Math.PI) + (rnd() - 0.5) * 0.6;
       const splat = (x, y, rad) => { blob(F, x, y, rad, HYD.core, HYD.rim, 0.3); F(x - rad * 0.4, y - rad * 0.4, HYD.hi); };
       const run = (x, y, wide) => drip(x, y, 6 + rnd() * 24, 0.3 + rnd() * 0.4, HYD.core, wide, false, null, HYD.hi);
       if (v === "spatter") {
@@ -547,7 +563,7 @@ export function createCockpit(o = {}) {
       } else if (v === "jet") { // pulsing: spurts strung along an arc, a run under most of them
         const sp = 4 + rnd() * 1.5, a = (side ? -0.35 : Math.PI + 0.35) + (rnd() - 0.5) * 0.4; let x = ox, y = oy, vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
         let ph = 0, on = 4 + (rnd() * 3 | 0), off = 2 + (rnd() * 4 | 0);
-        for (let k = 0; k < 120 && x > -8 && x < W + 8 && y < H; k++) { x += vx * (0.85 + rnd() * 0.3); y += vy; vy += 0.04; ph++;
+        for (let k = 0; k < 120 && x > X0 - 8 && x < X1 + 8 && y < H; k++) { x += vx * (0.85 + rnd() * 0.3); y += vy; vy += 0.04; ph++;
           if (ph > on + off) { ph = 0; on = 3 + (rnd() * 4 | 0); off = 1 + (rnd() * 5 | 0); }
           if (ph > on) { if (rnd() < 0.3) F(x + (rnd() - 0.5) * 3, y + (rnd() - 0.5) * 3, HYD.rim); continue; }
           const rad = 0.9 + (ph === (on >> 1) ? 1 + rnd() : 0) + rnd() * 0.6; splat(x + (rnd() - 0.5) * 2, y + (rnd() - 0.5) * 2, rad); if (ph === on && rnd() < 0.7) run(x, y + rad, rad > 2); }
@@ -557,7 +573,7 @@ export function createCockpit(o = {}) {
       }
     },
     leak() { // the slow leaky-pipe kind
-      const j = paneList[0][(rnd() * paneList[0].length) | 0], x = j % W, y = Math.min((j / W) | 0, 150);
+      const j = paneList[0][(rnd() * paneList[0].length) | 0], x = xOf(j), y = Math.min(yOf(j), 150);
       blob(F, x, y, 3 + rnd() * 3, OILC[0], OILC[1]); F(x - 2, y - 2, OILC[2]);
       for (let k = 0; k < 3; k++) drip(x - 3 + rnd() * 6, y + 3, 20 + rnd() * 60, 0.1 + rnd() * 0.15, OILC[1], k === 0);
     },
@@ -686,7 +702,7 @@ export function createCockpit(o = {}) {
   const SPARK = { hot: ["#fff6c8", "#ffb33c", "#c0501c"], melt: ["#ffffff", "#ff8a40", "#a02010"], grind: ["#fffbe0", "#ffd060", "#e07020"], blue: ["#ffffff", "#a8d0ff", "#4a6ad8"] };
   function nearestFrame(x, y) { // nearest strut/frame pixel, for sparks
     let best = null, bd = 1e9;
-    for (let k = 0; k < 600; k++) { const j = frameList[(rnd() * frameList.length) | 0], fx = j % W, fy = (j / W) | 0, d = (fx - x) ** 2 + (fy - y) ** 2; if (d < bd) { bd = d; best = [fx, fy]; } }
+    for (let k = 0; k < 600; k++) { const j = frameList[(rnd() * frameList.length) | 0], fx = xOf(j), fy = yOf(j), d = (fx - x) ** 2 + (fy - y) ** 2; if (d < bd) { bd = d; best = [fx, fy]; } }
     return best || [x, y];
   }
   function sparks(x, y, n, up, kind) {
@@ -704,24 +720,24 @@ export function createCockpit(o = {}) {
   function aimFromDirection(angle) { // a point on the side the shot came from: glass mostly, the frame a third of the time
     const th = angle ?? rnd() * 6.28, wantFrame = rnd() < 0.33;
     for (let k = 0; k < 400; k++) {
-      const s = 0.15 + rnd() * 0.85, x = 200 + Math.cos(th) * s * 190 + (rnd() - 0.5) * 40, y = 140 + Math.sin(th) * s * 130 + (rnd() - 0.5) * 40;
+      const s = 0.15 + rnd() * 0.85, x = 200 + Math.cos(th) * s * (190 + OX) + (rnd() - 0.5) * 40, y = 140 + Math.sin(th) * s * 130 + (rnd() - 0.5) * 40;
       if (wantFrame ? frameAt(x, y) && frameAt(x + 4, y) && frameAt(x - 4, y) && frameAt(x, y + 4) && frameAt(x, y - 4) && y < 270 : glassAt(x, y)) return [x | 0, y | 0];
     }
-    const j = paneList[0][(rnd() * paneList[0].length) | 0]; return [j % W, (j / W) | 0];
+    const j = paneList[0][(rnd() * paneList[0].length) | 0]; return [xOf(j), yOf(j)];
   }
   function podOver(c) { // anything fitted overhead (pods, lamp strips) in the way of wires hanging from column c
-    for (let y = 0; y < 110; y++) for (let x = c - 6; x <= c + 6; x++) if (x >= 0 && x < W && SOLID[y * W + x]) return true;
+    for (let y = 0; y < 110; y++) for (let x = c - 6; x <= c + 6; x++) if (x >= X0 && x < X1 && SOLID[at(x, y)]) return true;
     return false;
   }
   function ceilingAnchor(x) { // the nearest column where the ship's structure reaches the top edge; wires come out of its lower lip
-    for (let k = 0; k < 800; k++) { const c = Math.round(x + (k % 2 ? 1 : -1) * Math.ceil(k / 2)); if (c < 8 || c > W - 8) continue;
+    for (let k = 0; k < 800; k++) { const c = Math.round(x + (k % 2 ? 1 : -1) * Math.ceil(k / 2)); if (c < X0 + 8 || c > X1 - 8) continue;
       if (frameAt(c, 0) && frameAt(c - 3, 0) && frameAt(c + 3, 0) && !podOver(c)) { let y = 0; while (y < 30 && frameAt(c, y + 1)) y++; return [c, Math.max(3, y - 2)]; } }
     return null;
   }
   function dropWires(x) { // a ceiling panel gives: a bundle of wires falls from the structure overhead and swings
     if (S.drops.length >= MAX_DROPS) return; // each swinging bundle costs a frame; past six the ceiling is down already
-    const at = ceilingAnchor(x ?? 30 + rnd() * 340); if (!at) return;
-    const [x0, y0] = at, n = 2 + (rnd() * 4 | 0);
+    const top = ceilingAnchor(x ?? X0 + 30 + rnd() * (VW - 60)); if (!top) return;
+    const [x0, y0] = top, n = 2 + (rnd() * 4 | 0);
     S.marks.push({ type: "tear", x: x0, y: y0, p: -1, seed: (rnd() * 1e9) | 0, onFrame: true, t0: 0 }); redrawMarks();
     S.drops.push({ x: x0, y0, cur: 0, swing: 7, wires: Array.from({ length: n }, () => ({ len: 30 + rnd() * 70, col: WIRE[(rnd() * WIRE.length) | 0], dx: (rnd() - 0.5) * 16, ph: rnd() * 6.28, sway: 1 + rnd() * 2.5, live: rnd() < 0.5, thick: rnd() < 0.3 })) });
     for (let k = 0; k < 8; k++) P.push({ k: "spark", x: x0 + (rnd() - 0.5) * 10, y: y0, vx: (rnd() - 0.5) * 1.5, vy: rnd(), life: 0, max: 20 + rnd() * 20 });
@@ -765,7 +781,7 @@ export function createCockpit(o = {}) {
       return markAdded(S.crazed.size);
     }
     const [fx, fy] = nearestFrame(x, y); sparks(fx, fy, type === "missile" ? 26 : type === "laser" ? 7 : 10, false, sk);
-    if (S.blown.has(p)) return; // through an empty frame
+    if (p < 0 || S.blown.has(p)) return; // off the view, or through an empty frame
     S.marks.push(m);
     S.hits[p] = (S.hits[p] || 0) + w.w;
     const limit = 4 + paneList[p].length / 6000, was = S.crazed.size; // bigger panes take more before they go
@@ -801,7 +817,7 @@ export function createCockpit(o = {}) {
   function fail(p, x, y) { // a pane past what it can take: it starts to go, and blows out FAIL_FRAMES later
     if (p == null) p = biggestPane();
     if (p < 0 || S.blown.has(p) || failing(p)) return;
-    if (x == null || paneAt(x, y) !== p) { const m = S.marks.filter((q) => q.p === p && !q.onFrame).pop(), j = paneList[p][(rnd() * paneList[p].length) | 0]; [x, y] = m ? [m.x, m.y] : [j % W, (j / W) | 0]; }
+    if (x == null || paneAt(x, y) !== p) { const m = S.marks.filter((q) => q.p === p && !q.onFrame).pop(), j = paneList[p][(rnd() * paneList[p].length) | 0]; [x, y] = m ? [m.x, m.y] : [xOf(j), yOf(j)]; }
     const f = web({ p, x: Math.round(x), y: Math.round(y), seed: (rnd() * 1e9) | 0, t: 0 });
     S.failing.push(f); S.shake = Math.max(S.shake, 3);
     emit("crack", { pane: p, x: f.x, y: f.y, seconds: FAIL_FRAMES / 60 });
@@ -821,17 +837,17 @@ export function createCockpit(o = {}) {
     const force = Math.max(0.08, S.air); // already decompressed? then the pane just pops and drifts out
     S.blown.add(p); S.shake = Math.round(4 + 20 * force); S.vent = { x: paneInfo[p].cx, y: paneInfo[p].cy, t: Math.round(240 * force), force };
     const fl32 = px32(L.fluid), sc32 = px32(L.screen);
-    for (const j of paneList[p]) { fl32[j] = 0; sc32[j] = 0; if (rnd() < 0.02) { const x = j % W, y = (j / W) | 0; P.push({ k: "shard", x, y, vx: ((paneInfo[p].cx - x) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), vy: ((paneInfo[p].cy - y) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), life: 0, max: (30 + rnd() * 30) / (0.25 + 0.75 * force) }); } }
+    for (const j of paneList[p]) { fl32[j] = 0; sc32[j] = 0; if (rnd() < 0.02) { const x = xOf(j), y = yOf(j); P.push({ k: "shard", x, y, vx: ((paneInfo[p].cx - x) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), vy: ((paneInfo[p].cy - y) * 0.02 + (rnd() - 0.5)) * (0.25 + 0.75 * force), life: 0, max: (30 + rnd() * 30) / (0.25 + 0.75 * force) }); } }
     { // and bigger pieces among the grit: a few plates of glass and a scatter of mid-sized ones, tumbling away as they go
       const n = paneList[p].length, big = Math.min(9, 3 + ((n / 3500) | 0)), mid = Math.min(16, 4 + ((n / 1600) | 0)), sp = 0.25 + 0.75 * force;
       for (let k = 0; k < big + mid; k++) {
-        const j = paneList[p][(rnd() * n) | 0], x = j % W, y = (j / W) | 0, s = k < big ? 6 + rnd() * 5 : 2 + rnd() * 1.8, nv = 4 + ((rnd() * 3) | 0), shape = [];
+        const j = paneList[p][(rnd() * n) | 0], x = xOf(j), y = yOf(j), s = k < big ? 6 + rnd() * 5 : 2 + rnd() * 1.8, nv = 4 + ((rnd() * 3) | 0), shape = [];
         for (let v = 0; v < nv; v++) shape.push([(v / nv) * 6.28 + (rnd() - 0.5) * 0.8, 0.5 + rnd() * 0.5]);
         const slow = k < big ? 0.6 : 0.9;
         P.push({ k: "chunk", x, y, vx: ((paneInfo[p].cx - x) * 0.018 + (rnd() - 0.5) * 1.4) * sp * slow, vy: ((paneInfo[p].cy - y) * 0.018 + (rnd() - 0.5) * 1.4) * sp * slow, a: rnd() * 6.28, va: (rnd() - 0.5) * 0.35, s, shape, g: (rnd() * 40) | 0, life: 0, max: (55 + rnd() * 45) / (0.35 + 0.65 * force) });
       }
     }
-    for (let k = 0; k < 30 * force; k++) { const j = frameList[(rnd() * frameList.length) | 0]; P.push({ k: "debris", x: j % W, y: (j / W) | 0, vx: 0, vy: 0, life: 0, max: 200, c: ["#8a8f99", "#a89c84", "#5a5048", "#6c6258", "#3a3a40"][(rnd() * 5) | 0] }); }
+    for (let k = 0; k < 30 * force; k++) { const j = frameList[(rnd() * frameList.length) | 0]; P.push({ k: "debris", x: xOf(j), y: yOf(j), vx: 0, vy: 0, life: 0, max: 200, c: ["#8a8f99", "#a89c84", "#5a5048", "#6c6258", "#3a3a40"][(rnd() * 5) | 0] }); }
     L.fluid.dirty = true; L.screen.dirty = true; S.drips = S.drips.filter((d) => d.scr || paneAt(d.x, d.y) !== p);
     if (PF.cache) marksStale = true; else redrawMarks();
     emit("blowout", { pane: p, force, x: Math.round(paneInfo[p].cx), y: Math.round(paneInfo[p].cy) });
@@ -856,21 +872,22 @@ export function createCockpit(o = {}) {
 
   // ---------- the frame loop ----------
   const space = canvasOf();
-  (() => { const c = space.getContext("2d"), g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#142a78"); g.addColorStop(1, "#2a2a9c"); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    const r = mulberry(7); for (let i = 0; i < 260; i++) { c.fillStyle = r() < 0.8 ? "#8f9bd0" : "#fff"; c.fillRect(r() * W | 0, r() * H | 0, 1, 1); } })();
+  (() => { const c = space.getContext("2d"), g = c.createLinearGradient(0, 0, VW, H); g.addColorStop(0, "#142a78"); g.addColorStop(1, "#2a2a9c"); c.fillStyle = g; c.fillRect(0, 0, VW, H);
+    const r = mulberry(7); for (let i = 0, n = Math.round((260 * VW) / W); i < n; i++) { c.fillStyle = r() < 0.8 ? "#8f9bd0" : "#fff"; c.fillRect(r() * VW | 0, r() * H | 0, 1, 1); } })();
   let bigSpace = null; // a wider starfield for when the world outside rolls (the end of the ship): no corners show
   function drawSpace(roll) {
-    if (!roll) return vx.drawImage(space, 0, 0);
-    if (!bigSpace) { bigSpace = canvasOf(520, 520); const c = bigSpace.getContext("2d"), g = c.createLinearGradient(0, 0, 520, 520); g.addColorStop(0, "#142a78"); g.addColorStop(1, "#2a2a9c"); c.fillStyle = g; c.fillRect(0, 0, 520, 520);
-      const r = mulberry(7); for (let i = 0; i < 590; i++) { c.fillStyle = r() < 0.8 ? "#8f9bd0" : "#fff"; c.fillRect(r() * 520 | 0, r() * 520 | 0, 1, 1); } }
-    vx.save(); vx.translate(200, 150); vx.rotate(-roll); vx.drawImage(bigSpace, -260, -260); vx.restore();
+    if (!roll) return vx.drawImage(space, X0, 0);
+    const S2 = Math.max(520, 2 * Math.ceil(hyp(VW / 2, H / 2)) + 20); // the view's corners stay inside it however far it turns
+    if (!bigSpace) { bigSpace = canvasOf(S2, S2); const c = bigSpace.getContext("2d"), g = c.createLinearGradient(0, 0, S2, S2); g.addColorStop(0, "#142a78"); g.addColorStop(1, "#2a2a9c"); c.fillStyle = g; c.fillRect(0, 0, S2, S2);
+      const r = mulberry(7); for (let i = 0, n = Math.round((590 * S2 * S2) / (520 * 520)); i < n; i++) { c.fillStyle = r() < 0.8 ? "#8f9bd0" : "#fff"; c.fillRect(r() * S2 | 0, r() * S2 | 0, 1, 1); } }
+    vx.save(); vx.translate(200, 150); vx.rotate(-roll); vx.drawImage(bigSpace, -S2 / 2, -S2 / 2); vx.restore();
   }
   const hazeC = canvasOf(), hazeX = hazeC.getContext("2d"); let hazeAt = -1, hazeImg = null;
   function haze() { // ceiling smoke, dithered on the pixel grid; past half full it fills the cabin
     if (Math.abs(S.smoke - hazeAt) < 0.004) return; hazeAt = S.smoke;
     const img = hazeImg || (hazeImg = imageData()), depth = S.smoke * H * 0.75; img.data.fill(0); const fill = S.smoke > 0.55 ? (S.smoke - 0.55) * 0.9 : 0;
     for (let y = 0; y < H; y++) { const dens = (y < depth ? 0.75 * S.smoke * (1 - y / depth) : 0) + fill; if (dens <= 0) continue;
-      for (let x = 0; x < W; x++) if ((BAYER[y & 3][x & 3] + 0.5) / 16 < dens) { const i = (y * W + x) * 4; img.data[i] = 58; img.data[i + 1] = 58; img.data[i + 2] = 64; img.data[i + 3] = 215; } }
+      for (let x = X0; x < X1; x++) if ((BAYER[y & 3][x & 3] + 0.5) / 16 < dens) { const i = at(x, y) * 4; img.data[i] = 58; img.data[i + 1] = 58; img.data[i + 2] = 64; img.data[i + 3] = 215; } }
     hazeX.putImageData(img, 0, 0);
   }
   const energy = () => clamp01(ext.energy);
@@ -883,8 +900,8 @@ export function createCockpit(o = {}) {
     frame++; ST.step = ST.cabin = ST.instruments = ST.light = ST.effects = 0;
     if (AN.active) { // the end of the ship: once she has broken up, the cockpit is gone and only the wreckage is drawn
       AN.step();
-      if (AN.gone) { vx.setTransform(1, 0, 0, 1, 0, 0); vx.fillStyle = "#000"; vx.fillRect(0, 0, W, H); return; }
-      if (AN.broken) { vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H); if (background === "space") drawSpace(AN.roll); AN.drawBroken(); AN.drawTop(); vx.setTransform(1, 0, 0, 1, 0, 0); return; }
+      if (AN.gone) { base(); vx.fillStyle = "#000"; vx.fillRect(X0, 0, VW, H); vx.setTransform(1, 0, 0, 1, 0, 0); return; }
+      if (AN.broken) { base(); vx.clearRect(X0, 0, VW, H); if (background === "space") drawSpace(AN.roll); AN.drawBroken(); AN.drawTop(); vx.setTransform(1, 0, 0, 1, 0, 0); return; }
     }
     stepControls();
     const hull = S.hull, venting = S.blown.size > 0, zeroG = !venting && hull <= 0.1;
@@ -896,7 +913,7 @@ export function createCockpit(o = {}) {
     }
     onA += ((online() ? (flick ? 0.2 : 1) : 0) - onA) * (flick ? 1 : 0.18);
     // ambient: sparks from the struts, arcs from damaged modules, consoles blowing under 10%
-    if (online() && hull < 0.75 && rnd() < (hull < 0.25 ? 0.03 : hull < 0.5 ? 0.015 : 0.006)) { const j = frameList[(rnd() * frameList.length) | 0]; sparks(j % W, (j / W) | 0, 6 + rnd() * 8, false); }
+    if (online() && hull < 0.75 && rnd() < (hull < 0.25 ? 0.03 : hull < 0.5 ? 0.015 : 0.006)) { const j = frameList[(rnd() * frameList.length) | 0]; sparks(xOf(j), yOf(j), 6 + rnd() * 8, false); }
     const dmgd = Object.values(S.damaged).reduce((a, b) => a + b, 0);
     if (online() && dmgd && rnd() < 0.01 * dmgd) { const [sx, sy] = MODULE_SPOTS()[(rnd() * 3) | 0]; S.arcs.push({ x: sx, y: sy, t: 4 }); sparks(sx, sy - 6, 6, true); }
     if (hull < 0.1 && online() && rnd() < 0.01) { const l = liveInst(), ci = l[(rnd() * l.length) | 0]; breakInstrument(ci, 2); for (let k = 0; k < 5; k++) smokePuff(ci ? ci.cx : 200, ci ? ci.cy : 280, (rnd() - 0.5) * 0.4, -0.3, 120);
@@ -916,7 +933,7 @@ export function createCockpit(o = {}) {
     S.fires = S.fires.filter((f) => f.air > 0 || f.heat.some((v) => v));
     // smoke: builds while fires burn; with a pane gone it streams out through the hole
     if (venting) {
-      if (S.smoke > 0) { S.smoke = Math.max(0, S.smoke - 0.004); for (let k = 0; k < 3; k++) smokePuff(rnd() * W, rnd() * S.smoke * H * 0.75, 0, 0, 90); }
+      if (S.smoke > 0) { S.smoke = Math.max(0, S.smoke - 0.004); for (let k = 0; k < 3; k++) smokePuff(X0 + rnd() * VW, rnd() * S.smoke * H * 0.75, 0, 0, 90); }
       if (vent.t > 0) vent.t--;
       S.air = Math.max(0, S.air - 0.006); // empties in about 3 s
     } else S.smoke = Math.max(0, Math.min(1, S.smoke + S.fires.reduce((a, f) => a + f.i, 0) * 0.0009 - 0.0003));
@@ -926,29 +943,29 @@ export function createCockpit(o = {}) {
     lap("step");
 
     // draw: space (or nothing), glass marks and fluids, frame and its damage, then the cabin, the screen
-    vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, W, H);
+    base(); vx.clearRect(X0, 0, VW, H);
     const sh = S.shake > 0 && !calm ? S.shake * 0.5 : 0, [kx, ky] = kickOffset(), [jx, jy] = XT.jolt; const ox = Math.round((rnd() - 0.5) * sh + kx) + jx, oy = Math.round((rnd() - 0.5) * sh + ky) + jy, roll = AN.roll; if (S.shake > 0) S.shake--;
-    vx.setTransform(1, 0, 0, 1, ox, oy);
+    base(ox, oy);
     if (background === "space") drawSpace(roll); // as she tumbles the cockpit holds still and the world outside turns
     if (AN.active) AN.drawOutside(); // her own parts thrown out ahead of us, seen through the glass
     if (HB.count || HB.smoke) HB.draw(vx, "out"); // a heavy hit on the glass blows up just outside it
-    if (L.glass.ink) vx.drawImage(L.glass.c, 0, 0); if (L.fluid.ink) vx.drawImage(L.fluid.c, 0, 0);
+    if (L.glass.ink) vx.drawImage(L.glass.c, X0, 0); if (L.fluid.ink) vx.drawImage(L.fluid.c, X0, 0);
     XT.drawGlass(S); // scuffs, our muzzles and the cutter: seen through the glass, behind the frame
     for (const m of S.marks) if (m.glow && !m.onFrame && frame - m.t0 < GLOW_FRAMES && !S.blown.has(m.p)) glowMark(m);
     for (const r of S.rings) { const rad = 1 + r.t * (r.big ? 3 : 1.4); if (r.t < 6) for (let t = 0; t < 6.28; t += 0.8 / rad) px(r.x + Math.cos(t) * rad, r.y + Math.sin(t) * rad, r.t < 3 ? "#ffffff" : "#c8d4f0"); r.t++; }
     S.rings = S.rings.filter((r) => r.t < 6);
     for (const p of P) if (p.k === "shard") px(p.x, p.y, p.life % 4 < 2 ? "#e8f0ff" : "#9fb2d8"); else if (p.k === "chunk") chunk(p);
     for (const f of S.failing) for (let i = Math.max(0, f.drawn - 6); i < f.drawn; i++) if (f.pts[i][3] === 0 && rnd() < 0.5) px(f.pts[i][0], f.pts[i][1], "#ffffff"); // the running ends of the cracks glint
-    if (imgOff && imgOn && !S.blown.size && (onA > 0.999 || onA < 0.001)) { art(vx, false); if (onA > 0.5) art(vx, true); }
+    if (imgOff && imgOn && !S.blown.size && (onA > 0.999 || onA < 0.001)) { art(vx, false, X0); if (onA > 0.5) art(vx, true, X0); }
     else if (imgOff && imgOn) { // the cockpit art, with blown panes cut out of it (its glare streaks are glass and go with the glass)
-      const a = artX; a.clearRect(0, 0, W, H); a.imageSmoothingEnabled = false;
-      art(a, false); a.globalAlpha = clamp01(onA); art(a, true); a.globalAlpha = 1;
+      const a = artX; a.clearRect(0, 0, VW, H); a.imageSmoothingEnabled = false;
+      art(a, false, 0); a.globalAlpha = clamp01(onA); art(a, true, 0); a.globalAlpha = 1;
       if (S.blown.size) { a.globalCompositeOperation = "destination-out"; a.drawImage(holeC, 0, 0); a.globalCompositeOperation = "source-over"; }
-      vx.drawImage(artC, 0, 0);
+      vx.drawImage(artC, X0, 0);
     }
-    if (L.burn.ink) vx.drawImage(L.burn.c, 0, 0); if (L.frame.ink) vx.drawImage(L.frame.c, 0, 0);
+    if (L.burn.ink) vx.drawImage(L.burn.c, X0, 0); if (L.frame.ink) vx.drawImage(L.frame.c, X0, 0);
     vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0); lap("cabin"); drawKit();
-    if (L.screen.ink) vx.drawImage(L.screen.c, 0, 0); // engine oil splashed over the cockpit and its console; wires, fire and smoke sit in front
+    if (L.screen.ink) vx.drawImage(L.screen.c, X0, 0); // engine oil splashed over the cockpit and its console; wires, fire and smoke sit in front
     lap("instruments"); lighting(1 - clamp01(onA)); lap("light");
     for (const m of S.marks) if (m.onFrame) {
       if (m.glow && frame - m.t0 < GLOW_FRAMES) glowMark(m);
@@ -975,7 +992,7 @@ export function createCockpit(o = {}) {
       else if (p.k === "foam") { if (TILT) { p.vx += 0.04 * DN[0]; p.vy += 0.04 * DN[1]; } else p.vy += 0.04; px(p.x, p.y, "#e8eef4"); px(p.x + 1, p.y, "#c8d0d8"); }
       if (S.vent && Math.hypot(p.x - S.vent.x, p.y - S.vent.y) < 10) p.life = p.max; // gone out through the hole
     }
-    for (let i = P.length - 1; i >= 0; i--) if (P[i].life >= P[i].max || P[i].x < -10 || P[i].x > W + 10 || P[i].y > H + 10) P.splice(i, 1);
+    for (let i = P.length - 1; i >= 0; i--) if (P[i].life >= P[i].max || P[i].x < X0 - 10 || P[i].x > X1 + 10 || P[i].y > H + 10) P.splice(i, 1);
     for (const a of S.arcs) if (a.up) { let x = a.x, y = a.y; while (y > a.y - a.up) { const nx = x + (rnd() - 0.5) * 7, ny = y - 2 - rnd() * 3; line(x, y, nx, ny, a.t % 2 ? "#ffffff" : "#a8d0ff"); if (rnd() < 0.3) line(nx, ny, nx + (rnd() - 0.5) * 8, ny - rnd() * 4, "#6a98ff"); x = nx; y = ny; } a.t--; }
     else { let x = a.x - 14, y = a.y - 6; for (let k = 0; k < 6; k++) { const nx = x + 5, ny = a.y - 4 - rnd() * 10; line(x, y, nx, ny, a.t % 2 ? "#ffffff" : "#a8d0ff"); x = nx; y = ny; } a.t--; }
     S.arcs = S.arcs.filter((a) => a.t > 0);
@@ -989,11 +1006,11 @@ export function createCockpit(o = {}) {
       }
     }
     XT.drawRig();
-    if (hazeAt > 0) vx.drawImage(hazeC, 0, 0);
+    if (hazeAt > 0) vx.drawImage(hazeC, X0, 0);
     // warning light: red = hull failing, amber = power low (hull wins when both)
     if (online()) {
       const red = hull < 0.5, per = hull < 0.1 ? 12 : hull < 0.25 ? 40 : 110, amber = !red && energy() < 0.2;
-      if (red || amber) { const a = (red ? (hull < 0.1 ? 0.16 : 0.09) : 0.08) * (0.5 + 0.5 * Math.sin((frame / (amber ? 30 : per)) * 6.28)); vx.fillStyle = red ? `rgba(255,30,20,${a})` : `rgba(255,170,20,${a})`; vx.fillRect(0, 0, W, H); }
+      if (red || amber) { const a = (red ? (hull < 0.1 ? 0.16 : 0.09) : 0.08) * (0.5 + 0.5 * Math.sin((frame / (amber ? 30 : per)) * 6.28)); vx.fillStyle = red ? `rgba(255,30,20,${a})` : `rgba(255,170,20,${a})`; vx.fillRect(X0, 0, VW, H); }
     }
     if (HB.count || HB.smoke) HB.draw(vx, "in"); // heavy hits on the frame and the console
     drawFlash();
@@ -1001,22 +1018,22 @@ export function createCockpit(o = {}) {
     AN.drawTop();
     vx.setTransform(1, 0, 0, 1, 0, 0);
   }
-  const LW = 100, LH = 75, warmL = new Float32Array(LW * LH), coolL = new Float32Array(LW * LH), lightImg = imageData(), lightC = canvasOf(), lightX = lightC.getContext("2d");
+  const LW = VW / 4, LH = 75, warmL = new Float32Array(LW * LH), coolL = new Float32Array(LW * LH), lightImg = imageData(), lightC = canvasOf(), lightX = lightC.getContext("2d");
   const cellOn = new Uint8Array(LW * LH); // cells holding pixels in lightImg
   // what each cell held last frame, and what kind of pixel each one is (0 the light never lands here, 1 a kit housing, 2 the cabin)
-  const wasW = new Float32Array(LW * LH), wasC = new Float32Array(LW * LH), kindOf = new Uint8Array(W * H), light32 = new Uint32Array(lightImg.data.buffer, lightImg.data.byteOffset, W * H);
+  const wasW = new Float32Array(LW * LH), wasC = new Float32Array(LW * LH), kindOf = new Uint8Array(VW * H), light32 = new Uint32Array(lightImg.data.buffer, lightImg.data.byteOffset, VW * H);
   const B16 = BAYER.flat().map((v) => v / 16), rgb8 = new Uint8ClampedArray(4), rgb32 = new Uint32Array(rgb8.buffer), litPx = new Uint32Array(5), litA = new Uint8Array(5);
   let cellsOn = 0, lightKey = null, lightShade = -1, lightLit = -1;
-  function addLight(map, x, y, r, I) { // quarter-resolution light pools
-    const cx = x / 4, cy = y / 4, cr = r / 4;
+  function addLight(map, x, y, r, I) { // quarter-resolution light pools, in cells from the view's left edge
+    const cx = (x - X0) / 4, cy = y / 4, cr = r / 4;
     for (let j = Math.max(0, (cy - cr) | 0); j <= Math.min(LH - 1, (cy + cr) | 0); j++) for (let i = Math.max(0, (cx - cr) | 0); i <= Math.min(LW - 1, (cx + cr) | 0); i++) {
       const d = hyp(i - cx, j - cy) / cr; if (d < 1) map[j * LW + i] += I * (1 - d) * (1 - d); }
   }
   function lightKinds(dim) { // where the light and the shade may land: not on the view through the glass, not on a lit housing's own picture
     const open = new Uint8Array(paneInfo.length), col = KB ? KB.col : null, clear = background !== "space"; for (const p of S.blown) open[p] = 1;
-    for (let j = 0; j < W * H; j++) {
-      const glass = pane[j] >= 0 && !SOLID[j];
-      kindOf[j] = (SOLID[j] === 2 && dim) || (glass && (clear || !open[pane[j]])) ? 0 : col && col[j] >= 0 ? 1 : 2;
+    for (let j = 0; j < VW * H; j++) {
+      const glass = pane[j] >= 0 && !SOLID[j], bx = xOf(j); // the kit's own maps cover the box only
+      kindOf[j] = (SOLID[j] === 2 && dim) || (glass && (clear || !open[pane[j]])) ? 0 : col && bx >= 0 && bx < W && col[yOf(j) * W + bx] >= 0 ? 1 : 2;
     }
   }
   function lighting(dark) { // dark = how far the cabin lights are down (0 on .. 1 off)
@@ -1041,9 +1058,9 @@ export function createCockpit(o = {}) {
       const w = warmL[k], c = coolL[k];
       if (!all && w === wasW[k] && c === wasC[k]) continue;
       wasW[k] = w; wasC[k] = c;
-      const Lq = Math.min(1, w + c), j0 = cy * 4 * W + cx * 4;
+      const Lq = Math.min(1, w + c), j0 = cy * 4 * VW + cx * 4;
       if (!shadeA && Lq < 1 / 64) { // below the first band everywhere in the cell: nothing to draw
-        if (cellOn[k]) { cellOn[k] = 0; cellsOn--; for (let y = 0; y < 4; y++) { const j = j0 + y * W; light32[j] = light32[j + 1] = light32[j + 2] = light32[j + 3] = 0; }
+        if (cellOn[k]) { cellOn[k] = 0; cellsOn--; for (let y = 0; y < 4; y++) { const j = j0 + y * VW; light32[j] = light32[j + 1] = light32[j + 2] = light32[j + 3] = 0; }
           if (cx < bx0) bx0 = cx; if (cy < by0) by0 = cy; if (cx > bx1) bx1 = cx; if (cy > by1) by1 = cy; }
         continue;
       }
@@ -1052,14 +1069,14 @@ export function createCockpit(o = {}) {
       const t = c / (w + c + 1e-6), base = Lq * 4;
       rgb8[0] = 255 - 105 * t; rgb8[1] = 150 + 40 * t; rgb8[2] = 60 + 195 * t; // warm to cool; banded and dithered, like the art
       for (let q = 1; q <= 4; q++) { rgb8[3] = litA[q]; litPx[q] = rgb32[0]; }
-      for (let y = 0, b = 0; y < 4; y++) for (let x = 0, j = j0 + y * W; x < 4; x++, j++, b++) {
+      for (let y = 0, b = 0; y < 4; y++) for (let x = 0, j = j0 + y * VW; x < 4; x++, j++, b++) {
         const kind = kindOf[j]; if (!kind) { light32[j] = 0; continue; }
         const q = Math.floor(base + B16[b]);
         light32[j] = q > 0 ? litPx[q] : kind === 1 ? 0 : shadePx; // kit housings carry their own lights-off picture
       }
     }
     if (bx1 >= 0) lightX.putImageData(lightImg, 0, 0, bx0 * 4, by0 * 4, (bx1 - bx0 + 1) * 4, (by1 - by0 + 1) * 4);
-    if (cellsOn > 0) vx.drawImage(lightC, 0, 0);
+    if (cellsOn > 0) vx.drawImage(lightC, X0, 0);
   }
   let lightKB = null, lightPane = null;
   // ---- hit feedback: the cockpit kicks away from the side that was hit, and that edge of the screen flashes ----
@@ -1072,11 +1089,11 @@ export function createCockpit(o = {}) {
   function kickOffset() { const k = S.kick; if (!k || k.t > 40) return [0, 0]; const a = -k.A * Math.exp(-k.t / 7) * Math.cos(k.t * 0.75); k.t++; return [k.ux * a, k.uy * a]; }
   let flashOf = null, flashJ = new Uint32Array(0), flashW = new Float64Array(0), flashN = 0, flashBox = null;
   function flashReach(fl) { // every pixel on the side that was hit, and how strongly the flash reaches it
-    if (flashJ.length < W * H) { flashJ = new Uint32Array(W * H); flashW = new Float64Array(W * H); }
-    flashImg.data.fill(0); flashN = 0; let x0 = W, y0 = H, x1 = -1, y1 = -1;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const proj = ((x - 200) / 200) * fl.ux + ((y - 150) / 150) * fl.uy, w = clamp01((proj - 0.5) / 0.5);
-      if (w > 0) { flashJ[flashN] = y * W + x; flashW[flashN++] = w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (flashJ.length < VW * H) { flashJ = new Uint32Array(VW * H); flashW = new Float64Array(VW * H); }
+    flashImg.data.fill(0); flashN = 0; let x0 = VW, y0 = H, x1 = -1, y1 = -1; // the box round what it reaches, in canvas x
+    for (let y = 0; y < H; y++) for (let x = X0; x < X1; x++) {
+      const proj = ((x - 200) / (200 + OX)) * fl.ux + ((y - 150) / 150) * fl.uy, w = clamp01((proj - 0.5) / 0.5), cx = x + OX;
+      if (w > 0) { flashJ[flashN] = y * VW + cx; flashW[flashN++] = w; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
     flashOf = fl; flashBox = null; return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
   }
@@ -1084,18 +1101,18 @@ export function createCockpit(o = {}) {
     const fl = S.flash; if (!fl || fl.t >= fl.max) return; const I = 1 - fl.t / fl.max, d = flashImg.data, hot = fl.t < 3;
     const fresh = flashOf !== fl, box = fresh ? flashReach(fl) : flashBox;
     for (let n = 0; n < flashN; n++) {
-      const j = flashJ[n], oo = j * 4, x = j % W, y = (j / W) | 0;
+      const j = flashJ[n], oo = j * 4, x = xOf(j), y = yOf(j);
       if ((BAYER[y & 3][x & 3] + 0.5) / 16 < flashW[n] * I * 0.75) { d[oo] = hot ? 255 : 210; d[oo + 1] = hot ? 236 : 40; d[oo + 2] = hot ? 210 : 24; d[oo + 3] = 200; } else d[oo + 3] = 0;
     }
     if (fresh || !box) flashX.putImageData(flashImg, 0, 0); else flashX.putImageData(flashImg, 0, 0, box[0], box[1], box[2], box[3]); // the first frame of a flash wipes the last one
-    flashBox = box; vx.drawImage(flashC, 0, 0); fl.t++;
+    flashBox = box; vx.drawImage(flashC, X0, 0); fl.t++;
   }
   function glowMark(m) { const t = (frame - m.t0) / GLOW_FRAMES; for (const [x, y, d] of m.glow) if (d < 0.7 - t * 0.6) px(x, y, d < 0.25 - t * 0.2 ? "#fff3c0" : t < 0.5 ? "#ff8a2a" : "#b8361a"); }
 
   // ---------- the instruments for the modules the ship has fitted (no module, no instrument: a blank cover plate) ----------
   // A module's condition drives its instrument: new/refurbished work, malfunctioning flickers (dmg 1), destroyed is dead (dmg 2).
   let AN = null; // the end of the ship, built at start
-  let FITTED = new Set(MODULES), INST = []; const SOLID = new Uint8Array(W * H); // SOLID: 1 = housing, 2 = glowing face (not shaded)
+  let FITTED = new Set(MODULES), INST = []; const SOLID = new Uint8Array(VW * H); // SOLID: 1 = housing, 2 = glowing face (not shaded)
   function lipAt(c) { let y = 0; while (y < 140 && frameAt(c, y)) y++; return y; } // how far the frame hangs down at column c
   // ---- what lives on the instruments ----
   const modState = (i) => (i.mod && !FITTED.has(i.mod) ? 2 : i.dmg); // 0 ok, 1 malfunctioning, 2 destroyed
@@ -1193,7 +1210,7 @@ export function createCockpit(o = {}) {
     breakInstrument(i, 1, at, false); sparks(at[0], at[1], 10, true); S.rings.push({ x: at[0], y: at[1], t: 0, big: false });
     return true;
   }
-  const consoleAt = (x, y) => { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < W && y < H && SOLID[y * W + x] > 0; };
+  const consoleAt = (x, y) => { x |= 0; y |= 0; return x >= X0 && y >= 0 && x < X1 && y < H && SOLID[at(x, y)] > 0; };
   // every instrument's damage is kept exactly as it happened, through refits and reshapes, until a repair
   const KEEP = new Map(), instKey = (i) => i.slot ? "kit:" + i.slot : i.t + ":" + (i.mod || "") + ":" + (i.t === "monitor" ? "" : i.x + "," + i.y);
   function rebuildKeep(reshaped) {
@@ -1221,7 +1238,7 @@ export function createCockpit(o = {}) {
   function buildKit(k) {
     SOLID.fill(0);
     KB = kit.build(k, FITTED, glassAt);
-    for (let j = 0; j < W * H; j++) { const s2 = KB.sol[j] & 7; if (s2) SOLID[j] = s2; }
+    for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { const s2 = KB.sol[j] & 7; if (s2) SOLID[at(x, y)] = s2; } // the kit is drawn in the box
     return KB.inst.map((i) => Object.assign(i, { dmg: 0, hist: null, v: 0, stuck: null, ph: rnd() * 6.28 })); // the kit's parts keep a hold of these very objects
   }
   // controls: CT is what the host asked for, CA where the parts are on their way there (mechanical: they move without power)
@@ -1265,7 +1282,7 @@ export function createCockpit(o = {}) {
   };
   // The damage drawn on the instruments and on the console is the same every frame until one of them is hit or mended,
   // and every pixel of it is opaque: it is kept as one picture and laid on with one call.
-  const fxC = canvasOf(), fxX = fxC.getContext("2d"), fxSeen = []; let fxCon = null, fxConN = -1, fxInk = false;
+  const fxC = canvasOf(W, H), fxX = fxC.getContext("2d"), fxSeen = []; let fxCon = null, fxConN = -1, fxInk = false; // the console's damage: in the box
   function fxPicture() {
     let same = fxCon === S.conFx && fxConN === S.conFx.length && fxSeen.length === INST.length;
     for (let k = 0; same && k < INST.length; k++) same = fxSeen[k] === ((INST[k].dmg && INST[k].fx) || null);
@@ -1304,9 +1321,9 @@ export function createCockpit(o = {}) {
   }
 
   // ---------- save / load: the lasting damage as plain JSON (sparks, rings, shake and the flash are not kept) ----------
-  const SAVE_VERSION = 1;
+  const SAVE_VERSION = 2; // 2: the view's width is kept (a v1 save is a 400 one)
   function packLayer(l) { // a palette of the layer's colours, then runs of [colour index, length] as varints, base64
-    const px32 = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, W * H), pal = [0], at = new Map([[0, 0]]), out = [];
+    const px32 = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, VW * H), pal = [0], at = new Map([[0, 0]]), out = [];
     const vint = (n) => { while (n > 127) { out.push((n & 127) | 128); n >>>= 7; } out.push(n); };
     for (let j = 0; j < px32.length;) { const c = px32[j]; let n = 1; while (j + n < px32.length && px32[j + n] === c) n++;
       if (!at.has(c)) { at.set(c, pal.length); pal.push(c); } vint(at.get(c)); vint(n); j += n; }
@@ -1314,17 +1331,21 @@ export function createCockpit(o = {}) {
     let s = ""; const bytes = Uint8Array.from(out); for (let k = 0; k < bytes.length; k += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
     return { pal, runs: btoa(s) };
   }
-  function unpackLayer(l, d) {
+  /** sw: the width the layer was saved at. Another width: the columns both views share are copied (box x stays box x). */
+  function unpackLayer(l, d, sw) {
     l.img.data.fill(0); l.dirty = true; l.ink = !!d; if (!d) return;
-    const s = atob(d.runs), px32 = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, W * H); let k = 0;
+    const mine = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, VW * H), px32 = sw === VW ? mine : new Uint32Array(sw * H), s = atob(d.runs); let k = 0;
     const vint = () => { let n = 0, sh = 0, b; do { b = s.charCodeAt(k++); n |= (b & 127) << sh; sh += 7; } while (b & 128); return n >>> 0; };
     for (let j = 0; k < s.length;) { const c = d.pal[vint()], n = vint(); px32.fill(c, j, j + n); j += n; }
+    if (px32 === mine) return;
+    const so = (sw - W) / 2, a = Math.max(X0, -so), b = Math.min(X1, W + so); // the box x both views hold
+    for (let y = 0; y < H; y++) mine.set(px32.subarray(y * sw + a + so, y * sw + b + so), at(a, y));
   }
   function save() {
     const inst = {}; for (const [k, v] of KEEP) inst[k] = v; for (const i of INST) inst[instKey(i)] = instSave(i);
     for (const k of Object.keys(inst)) { if (!inst[k].dmg) delete inst[k]; else { const { fx, ...seeds } = inst[k]; inst[k] = seeds; } } // only damage, and as seeds: the pixels come back from them
     return {
-      v: SAVE_VERSION, ship: ck, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
+      v: SAVE_VERSION, width: VW, ship: ck, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
       hull: S.hull, air: S.air, smoke: S.smoke, hits: S.hits, crazed: [...S.crazed], blown: [...S.blown], damaged: S.damaged, vent: S.vent,
       ...(S.failing.length && { failing: S.failing.map(({ p, x, y, seed, t }) => ({ p, x, y, seed, t })) }), // the cracks come back from the seed
       marks: S.marks.map(({ type, x, y, p, seed, onFrame, a, v }) => ({ type, x, y, p, seed, onFrame: !!onFrame, ...(a != null && { a }), ...(v != null && { v }) })), // wires, glow and smoke come back from the seed
@@ -1333,14 +1354,18 @@ export function createCockpit(o = {}) {
     };
   }
   function load(d) {
-    if (!d || d.v !== SAVE_VERSION) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
+    if (!d || (d.v !== 1 && d.v !== SAVE_VERSION)) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
+    const sw = d.v === 1 ? W : snapWidth(d.width); // a save from another width: what is off this view is dropped, new wings start clean
     FITTED = new Set(d.fitted.filter((m) => MODULES.includes(m)));
     const p = loadShip(d.ship); // a fresh cockpit for that ship, then the damage on top
-    Object.assign(S, { hull: d.hull, air: d.air, smoke: d.smoke, hits: { ...d.hits }, crazed: new Set(d.crazed), blown: new Set(d.blown), damaged: { ...d.damaged }, vent: d.vent && { ...d.vent },
-      marks: d.marks.map((m) => ({ ...m, t0: -1e9 })), drips: d.drips.map((x) => ({ ...x })), drops: d.drops.map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })), conFx: d.conFx.slice(),
-      fireSeq: d.fireSeq ?? d.fires.length, fires: d.fires.map((f, k) => ({ id: k + 1, mod: null, fuel: (f.mod && MODULE_FUEL[f.mod]) || "plain", w: 1, ...f, ...(f.fuel === "classic" && { fuel: "plain" }), flare: 0, heat: new Uint8Array(FW * FH) })),
-      failing: (d.failing || []).map((f) => { const g = web({ ...f }); g.drawn = failTarget(g); return g; }) });
-    for (const k of ["fluid", "screen", "burn"]) unpackLayer(L[k], d.layers[k]);
+    const seen = (x) => sw === VW || (x >= X0 && x < X1), pn = paneList.length, ok = (q) => q >= 0 && q < pn; // panes past this view's last are wing panes it has not got
+    const hits = {}; for (const [q, v] of Object.entries(d.hits)) if (sw === VW || ok(+q)) hits[q] = v;
+    const blown = sw === VW ? d.blown : d.blown.filter(ok);
+    Object.assign(S, { hull: d.hull, air: d.air, smoke: d.smoke, hits, crazed: new Set(sw === VW ? d.crazed : d.crazed.filter(ok)), blown: new Set(blown), damaged: { ...d.damaged }, vent: d.vent && (sw === VW || blown.length ? { ...d.vent } : null),
+      marks: d.marks.filter((m) => seen(m.x)).map((m) => ({ ...m, t0: -1e9 })), drips: d.drips.filter((x) => seen(x.x)).map((x) => ({ ...x })), drops: d.drops.filter((x) => seen(x.x)).map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })), conFx: d.conFx.slice(),
+      fireSeq: d.fireSeq ?? d.fires.length, fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: (f.mod && MODULE_FUEL[f.mod]) || "plain", w: 1, ...f, ...(f.fuel === "classic" && { fuel: "plain" }), flare: 0, heat: new Uint8Array(FW * FH) })),
+      failing: (d.failing || []).filter((f) => sw === VW || ok(f.p)).map((f) => { const g = web({ ...f }); g.drawn = failTarget(g); return g; }) });
+    for (const k of ["fluid", "screen", "burn"]) unpackLayer(L[k], d.layers[k], sw);
     redrawMarks();
     KEEP.clear(); for (const [k, v] of Object.entries(d.inst)) KEEP.set(k, { ...v, fx: null });
     INST = buildKit(ck); applyKeep(false);
@@ -1350,11 +1375,12 @@ export function createCockpit(o = {}) {
 
   // ---------- start ----------
   // the parts and effects a game used to draw over the cockpit (src/extras.js)
-  const XT = createExtras({ vx, px, line, rnd, imageData, canvasOf, ship: () => ck, glassAt, paneAt, solidAt: (x, y) => consoleAt(x, y), lipAt, insts: () => instList(), online, calm: () => calm,
+  const VIEW = { VW, OX, X0, X1 };
+  const XT = createExtras({ view: VIEW, vx, px, line, rnd, imageData, canvasOf, ship: () => ck, glassAt, paneAt, solidAt: (x, y) => consoleAt(x, y), lipAt, insts: () => instList(), online, calm: () => calm,
     emit, frame: () => frame, wear: () => o.wear !== false, sparks, smokePuff });
   // the end of the ship (src/annihilate.js)
-  AN = createAnnihilation({ envKey: env.createCanvas, vx, rnd, emit, canvasOf, view, ship: () => ck, mounts: () => XT.mounts(), calm: () => calm, glassAt,
-    clearMask: () => { const m = new Uint8Array(W * H); for (let j = 0; j < W * H; j++) m[j] = pane[j] >= 0 && !SOLID[j] ? 1 : 0; return m; }, insts: () => INST.filter((i) => i.t !== "switches"),
+  AN = createAnnihilation({ view: VIEW, base, envKey: env.createCanvas, vx, rnd, emit, canvasOf, canvas: view, ship: () => ck, mounts: () => XT.mounts(), calm: () => calm, glassAt,
+    clearMask: () => { const m = new Uint8Array(VW * H); for (let j = 0; j < VW * H; j++) m[j] = pane[j] >= 0 && !SOLID[j] ? 1 : 0; return m; }, insts: () => INST.filter((i) => i.t !== "switches"),
     breakInstrument: (i, by, at, big) => breakInstrument(i, by, at, big), sparks, shake: (n) => { if (!calm) S.shake = Math.max(S.shake, n); },
     fire: (x, y, i) => { if (ownFires && !S.blown.size) addFire(x, y, i); }, kick: (x, y, a, fl) => kickFrom(x, y, a, fl), hurt: (n) => XT.hurt(n),
     setHull: (v) => setHull(v), power: (on) => { ext.power = on; }, flicker: () => { flick = 3 + ((rnd() * 5) | 0); },
@@ -1382,8 +1408,10 @@ export function createCockpit(o = {}) {
   if (o.modules) setModules(o.modules);
 
   const api = {
-    /** The 400x300 canvas the cockpit draws into. Glass is see-through unless background is "space". */
-    canvas: view, width: W, height: H,
+    /** The canvas the cockpit draws into (width x 300; the box in its middle). Glass is see-through unless background is "space". */
+    canvas: view, width: VW, height: H,
+    /** Where the 400x300 box sits on the canvas: { x, y, w, h }. Every x the cockpit takes and gives is a box x (canvas x - box.x). */
+    get box() { return { x: OX, y: 0, w: W, h: H }; },
     /** Resolves when the ship's art has loaded. */
     get ready() { return ready; },
     get ship() { return ck; },

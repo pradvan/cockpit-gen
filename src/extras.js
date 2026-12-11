@@ -17,7 +17,8 @@ const TICK_LIFE = 240, EDGE = 12, BAR_W = 24;
 
 export function createExtras(K) {
   const X = { recoil: 0, jx: 0, jy: 0, hurt: 0, ticks: [], muz: [0, 0], cut: false, work: [], brackets: false, rig: null, rigSeen: false, mounts: null, rail: null, edgeLvl: -1 };
-  const edgeImg = K.imageData(), edgeC = K.canvasOf(), edgeX = edgeC.getContext("2d");
+  const { VW, X0, X1 } = K.view || { VW: W, X0: 0, X1: W }; // the red edge runs round the whole view, wings and all
+  const edgeImg = K.imageData(VW, H), edgeC = K.canvasOf(VW, H), edgeX = edgeC.getContext("2d");
   const { px, line } = K, R = (c, x, y, w, h) => { K.vx.fillStyle = c; K.vx.fillRect(Math.round(x), Math.round(y), w, h); };
   const pal = () => KIT_STYLE[K.ship()] || KIT_STYLE.cockpit6;
 
@@ -111,10 +112,10 @@ export function createExtras(K) {
     const pulse = hull < 0.25 ? 0.22 + 0.16 * Math.sin((K.frame() / 60) * 6) : 0, amt = K.calm() ? 0 : Math.max(X.hurt / 16, pulse), lvl = Math.round(amt * 32);
     if (lvl < 1) return;
     if (lvl !== X.edgeLvl) { X.edgeLvl = lvl; const a = lvl / 32, d = edgeImg.data; d.fill(0);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const e = Math.min(x, y, W - 1 - x, H - 1 - y); if (e >= EDGE) { x = W - 1 - EDGE; continue; }
-        if (dz(x, e) < a * (1 - e / EDGE)) { const o = (y * W + x) * 4; d[o] = 255; d[o + 1] = 42; d[o + 2] = 26; d[o + 3] = 255; } }
+      for (let y = 0; y < H; y++) for (let x = X0; x < X1; x++) { const e = Math.min(x - X0, y, X1 - 1 - x, H - 1 - y); if (e >= EDGE) { x = X1 - 1 - EDGE; continue; }
+        if (dz(x, e) < a * (1 - e / EDGE)) { const o = (y * VW + x - X0) * 4; d[o] = 255; d[o + 1] = 42; d[o + 2] = 26; d[o + 3] = 255; } }
       edgeX.putImageData(edgeImg, 0, 0); }
-    K.vx.drawImage(edgeC, 0, 0);
+    K.vx.drawImage(edgeC, X0, 0);
   }
   function drawTop(S) {
     const f = K.frame(), blink = (f >> 3) & 1;

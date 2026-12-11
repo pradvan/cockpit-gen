@@ -29,7 +29,11 @@ export interface CockpitOptions {
   ship?: ShipKey;
   /** Seed for every random choice: same seed + same calls = same pixels. */
   seed?: number;
-  /** Draw into this 400x300 canvas instead of a new one. */
+  /** The view's width at 300 tall: 400 (4:3, the default) to 720, in steps of 8 (others are rounded). The 400x300 box
+   *  stays in the middle and the cockpit carries on left and right of it; box coordinates never move, so the wings
+   *  are x < 0 and x >= 400. Fixed for the cockpit's life: for a new shape, make a new cockpit and load() the old one's save(). */
+  width?: number;
+  /** Draw into this canvas (width x 300) instead of a new one. */
   canvas?: HTMLCanvasElement;
   /** "transparent" (default): intact glass is see-through so the game shows behind it. "space": a placeholder starfield. */
   background?: "transparent" | "space";
@@ -183,8 +187,11 @@ export const RADII: number[];
 
 export interface Cockpit {
   readonly canvas: HTMLCanvasElement;
-  readonly width: 400;
+  /** The canvas's width: 400 unless a wider view was asked for. */
+  readonly width: number;
   readonly height: 300;
+  /** Where the 400x300 box sits on the canvas. Every x the cockpit takes and gives is a box x: box x = canvas x - box.x. */
+  readonly box: { x: number; y: 0; w: 400; h: 300 };
   /** Resolves when the ship's art has loaded. */
   readonly ready: Promise<void>;
   readonly ship: ShipKey;
@@ -295,6 +302,10 @@ export interface Cockpit {
 }
 
 export function createCockpit(options?: CockpitOptions): Cockpit;
+/** The cockpit width for a screen (or window) of that shape: 300 tall, as wide as the screen is, 400 (4:3) to MAX_W, in steps of 8. */
+export function viewWidth(screenWidth: number, screenHeight: number): number;
+/** The widest view: 720 (2.4:1). Wider screens keep small bars. */
+export const MAX_W: 720;
 export const MODULES: ModuleType[];
 export const MODULE_LABELS: Record<ModuleType, string>;
 export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
