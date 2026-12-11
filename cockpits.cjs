@@ -1,20 +1,29 @@
 // Pixel-art cockpit frames for cockpit1 (Hondo Civix, Pontex Aztek), cockpit6 (Taiyota Takoma), cockpit4 (Chevron Silvrado), cockpit5 (spare).
 // The window shapes are the original cockpits' exact ones (masks/, turned into a distance field by prep.py).
-// Drawn at 400x300 (half of the 800x600 game) with a fixed palette per ship and ordered dither, no anti-aliasing,
-// then scaled 4x nearest-neighbour to 1600x1200. Glass is alpha 0. The _off picture is the same, darkened.
+// Drawn at 720x300 (the wide cockpit: the 400x300 box in columns 160..559, wings beside it) with a fixed palette per
+// ship and ordered dither, no anti-aliasing. Glass is alpha 0. The _off picture is the same, darkened.
+// Writes <ship>_wide_on / _wide_off (720x300) and the box's own <ship>_on / _off, the middle 400 columns scaled 4x
+// nearest-neighbour to 1600x1200; the damage layers (_cracks, _oils) are the box's, 400x300 scaled 4x.
+// The random detail is laid box first, on the seed and in the order it had when the art was 400 wide, then the wings
+// on a seed of their own: the wings add to the box and do not move what is in it.
 //   python prep.py <outdir> && node cockpits.cjs <outdir> [cockpit1|cockpit6|cockpit4|cockpit5]
 const { createCanvas } = require("canvas");
 const fs = require("fs"), path = require("path");
 const OUT = process.argv[2], ONLY = process.argv[3];
-const MAIN = require.main === module; // run as a script: build the four ships; required: lend the frame painter (car.cjs)
-const W = 400, H = 300, SCALE = 4;
+const MAIN = require.main === module; // run as a script: build the four ships; required: lend the frame painter
+const WIDE = 720, BOX = 400, OX = 160, H = 300, SCALE = 4;
+let W = WIDE; // the picture being painted: the wide cockpit, or (damage layers) the box
 const LV = [-0.55, -0.83]; // light comes from the top-left
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
-let buf, seed, HU, FR, ST, field; // pixels, rng state, the ship's hull / frame / steel ramps, its window field
-const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+let buf, seed, wseed, HU, FR, ST, field; // pixels, rng states (box, wings), the ship's hull / frame / steel ramps, its window field
+const boxRnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), wingRnd = () => ((wseed = (wseed * 16807) % 2147483647) / 2147483647);
+let rnd = boxRnd; // the wings' detail is drawn with rnd = wingRnd, so the box's draws stay as they were
+const onWings = (fn) => { rnd = wingRnd; try { fn(); } finally { rnd = boxRnd; } };
+const wingX = () => { const v = (rnd() * 2 * OX) | 0; return v < OX ? v : v + BOX; }; // a column in a wing
+const WING_N = (n) => Math.round((n * 2 * OX) / BOX); // as many in the wings as the box has, for the same density
 const set = (x, y, c) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < W && y < H) buf[y * W + x] = c; };
 const get = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? buf[y * W + x] : null);
 const mix = (a, b, t) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
@@ -36,10 +45,11 @@ function hexBolt(x, y) { // steel hex head, 3x3
 // ---------- the picture ----------
 function draw(ship, on) {
   buf = new Array(W * H).fill(null);
-  seed = ship.seed;
+  seed = ship.seed; wseed = ship.seed * 53 + 11;
   // hull: soft vignette and scuffs
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, ramp(HU.slice(1, 6), 0.55 - Math.abs(y - 150) / 520 - Math.abs(x - 200) / 900, x, y));
-  for (let k = 0; k < 260; k++) { const x = rnd() * W | 0, y = rnd() * H | 0; set(x, y, HU[rnd() < 0.5 ? 4 : 1]); if (rnd() < 0.4) set(x + 1, y, HU[4]); }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, ramp(HU.slice(1, 6), 0.55 - Math.abs(y - 150) / 520 - Math.abs(x - W / 2) / 900, x, y));
+  for (let k = 0; k < 260; k++) { const x = OX + (rnd() * BOX | 0), y = rnd() * H | 0; set(x, y, HU[rnd() < 0.5 ? 4 : 1]); if (rnd() < 0.4) set(x + 1, y, HU[4]); }
+  onWings(() => { for (let k = 0; k < WING_N(260); k++) { const x = wingX(), y = rnd() * H | 0; set(x, y, HU[rnd() < 0.5 ? 4 : 1]); if (rnd() < 0.4) set(x + 1, y, HU[4]); } });
   // struts with volume: lit near each window and toward the light, darker deep in the strut
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const f = field[y * W + x]; if (f.d < 0) continue;
@@ -63,6 +73,52 @@ function draw(ship, on) {
     set(x, y, HU[0]);
     const ox = Math.round(f.nx), oy = Math.round(f.ny); set(x + ox, y + oy, HU[5]);
   }
+  // the cabin wall past the last windows, in perspective: the side walls run back toward us from the canopy, so their
+  // stringers are lines out of the vanishing point (they open like a fan toward the screen edge), the frames get further
+  // apart the nearer they are, and the conduit and the rivet rows ride the same lines. Nothing is drawn flat on.
+  // A ship with rounded glass (glassBow) has a rounded cabin: her frames are hoops and her stringers sag, round rivets.
+  // And it is a working ship: plates of different ages, lines that wander a pixel, rivets missing, scratches, dents,
+  // grime under the stringers, a patch welded on.
+  { const VPX = W / 2, VPY = 140, round = ship.glassBow ? 1 : 0, deep = (x, y) => { const f = field[y * W + x]; return f && f.d > f.pane.R + 13; };
+    let ws = ship.seed * 31 + 7; const wr = () => ((ws = (ws * 16807) % 2147483647) / 2147483647), hash = (a, b) => (((a * 73856093) ^ (b * 19349663)) >>> 0) % 97;
+    const wobF = Array.from({ length: 24 }, () => (wr() - 0.5) * 1.6), wobS = Array.from({ length: 24 }, () => (wr() - 0.5) * 2.2);
+    const SE = (x, y) => { const yn = (y - VPY) / 150; return Math.abs(x - VPX) + round * 11 * yn * yn + wobF[(y >> 4) % 24]; }; // hoops bulge away from the middle height
+    const VE = (x, y) => { const s = Math.abs(x - VPX); return ((y - VPY) * 200) / s + round * 9 * Math.sin(((s - 214) / 146) * Math.PI) + wobS[(x >> 4) % 24]; };
+    const band = (v) => Math.floor((v + 115) / 46), plate = (s) => Math.floor(Math.log(s / 214) / Math.log(1.085)), near = (s) => 214 * Math.pow(1.085, plate(s));
+    const shade = (x, y, d) => { const ix = HU.indexOf(get(x, y)); if (ix >= 0) set(x, y, HU[Math.max(0, Math.min(6, ix + d))]); };
+    const wall = new Uint8Array(W * H);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { if (!deep(x, y)) continue;
+      const s0 = Math.abs(x - VPX); if (s0 < 222) continue; // the wings only
+      const s = SE(x, y), v = VE(x, y), k = s0 / 200, side = x < VPX ? 0 : 1, pid = hash(plate(s) * 4 + side, band(v));
+      const fw = 1 + Math.round(k * 1.6), sw = Math.max(1, Math.round(k * 1.3));
+      const intoF = s - near(s), sv = (v + 115) - band(v) * 46, svPx = sv * k;
+      if (intoF < fw + 2) { set(x, y, intoF < 1 ? HU[6] : intoF < fw + 1 ? HU[4] : HU[0]); continue; }
+      if (svPx < sw + 2) { set(x, y, svPx < 1 ? HU[6] : svPx < sw + 1 ? HU[4] : HU[0]); continue; }
+      wall[y * W + x] = 1;
+      if (pid % 6 === 0) shade(x, y, -1); else if (pid % 6 === 1 && (x + y) % 2) shade(x, y, 1); // plates of different ages
+      { const t = intoF / (near(s) * 0.085); if (t > 0.55 && (BAYER[y & 3][x & 3] + 0.5) / 16 < (t - 0.55) * 1.4) shade(x, y, -1); } // each plate falls into shade toward the next frame
+      const wide = near(s) * 0.085;
+      if (Math.abs(intoF - wide * 0.5) < 0.6 && y % 2 && pid % 4) set(x, y, HU[y % 4 === 1 ? 5 : 2]); // a rib down most plates
+      if (v > -108 && v < -100) set(x, y, v < -106 ? ST[5] : v > -102 ? ST[1] : ST[3]); // the conduit, thicker as it comes near
+      else if ((sv < 46 && sv > 38) || sv < 8) { const row = sv < 8 ? 5 : 41;
+        if (Math.abs(sv - row) * k < 0.7 && (Math.abs(intoF - fw - 5) < 0.6 || Math.abs(intoF - (wide - 4)) < 0.6) && hash(x, y) % 6) (round ? rivet : ship.fasten)(x, y); } // one in six is gone
+    }
+    const spot = () => { for (let n = 0; n < 400; n++) { const x = (wr() * W) | 0, y = 8 + ((wr() * (H - 60)) | 0); if (wall[y * W + x]) return [x, y]; } return null; };
+    for (let n = 0; n < 34; n++) { const p = spot(); if (!p) break; // scratches: a bright line with its shadow, along the wall or across it
+      const a = wr() < 0.6 ? Math.atan2(p[1] - VPY, p[0] - VPX) + (wr() - 0.5) * 0.5 : wr() * 6.28, len = 5 + wr() * 18;
+      for (let t = 0; t < len; t++) { const x = Math.round(p[0] + Math.cos(a) * t), y = Math.round(p[1] + Math.sin(a) * t); if (!wall[y * W + x]) break; set(x, y, HU[wr() < 0.7 ? 5 : 6]); if (wall[(y + 1) * W + x]) shade(x, y + 1, -1); } }
+    for (let n = 0; n < 12; n++) { const p = spot(); if (!p) break; const r = 3 + wr() * 4; // dents: dark where the light cannot reach, a lit lower lip
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const q = Math.hypot(dx, dy * 1.3) / r, x = Math.round(p[0] + dx), y = Math.round(p[1] + dy); if (q > 1 || !wall[y * W + x]) continue;
+        const lit = (dx * 0.55 + dy * 0.83) / r; if (lit < -0.2) shade(x, y, -1); else if (lit > 0.45 && q > 0.6) shade(x, y, 1); } }
+    for (let n = 0; n < 26; n++) { const p = spot(); if (!p) break; const len = 6 + wr() * 22, w2 = wr() < 0.3 ? 2 : 1; // grime running down the plates
+      for (let t = 0; t < len; t++) for (let u = 0; u < w2; u++) { const x = p[0] + u, y = p[1] + t; if (!wall[y * W + x]) break; if ((BAYER[y & 3][x & 3] + 0.5) / 16 < 0.75 * (1 - t / len)) shade(x, y, -1); } }
+    for (let n = 0; n < 4; n++) { const p = spot(); if (!p) break; const pw = 10 + ((wr() * 8) | 0), ph = 8 + ((wr() * 6) | 0), sk = (wr() - 0.5) * 0.5; // a patch plate welded over a hole
+      let ok = true; for (let dy = -1; dy <= ph && ok; dy++) for (let dx = -1; dx <= pw; dx++) if (!wall[(p[1] + dy) * W + p[0] + dx + Math.round(dy * sk)]) { ok = false; break; }
+      if (!ok) continue;
+      for (let dy = 0; dy < ph; dy++) for (let dx = 0; dx < pw; dx++) { const x = p[0] + dx + Math.round(dy * sk), y = p[1] + dy, edge = dx === 0 || dy === 0 || dx === pw - 1 || dy === ph - 1;
+        set(x, y, edge ? (dx === 0 || dy === 0 ? HU[6] : HU[0]) : HU[(dx + dy) % 3 ? 4 : 5]); }
+      for (const [dx, dy] of [[2, 2], [pw - 3, 2], [2, ph - 3], [pw - 3, ph - 3]]) set(p[0] + dx + Math.round(dy * sk), p[1] + dy, ST[5]); }
+  }
   // window frames: gasket, lit inner bevel, seam, face, outer bevel, outline, cast shadow
   const step = (v) => (v > 0.35 ? 2 : v > -0.35 ? 1 : 0);
   const rim = new Uint8Array(W * H);
@@ -78,34 +134,45 @@ function draw(ship, on) {
     else if (d < R + 2.6 && f.ny >= -0.2) { const c = get(x, y); set(x, y, (x + y) % 2 ? HU[1] : c); }
   }
   // wear on the frame faces
-  for (let k = 0; k < 260; k++) {
-    const x = rnd() * W | 0, y = rnd() * H | 0, f = field[y * W + x];
-    if (f.d > 4 && f.d < f.pane.R - 1.5) ship.wear(x, y);
-  }
-  // fasteners along the middle of each frame face, at least 12 px apart
+  const wear = (x, y) => { const f = field[y * W + x]; if (f.d > 4 && f.d < f.pane.R - 1.5) ship.wear(x, y); };
+  for (let k = 0; k < 260; k++) { const x = OX + (rnd() * BOX | 0), y = rnd() * H | 0; wear(x, y); }
+  // fasteners along the middle of each frame face, at least 12 px apart: the box's, then the wings'
   const placed = [];
-  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+  const fasten = (x0, x1) => { for (let y = 2; y < H - 2; y++) for (let x = x0; x < x1; x++) {
     const f = field[y * W + x]; if (f.d < 0) continue;
     if (Math.abs(f.d - (f.pane.R + 2.4) / 2) > 0.5) continue;
     if (placed.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < 144)) continue;
     placed.push([x, y]); ship.fasten(x, y);
-  }
+  } };
+  fasten(OX + 2, OX + BOX - 2); fasten(2, OX); fasten(OX + BOX, W - 2);
   // overhead shadow: the hull darkens toward the ceiling so the eye goes to the window
   for (let y = 0; y < 44; y++) for (let x = 0; x < W; x++) {
     const f = field[y * W + x]; if (f.d < f.pane.R + 1) continue;
     const c = get(x, y), i = HU.indexOf(c);
     if (i > 0 && (BAYER[y & 3][x & 3] + 0.5) / 16 < (44 - y) / 44) set(x, y, HU[i - 1]);
   }
-  if (ship.accent) ship.accent();
+  if (ship.accent) ship.accent((x) => x >= OX && x < OX + BOX, 40);
+  onWings(() => { for (let k = 0; k < WING_N(260); k++) { const x = wingX(), y = rnd() * H | 0; wear(x, y); }
+    if (ship.accent) ship.accent((x) => x < OX || x >= OX + BOX, WING_N(40)); });
   if (ship.decorate) ship.decorate();
   for (let i = 0; i < buf.length; i++) if (field[i].d < 0) buf[i] = null; // glass stays clear
-  // faint canopy glare: two soft diagonal streaks in the top-left of each window
-  const minU = new Map();
-  for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d >= 0) continue; const u = (i % W) + ((i / W) | 0); if (!(minU.get(f.pane) <= u)) minU.set(f.pane, u); }
+  // canopy glare that tells how each pane sits: the pane dead ahead is flat on to us (two thin streaks at 45 degrees);
+  // the further a pane is round the side, the more it is turned away: its streaks stand up toward the vertical on one
+  // side and lie down on the other, grow wider and brighter (a grazing pane mirrors more), and a third streak appears
+  // a ship with curved glass (glassBow) bows its streaks: they bend round the pane's middle like a reflection on a dome
+  const across = (q, x, y) => { const s = (x - q.cx) * q.ny - (y - q.cy) * q.nx; return x * q.nx + y * q.ny + q.bow * s * s; };
+  // not every pane catches the light: the one dead ahead always, under half of the rest, the same pair on both sides (lit)
+  const info = new Map();
+  for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d >= 0) continue; let q = info.get(f.pane); if (!q) info.set(f.pane, q = { x: 0, y: 0, n: 0, min: Infinity }); q.x += i % W; q.y += (i / W) | 0; q.n++; }
+  for (const q of info.values()) { const dx = (q.x / q.n - W / 2) / (W / 2), dy = (q.y / q.n - 140) / 150, a = ((52 - 40 * Math.abs(dx) + 14 * dy) * Math.PI) / 180, side = dx < -0.12 ? -1 : 1; // the left side is the right side in a mirror; the pane dead ahead keeps the plain 52 degrees
+    q.turn = Math.min(1, Math.abs(dx) * 1.15 + Math.abs(dy) * 0.25); q.nx = Math.sin(a) * side; q.ny = Math.cos(a); q.cx = q.x / q.n; q.cy = q.y / q.n; { const h = (Math.round(Math.abs(q.cx - W / 2) / 12) * 73 + Math.round(q.cy / 12) * 151 + ship.seed) % 100; q.lit = Math.abs(dx) < 0.12 || h < 45; } q.bow = -(ship.glassBow || 0) / Math.max(40, Math.sqrt(q.n)); } // the streak runs along (cos a, -sin a); (nx, ny) is across it
+  for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d >= 0) continue; const q = info.get(f.pane), u = across(q, i % W, (i / W) | 0); if (u < q.min) q.min = u; }
   for (let i = 0; i < W * H; i++) {
     const f = field[i]; if (f.d >= 0) continue;
-    const k = (i % W) + ((i / W) | 0) - minU.get(f.pane);
-    if ((k >= 22 && k < 26) || (k >= 31 && k < 33)) buf[i] = [255, 255, 255, k < 26 ? 22 : 14];
+    const q = info.get(f.pane), k = across(q, i % W, (i / W) | 0) - q.min, w1 = 4, g1 = 22, w2 = 2, g2 = 31; // quiet again: the two thin streaks every pane had before; only their angle tells how the pane sits
+    if (!q.lit) continue;
+    if (k >= g1 && k < g1 + w1) buf[i] = [255, 255, 255, 22];
+    else if (k >= g2 && k < g2 + w2) buf[i] = [255, 255, 255, 14];
   }
   // dash lip in the foreground: a shelf below the windows with a lit top edge (Wing Commander style)
   const low = new Array(W).fill(0);
@@ -114,7 +181,7 @@ function draw(ship, on) {
   for (let x = 0; x < W; x++) {
     let top = ship.dashY;
     for (let j = -8; j <= 8; j++) if (x + j >= 0 && x + j < W) top = Math.max(top, low[x + j] + 5);
-    top += Math.round(Math.abs(x - 200) / 40); // the shelf curves down toward the sides
+    top += Math.round(Math.abs(x - W / 2) / 40); // the shelf curves down toward the sides
     if (top > H - 3) continue;
     // top face (tilted up toward the light), front lip, then the darker front face
     const D = ship.dashTop ? ship.dashTop.map(hex) : FR, FH = 9;
@@ -127,12 +194,12 @@ function draw(ship, on) {
     tops[x] = top;
   }
   // dash top seams, receding toward the view centre
-  for (let xs = 30; xs < W; xs += 48) for (let k = 2; k < 9; k++) {
+  for (let xs = (OX + 30) % 48; xs < W; xs += 48) for (let k = 2; k < 9; k++) { // where they were in the box, and on out
     const t = tops[Math.min(W - 1, Math.max(0, xs))]; if (t == null) continue;
-    const x = Math.round(xs + ((xs - 200) * k) / 40);
+    const x = Math.round(xs + ((xs - W / 2) * k) / 40);
     set(x, t + k, HU[0]); set(x + 1, t + k, ship.dashTop ? hex(ship.dashTop[6]) : FR[6]);
   }
-  if (ship.dashBolts) for (let x = 14; x < W; x += 24) { const t = tops[x]; if (t != null) hexBolt(x, t + 5); }
+  if (ship.dashBolts) for (let x = (OX + 14) % 24; x < W; x += 24) { const t = tops[x]; if (t != null) hexBolt(x, t + 5); }
   if (!on) { // powered down: much darker and cooler, but the window rims still catch cold starlight
     for (let i = 0; i < buf.length; i++) {
       const c = buf[i]; if (!c || c.length !== 3) continue;
@@ -147,12 +214,12 @@ function draw(ship, on) {
 // Hull (H), frame (FR) and steel (S) ramps come from each ship's exterior sprite. mainR / sideR = frame width in px.
 const SHIPS = [
   { // HONDO CIVIX (t1_01): brick-copper riveted plates
-    file: "cockpit1", dashY: 268,
-    accent() { // verdigris patina blooms on the copper frame faces
+    file: "cockpit1", dashY: 268, glassBow: 0.5,
+    accent(where, count) { // verdigris patina blooms on the copper frame faces (where: the columns to bloom in)
       const V = ["#1f4a3c", "#2f6e58", "#4c9a7c"].map(hex);
       const face = [];
-      for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d > 4 && f.d < f.pane.R - 1.5) face.push(i); }
-      for (let k = 0; k < 40; k++) {
+      for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d > 4 && f.d < f.pane.R - 1.5 && where(i % W)) face.push(i); }
+      for (let k = 0; k < count; k++) {
         const i0 = face[(rnd() * face.length) | 0], cx = i0 % W, cy = (i0 / W) | 0;
         for (let j = 0; j < 14; j++) { const x = cx + ((rnd() * 7) | 0) - 3, y = cy + ((rnd() * 3) | 0) - 1, f = field[y * W + x];
           if (f && f.d > 3.9 && f.d < f.pane.R - 1.5) set(x, y, V[(rnd() * 3) | 0]); }
@@ -174,13 +241,13 @@ const SHIPS = [
     fasten: hexBolt,
   },
   { // CHEVRON SILVRADO (t1_03): taupe armour, black plating; one window, so panel seams run out from it
-    file: "cockpit4", dashY: 266, smallPanes: true, stripe: "#ff9a20", seed: 4404, mainR: 11, sideR: 6,
+    file: "cockpit4", dashY: 266, glassBow: 0.55, smallPanes: true, stripe: "#ff9a20", seed: 4404, mainR: 11, sideR: 6,
     H: ["#050506", "#0b090a", "#111112", "#191a1b", "#212121", "#2c2a29", "#3a3634"],
     FR: ["#0b090a", "#2a201c", "#56443b", "#6f5951", "#816962", "#98857b", "#c9b9ad"],
     S: ["#0d0d0d", "#1e1e1e", "#2f2f2f", "#444444", "#585858", "#716865", "#9a9290"],
     wear(x, y) { set(x, y, ST[4]); if (rnd() < 0.4) set(x + 1, y, ST[5]); },
     fasten: hexBolt,
-    decorate: () => seams([204, 140], [[0, 0], [110, 0], [290, 0], [400, 0], [400, 150], [0, 300], [120, 300], [280, 300], [400, 300]]),
+    decorate: () => seams([364, 140], [[0, 0], [150, 0], [270, 0], [450, 0], [570, 0], [720, 0], [720, 150], [0, 150], [0, 300], [140, 300], [280, 300], [440, 300], [580, 300], [720, 300]]),
   },
   { // cockpit5 Aurum: gunmetal frame, brass bolts; a windshield, two leaning side wings and a skylight over each wing
     file: "cockpit5", dashY: 258, smallPanes: true,
@@ -190,10 +257,10 @@ const SHIPS = [
     S: ["#140f06", "#2c210c", "#4e3a14", "#7a5a1e", "#a8822c", "#d4ac48", "#f4dc90"],
     wear(x, y) { if (rnd() < 0.4) set(x, y, FR[5]); else { set(x, y, FR[2]); set(x + 1, y, FR[1]); } },
     fasten: hexBolt,
-    decorate: () => seams([200, 120], [[0, 0], [140, 0], [260, 0], [400, 0], [0, 300], [100, 300], [300, 300], [400, 300]]),
+    decorate: () => seams([360, 120], [[0, 0], [130, 0], [300, 0], [420, 0], [590, 0], [720, 0], [0, 300], [120, 300], [260, 300], [460, 300], [600, 300], [720, 300]]),
   },
 ];
-// panel joints running out from a point inside the window to the screen edge (for one-window cockpits)
+// panel joints running out from a point inside the window to the screen edge (wide picture x)
 function seams(C, targets) {
   for (const [tx, ty] of targets) {
     const n = Math.max(Math.abs(tx - C[0]), Math.abs(ty - C[1]));
@@ -284,47 +351,61 @@ function oils(ship, inside) {
 }
 
 // ---------- run ----------
-function save(b, file) {
-  const c = createCanvas(W * SCALE, H * SCALE), ctx = c.getContext("2d");
-  const img = ctx.createImageData(W * SCALE, H * SCALE);
-  for (let y = 0; y < H * SCALE; y++) for (let x = 0; x < W * SCALE; x++) {
-    const p = b[((y / SCALE) | 0) * W + ((x / SCALE) | 0)], o = (y * W * SCALE + x) * 4;
+// b: a picture w wide; written from column x0, cols columns of it, scaled up by scale
+function save(b, file, { w = W, x0 = 0, cols = w, scale = SCALE } = {}) {
+  const c = createCanvas(cols * scale, H * scale), ctx = c.getContext("2d");
+  const img = ctx.createImageData(cols * scale, H * scale);
+  for (let y = 0; y < H * scale; y++) for (let x = 0; x < cols * scale; x++) {
+    const p = b[((y / scale) | 0) * w + x0 + ((x / scale) | 0)], o = (y * cols * scale + x) * 4;
     if (p) { img.data[o] = p[0]; img.data[o + 1] = p[1]; img.data[o + 2] = p[2]; img.data[o + 3] = p.length > 3 ? p[3] : 255; }
   }
   ctx.putImageData(img, 0, 0);
   fs.writeFileSync(file, c.toBuffer("image/png"));
 }
-// set the ship and window field the painter works on (car.cjs paints its own frame through this)
-function use(ship, m) {
+// set the ship and window field the painter works on; x0, w: the columns of the mask's field to work on (the box: OX, BOX)
+function use(ship, m, x0 = 0, w = m.d.length / H) {
   HU = ship.H.map(hex); FR = ship.FR.map(hex); ST = ship.S.map(hex);
   const panes = Array.from({ length: m.panes }, (_, i) => ({ R: i === 0 ? ship.mainR : ship.sideR })); // pane 0 = main window
-  field = Array.from({ length: W * H }, (_, i) => ({ d: m.d[i], nx: m.nx[i], ny: m.ny[i], pane: panes[Math.max(0, m.pane[i])], pid: m.pane[i] }));
+  const mw = m.d.length / H; W = w;
+  field = Array.from({ length: W * H }, (_, i) => { const j = ((i / W) | 0) * mw + x0 + (i % W); return { d: m.d[j], nx: m.nx[j], ny: m.ny[j], pane: panes[Math.max(0, m.pane[j])], pid: m.pane[j] }; });
   paneCount = m.panes;
 }
-module.exports = { draw, use, save, set, rivet, W, H, SCALE };
+// the glass map over columns x0..x0+w of a w-wide view of the mask: rle "pane:count" (-1 = frame) and each pane's centre
+// in box x (from where it shows in this view) and its area here
+function glassMap(m, x0, w) {
+  const mw = m.d.length / H, runs = [], info = new Map(); let v = null, n = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
+    const j = y * mw + x0 + x, p = m.d[j] < 0 ? m.pane[j] : -1;
+    if (p >= 0) { const q = info.get(p) || (info.set(p, { x: 0, y: 0, n: 0 }), info.get(p)); q.x += x0 + x - OX; q.y += y; q.n++; }
+    if (p === v) n++; else { if (v !== null) runs.push(v + ":" + n); v = p; n = 1; }
+  }
+  runs.push(v + ":" + n);
+  const ids = [...info.keys()].sort((a, b) => a - b);
+  if (ids.some((p, i) => p !== i)) throw new Error("the panes in view are not numbered 0.." + (ids.length - 1) + ": " + ids);
+  return { rle: runs.join(","), panes: ids.map((p) => { const q = info.get(p); return { cx: Math.round(q.x / q.n), cy: Math.round(q.y / q.n), area: q.n }; }) };
+}
+module.exports = { draw, use, save, set, rivet, WIDE, BOX, OX, H, SCALE };
 if (MAIN) {
-const DATA = {}; // pane map per cockpit for the playground (glass pixel -> pane index, frame -> -1), run-length coded
+const DATA = {}; // pane map per cockpit for the lab and the engine, run-length coded: the box's, and the wide one's
 const MASKS = JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8"));
 for (const ship of SHIPS) {
   if (ONLY && ship.file !== ONLY) continue;
   const m = MASKS[ship.file];
+  if (m.d.length !== WIDE * H) throw new Error(ship.file + ": the ships' field must be the wide one (masks/" + ship.file + "_wide.png)");
   use(ship, m);
-  save(draw(ship, true), path.join(OUT, ship.file + "_on.png"));
-  save(draw(ship, false), path.join(OUT, ship.file + "_off.png"));
-  { const runs = []; let v = null, n = 0, info = Array.from({ length: m.panes }, () => ({ x: 0, y: 0, n: 0 }));
-    for (let i = 0; i < W * H; i++) {
-      const p = m.d[i] < 0 ? m.pane[i] : -1;
-      if (p >= 0) { info[p].x += i % W; info[p].y += (i / W) | 0; info[p].n++; }
-      if (p === v) n++; else { if (v !== null) runs.push(v + ":" + n); v = p; n = 1; }
-    }
-    runs.push(v + ":" + n);
-    DATA[ship.file] = { rle: runs.join(","), panes: info.map((q) => ({ cx: Math.round(q.x / q.n), cy: Math.round(q.y / q.n), area: q.n })) }; }
+  for (const on of [true, false]) {
+    const b = draw(ship, on), tag = on ? "_on.png" : "_off.png";
+    save(b, path.join(OUT, ship.file + "_wide" + tag), { scale: 1 });
+    save(b, path.join(OUT, ship.file + tag), { x0: OX, cols: BOX });
+  }
+  DATA[ship.file] = { ...glassMap(m, OX, BOX), wide: glassMap(m, 0, WIDE) };
+  use(ship, m, OX, BOX); // the damage layers are the box's
   save(cracks(ship, 1), path.join(OUT, ship.file + "_cracks.png"));
   save(cracks(ship, 2), path.join(OUT, ship.file + "_cracks2.png"));
   save(oils(ship, false), path.join(OUT, ship.file + "_oils.png"));
   save(oils(ship, true), path.join(OUT, ship.file + "_oils_in.png"));
   console.log("ok", ship.file);
 }
-const DATA_HEAD = "// generated by cockpits.cjs: glass pane map per cockpit (400x300)";
+const DATA_HEAD = "// generated by cockpits.cjs: glass pane map per cockpit (400x300; .wide: 720x300, the box in columns 160..559)";
 fs.writeFileSync(path.join(OUT, "cockpit-data.js"), [DATA_HEAD, "window.COCKPIT_DATA = " + JSON.stringify(DATA) + ";", ""].join("\n"));
 }

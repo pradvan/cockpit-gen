@@ -4,7 +4,7 @@
 // A wide cockpit (width > 400) keeps the 400x300 box in the middle of its canvas: every x the engine and the host use is
 // a box x, so the box keeps its numbers; the wings are x < 0 and x >= 400. Pixel buffers cover the whole view and are
 // indexed through at() / xOf() / yOf(); the canvas carries a base translate of OX so drawing calls take box x as they are.
-import { W, H, mulberry, BAYER, clamp01, hyp, snapWidth, viewOf } from "./util.js";
+import { W, H, mulberry, BAYER, clamp01, hyp, snapWidth, viewOf, MAX_W } from "./util.js";
 import { MODULES, CONDITIONS, WEAPONS, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD, KIT_STYLE } from "./data.js";
 import { SHIP_DATA, ART } from "./assets.js";
 import { createKit } from "./kit.js";
@@ -27,6 +27,22 @@ function browserEnv() {
     createImageData: (w, h) => new ImageData(w, h),
     loadImage: (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }),
   };
+}
+
+// The wide glass map of a ship (720 x 300, the box in its middle), decoded once.
+const WIDE_MAPS = new Map();
+function wideMap(k) {
+  let m = WIDE_MAPS.get(k); if (m) return m;
+  m = new Int8Array(MAX_W * H); let i = 0;
+  for (const run of SHIP_DATA[k].wide.rle.split(",")) { const [v, n] = run.split(":").map(Number); m.fill(v, i, i + n); i += n; }
+  WIDE_MAPS.set(k, m); return m;
+}
+// The panes a view vw wide shows, by their number in the wide map (the box's always, first): index = the pane's number there.
+function idsAt(k, vw) {
+  const d = SHIP_DATA[k]; if (vw === W || !d.wide) return d.panes.map((_, p) => p);
+  const m = wideMap(k), c0 = (MAX_W - vw) / 2, seen = new Set();
+  for (let y = 0; y < H; y++) for (let x = c0; x < c0 + vw; x++) { const q = m[y * MAX_W + x]; if (q >= 0) seen.add(q); }
+  return [...seen].sort((a, b) => a - b);
 }
 
 /**
@@ -86,14 +102,16 @@ export function createCockpit(o = {}) {
   function line(x0, y0, x1, y1, c) { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let k = 0; k <= n; k++) px(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, c); }
 
   // ---------- the cockpit: art, glass map, distance from each glass pixel to the frame ----------
-  let ck, pane, din, paneInfo, paneList, frameList, imgOn = null, imgOff = null, ready = Promise.resolve();
+  let ck, pane, din, paneInfo, paneList, frameList, viewIds, imgOn = null, imgOff = null, ready = Promise.resolve(); // viewIds[p]: pane p's number in the wide map
   // The art comes larger than the cockpit. Sampling it down is the same picture every time, so it is done once a ship.
   let artOn = null, artOff = null;
-  // Wide, the art is the box's art with the wings beside it; until a ship has wide art its wings are plain hull plate.
+  // Wide, the art is the ship's wide art (720 across, the box in its middle) cut to the view; art that is only the box's
+  // (a host's own 4:3 pictures) gets plain hull plate beside it.
   const sized = (img) => {
     if (VW === W && img.width === W && img.height === H) return img;
     const c = canvasOf(), x = c.getContext("2d"); x.imageSmoothingEnabled = false;
     if (VW === W) { x.drawImage(img, 0, 0, W, H); return c; }
+    if (img.width * H === img.height * MAX_W) { x.drawImage(img, (VW - MAX_W) / 2, 0, MAX_W, H); return c; }
     x.fillStyle = (KIT_STYLE[ck] || KIT_STYLE.cockpit6).H[3]; x.fillRect(0, 0, OX, H); x.fillRect(OX + W, 0, OX, H); x.drawImage(img, OX, 0, W, H); return c;
   };
   const setArt = (on, off) => { imgOn = on; imgOff = off; artOn = on && sized(on); artOff = off && sized(off); };
@@ -102,21 +120,28 @@ export function createCockpit(o = {}) {
   let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
     if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
-    ck = k; const d = SHIP_DATA[k];
-    pane = new Int8Array(VW * H); const box = VW === W ? pane : new Int8Array(W * H); let i = 0;
-    for (const run of d.rle.split(",")) { const [v, n] = run.split(":").map(Number); box.fill(v, i, i + n); i += n; }
-    if (box !== pane) { pane.fill(-1); for (let y = 0; y < H; y++) pane.set(box.subarray(y * W, y * W + W), at(0, y)); } // the wings are frame until the ship has a wide glass map
-    paneInfo = d.panes;
-    paneList = paneInfo.map(() => []); frameList = []; shardsOf = []; shardAhead = null;
+    ck = k; const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
+    pane = new Int8Array(VW * H);
+    if (wide) { // the wide map cut to the view; the panes in view numbered in order, so the box's keep theirs
+      const full = wideMap(k); viewIds = idsAt(k, VW); const to = new Int8Array(128).fill(-1); viewIds.forEach((q, p) => (to[q] = p));
+      const c0 = (MAX_W - VW) / 2; for (let y = 0; y < H; y++) for (let x = 0; x < VW; x++) { const q = full[y * MAX_W + c0 + x]; pane[y * VW + x] = q < 0 ? -1 : to[q]; }
+    } else {
+      const box = VW === W ? pane : new Int8Array(W * H); let i = 0;
+      for (const run of d.rle.split(",")) { const [v, n] = run.split(":").map(Number); box.fill(v, i, i + n); i += n; }
+      if (box !== pane) { pane.fill(-1); for (let y = 0; y < H; y++) pane.set(box.subarray(y * W, y * W + W), at(0, y)); } // no wide map: the wings are frame
+      viewIds = d.panes.map((_, p) => p);
+    }
+    paneList = viewIds.map(() => []); frameList = []; shardsOf = []; shardAhead = null;
     for (let j = 0; j < VW * H; j++) (pane[j] >= 0 ? paneList[pane[j]] : frameList).push(j);
+    paneInfo = wide ? paneList.map((l) => { let sx = 0, sy = 0; for (const j of l) { sx += xOf(j); sy += yOf(j); } return { cx: Math.round(sx / l.length), cy: Math.round(sy / l.length), area: l.length }; }) : d.panes; // centres of what shows
     // multi-source BFS: how deep each pixel sits from the glass/frame boundary (capped)
     din = new Uint8Array(VW * H).fill(255); const q = [];
     for (const j of frameList) { din[j] = 0; q.push(j); }
     for (let h = 0; h < q.length; h++) { const j = q[h], x = xOf(j), y = yOf(j), nd = din[j] + 1; if (nd > 40) continue;
       for (const k2 of [x > X0 ? j - 1 : -1, x < X1 - 1 ? j + 1 : -1, y > 0 ? j - VW : -1, y < H - 1 ? j + VW : -1]) if (k2 >= 0 && din[k2] > nd) { din[k2] = nd; q.push(k2); } }
-    const given = o.images && o.images[k];
-    if (given) { setArt(given.on, given.off); ready = Promise.resolve(); }
-    else { setArt(null, null); ready = Promise.all([env.loadImage(ART[k].on), env.loadImage(ART[k].off)]).then(([a, b]) => { if (ck === k) setArt(a, b); }); }
+    const src = wide ? (given || ART[k]).wide : given || ART[k];
+    if (given) { setArt(src.on, src.off); ready = Promise.resolve(); }
+    else { setArt(null, null); ready = Promise.all([env.loadImage(src.on), env.loadImage(src.off)]).then(([a, b]) => { if (ck === k) setArt(a, b); }); }
     reset();
     return ready;
   }
@@ -1358,13 +1383,15 @@ export function createCockpit(o = {}) {
     const sw = d.v === 1 ? W : snapWidth(d.width); // a save from another width: what is off this view is dropped, new wings start clean
     FITTED = new Set(d.fitted.filter((m) => MODULES.includes(m)));
     const p = loadShip(d.ship); // a fresh cockpit for that ship, then the damage on top
-    const seen = (x) => sw === VW || (x >= X0 && x < X1), pn = paneList.length, ok = (q) => q >= 0 && q < pn; // panes past this view's last are wing panes it has not got
-    const hits = {}; for (const [q, v] of Object.entries(d.hits)) if (sw === VW || ok(+q)) hits[q] = v;
-    const blown = sw === VW ? d.blown : d.blown.filter(ok);
-    Object.assign(S, { hull: d.hull, air: d.air, smoke: d.smoke, hits, crazed: new Set(sw === VW ? d.crazed : d.crazed.filter(ok)), blown: new Set(blown), damaged: { ...d.damaged }, vent: d.vent && (sw === VW || blown.length ? { ...d.vent } : null),
-      marks: d.marks.filter((m) => seen(m.x)).map((m) => ({ ...m, t0: -1e9 })), drips: d.drips.filter((x) => seen(x.x)).map((x) => ({ ...x })), drops: d.drops.filter((x) => seen(x.x)).map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })), conFx: d.conFx.slice(),
+    // a pane's number in the save's view, to its number in this one (-1: not in this view)
+    const from = sw === VW ? null : idsAt(d.ship, sw), mp = (q) => (from ? (from[q] == null ? -1 : viewIds.indexOf(from[q])) : q);
+    const seen = (x) => sw === VW || (x >= X0 && x < X1), ps = (a) => a.map(mp).filter((q) => q >= 0);
+    const hits = {}; for (const [q, v] of Object.entries(d.hits)) if (mp(+q) >= 0) hits[mp(+q)] = v;
+    const blown = ps(d.blown);
+    Object.assign(S, { hull: d.hull, air: d.air, smoke: d.smoke, hits, crazed: new Set(ps(d.crazed)), blown: new Set(blown), damaged: { ...d.damaged }, vent: d.vent && (sw === VW || blown.length ? { ...d.vent } : null),
+      marks: d.marks.filter((m) => seen(m.x) && (m.onFrame || m.p == null || mp(m.p) >= 0)).map((m) => ({ ...m, ...(!m.onFrame && m.p != null && { p: mp(m.p) }), t0: -1e9 })), drips: d.drips.filter((x) => seen(x.x)).map((x) => ({ ...x })), drops: d.drops.filter((x) => seen(x.x)).map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })), conFx: d.conFx.slice(),
       fireSeq: d.fireSeq ?? d.fires.length, fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: (f.mod && MODULE_FUEL[f.mod]) || "plain", w: 1, ...f, ...(f.fuel === "classic" && { fuel: "plain" }), flare: 0, heat: new Uint8Array(FW * FH) })),
-      failing: (d.failing || []).filter((f) => sw === VW || ok(f.p)).map((f) => { const g = web({ ...f }); g.drawn = failTarget(g); return g; }) });
+      failing: (d.failing || []).filter((f) => mp(f.p) >= 0).map((f) => { const g = web({ ...f, p: mp(f.p) }); g.drawn = failTarget(g); return g; }) });
     for (const k of ["fluid", "screen", "burn"]) unpackLayer(L[k], d.layers[k], sw);
     redrawMarks();
     KEEP.clear(); for (const [k, v] of Object.entries(d.inst)) KEEP.set(k, { ...v, fx: null });

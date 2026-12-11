@@ -17,7 +17,7 @@ test("a fresh build reproduces the committed art", async () => {
   execFileSync("python", [path.join(ROOT, "prep.py"), out], { stdio: "pipe" });
   execFileSync("node", [path.join(ROOT, "cockpits.cjs"), out], { stdio: "pipe" });
   const files = fs.readdirSync(path.join(ROOT, "art")).filter((f) => f.endsWith(".png"));
-  assert.equal(files.length, 24);
+  assert.equal(files.length, 32); // 4 ships x (on, off, wide on, wide off, cracks x2, oils x2)
   for (const f of files) assert.ok(Buffer.compare(await pixels(path.join(out, f)), await pixels(path.join(ROOT, "art", f))) === 0, f + " differs");
 });
 

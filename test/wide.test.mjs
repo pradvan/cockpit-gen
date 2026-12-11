@@ -33,7 +33,11 @@ for (const width of [536, 720]) {
   test(`${width}: box coordinates mean what they meant; the wings answer at x < 0 and x >= 400`, async () => {
     const n = await make(), c = await make({ width });
     for (const [x, y] of [[200, 120], [20, 200], [380, 40], [200, 290], [60, 10]]) assert.equal(c.at(x, y), n.at(x, y), `${x},${y}`);
-    assert.equal(c.at(-20, 150), "frame"); assert.equal(c.at(410, 150), "frame"); assert.equal(c.at(-OX - 1, 150), "outside"); assert.equal(c.at(400 + OX, 150), "outside");
+    assert.equal(c.at(-OX - 1, 150), "outside"); assert.equal(c.at(400 + OX, 150), "outside");
+    for (const [x0, x1] of [[-OX, 0], [400, 400 + OX]]) { // each wing: canopy and frame, answered in box x
+      const kinds = new Set(); for (let y = 10; y < 290; y += 4) for (let x = x0; x < x1; x += 2) kinds.add(c.at(x, y));
+      assert.ok(kinds.has("glass") && kinds.has("frame"), `wing ${x0}..${x1}: ` + [...kinds]);
+    }
     assert.deepEqual(c.controls(), n.controls(), "the console stays in the box, where it was");
     assert.deepEqual(c.screenRects(), n.screenRects()); assert.deepEqual(c.instruments(), n.instruments()); assert.deepEqual(c.mounts(), n.mounts());
   });
@@ -100,4 +104,69 @@ test("saves move between widths: what is off the view is dropped, the box keeps 
   const old = await make({ width: 536 }); await old.load(v1); steps(old, 1);
   assert.deepEqual(old._internals.S.marks.map((m) => m.x), [200]);
   assert.throws(() => old.load({ ...v1, v: 9 }), /unknown save version/);
+});
+
+// ---------- phase 2: the wide art and its glass map ----------
+const SHIPS = ["cockpit1", "cockpit6", "cockpit4", "cockpit5"];
+const { SHIP_DATA, ART } = await import("../src/assets.js");
+const decode = (rle, n) => { const m = new Int8Array(n); let i = 0; for (const r of rle.split(",")) { const [v, k] = r.split(":").map(Number); m.fill(v, i, i + k); i += k; } return m; };
+const maskOf = async (f) => { const im = await loadImage(f), c = createCanvas(im.width, im.height), x = c.getContext("2d"); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, im.height).data, m = new Uint8Array(im.width * im.height); for (let i = 0; i < m.length; i++) m[i] = d[i * 4] > 127 ? 1 : 0; return { w: im.width, m }; };
+
+test("every ship has a wide mask whose middle is its 400 mask, and wide art 720 x 300", async () => {
+  for (const k of SHIPS) {
+    const wide = await maskOf(new URL(`../masks/${k}_wide.png`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), box = await maskOf(new URL(`../masks/${k}_glass.png`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+    assert.equal(wide.w, 720, k); assert.equal(box.w, 400, k);
+    for (let y = 0; y < 300; y++) for (let x = 0; x < 400; x++) if (wide.m[y * 720 + 160 + x] !== box.m[y * 400 + x]) assert.fail(`${k}: the wide mask's middle differs from the 400 mask at ${x},${y}`);
+    for (const f of ["on", "off"]) { const im = await loadImage(ART[k].wide[f]); assert.deepEqual([im.width, im.height], [720, 300], k + " " + f); }
+  }
+});
+
+test("the wide glass map: the box's panes first, numbered as at 400; glass in each wing, hull at the edges", () => {
+  for (const k of SHIPS) {
+    const d = SHIP_DATA[k], m = decode(d.wide.rle, 720 * 300), b = decode(d.rle, 400 * 300);
+    for (let y = 0; y < 300; y++) for (let x = 0; x < 400; x++) if (m[y * 720 + 160 + x] !== b[y * 400 + x]) assert.fail(`${k}: pane numbers differ in the box at ${x},${y}`);
+    const share = (a, z) => { let g = 0; for (let y = 0; y < 300; y++) for (let x = a; x < z; x++) if (m[y * 720 + x] >= 0) g++; return g / ((z - a) * 300); };
+    for (const [a, z] of [[0, 160], [560, 720]]) { const s = share(a, z); assert.ok(s > 0.15 && s < 0.5, `${k} wing ${a}..${z}: ${s.toFixed(2)} glass`); } // a mask edit cannot quietly wall a wing in, or glaze it over
+    assert.ok(share(92, 160) > 0.3 && share(560, 628) > 0.3, k + ": at 16:9 the wings are canopy");
+    assert.ok(share(0, 40) < 0.02 && share(680, 720) < 0.02, k + ": hull shows at the far edges (phones, 21:9)");
+    assert.equal(d.wide.panes.length, m.reduce((a, q) => Math.max(a, q), -1) + 1, k);
+  }
+});
+
+test("a pane the box edge cuts is one pane: it blows out as one, both sides of the seam", async () => {
+  const c = await make({ width: 720, ship: "cockpit1", background: "space" }), pane = c._internals.pane, W2 = 720;
+  const cut = [...new Set(Array.from({ length: 300 }, (_, y) => pane[y * W2 + 159]))].filter((q) => q >= 0 && Array.from({ length: 300 }, (_, y) => pane[y * W2 + 160]).includes(q));
+  assert.ok(cut.length >= 1, "the Civix has panes across the seam");
+  const p = cut[0], before = shot(c); c.blowout(p, { now: true }); steps(c, 3); const after = shot(c);
+  let l = 0, r = 0; for (let j = 0; j < pane.length; j++) if (pane[j] === p) { const o = j * 4; if (before[o + 3] !== after[o + 3] || before[o] !== after[o]) (j % W2 < 160 ? l++ : r++); }
+  assert.ok(c._internals.S.blown.has(p) && l > 50 && r > 50, `the hole runs both sides of the seam: ${l} / ${r} px changed`);
+});
+
+test("every ship at every width: the box's panes keep their numbers; wing panes come after", async () => {
+  for (const k of SHIPS) {
+    const n = await make({ ship: k });
+    const boxPanes = SHIP_DATA[k].panes.length;
+    for (const width of [480, 536, 648, 704]) {
+      const c = await make({ ship: k, width }), pane = c._internals.pane, OX = (width - 400) / 2;
+      for (let y = 0; y < 300; y += 3) for (let x = 0; x < 400; x += 3) { const q = pane[y * width + OX + x], b = n._internals.pane[y * 400 + x]; if (q !== b) assert.fail(`${k} at ${width}: pane at ${x},${y} is ${q}, at 400 ${b}`); }
+      let top = -1; for (const q of pane) if (q > top) top = q; assert.ok(top >= boxPanes - 1, k);
+      const seen = new Set(pane); for (let q = 0; q <= top; q++) assert.ok(seen.has(q), `${k} at ${width}: pane ${q} has no glass in view`);
+    }
+  }
+});
+
+test("a save with wing panes blown moves between widths: the same panes, by where they are", async () => {
+  const a = await make({ width: 720, ship: "cockpit4" }), pa = a._internals.pane, boxN = SHIP_DATA.cockpit4.panes.length;
+  const span = (q) => { let lo = 1e9, hi = -1e9; for (let j = 0; j < pa.length; j++) if (pa[j] === q) { const x = (j % 720) - 160; lo = Math.min(lo, x); hi = Math.max(hi, x); } return [lo, hi]; };
+  let top = 0; for (const q of pa) top = Math.max(top, q);
+  const wing = Array.from({ length: top + 1 - boxN }, (_, i) => boxN + i);
+  const near = wing.find((q) => span(q)[0] >= -68 && span(q)[1] < 0), gone = wing.find((q) => span(q)[1] < -68); // all in the 536 view / none of it
+  assert.ok(near != null && gone != null, "a wing pane inside the 536 view and one wholly outside it");
+  a.blowout(near, { now: true }); a.blowout(gone, { now: true }); steps(a, 2);
+  const b = await make({ width: 536, ship: "cockpit4" }); await b.load(a.save()); steps(b, 1);
+  const pb = b._internals.pane, here = new Set(); for (let j = 0; j < pa.length; j++) if (pa[j] === near) { const x = (j % 720) - 92; if (x >= 0 && x < 536) here.add(pb[((j / 720) | 0) * 536 + x]); }
+  assert.equal(here.size, 1, "the near pane is one pane at 536 too"); const q536 = [...here][0];
+  assert.deepEqual([...b._internals.S.blown], [q536], "at 536: the near pane out, the one off the view gone from the save");
+  const back = await make({ width: 720, ship: "cockpit4" }); await back.load(b.save());
+  assert.deepEqual([...back._internals.S.blown], [near], "back at 720: the near one still out, the far one whole");
 });

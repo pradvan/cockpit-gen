@@ -281,10 +281,12 @@ tables here to it, so the PC-17 is the same 17.7 m patrol craft with a plug door
 
 ## How the art is made
 
-Nothing here is a hand-painted sprite sheet. `cockpits.cjs` draws every cockpit at 400x300 from a distance field of
-its window shapes: a fixed palette per ship, ordered (Bayer) dither, light from the top left, bevels, outlines, cast
-shadows, hex bolts or rivets, then scales 4x with nearest neighbour. The engine paints damage, fire, fluids,
-instruments and the kit the same way at run time.
+Nothing here is a hand-painted sprite sheet. `cockpits.cjs` draws every cockpit at 720x300 (the wide cockpit) from a
+distance field of its window shapes: a fixed palette per ship, ordered (Bayer) dither, light from the top left, bevels,
+outlines, cast shadows, hex bolts or rivets, glare streaks at the angle each pane sits, and past the last windows a
+cabin wall in perspective, worn and patched. The 4:3 art is the middle 400 columns, scaled 4x with nearest neighbour.
+The window shapes are `masks/<ship>_wide.png`, made by `wings.py` from the 4:3 masks. The engine paints damage, fire,
+fluids, instruments and the kit the same way at run time.
 
 ```
 npm install

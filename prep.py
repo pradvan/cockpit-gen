@@ -2,13 +2,15 @@
 #   python prep.py --extract <dir with old cockpitN_on.png>   one-time: original art -> masks/<ck>_glass.png
 #   python prep.py <outdir>                                    masks/*.png -> <outdir>/masks.json (field for cockpits.cjs)
 # The masks keep the exact window shapes of the original cockpit PNGs, cropped
-# (cover, centred) at the 400x300 art resolution. White = glass.
+# (cover, centred) at the 400x300 art resolution. White = glass. wings.py grows them to 720x300 (masks/<ship>_wide.png):
+# the ships' field is the wide one, and the 400 art is its middle.
 import sys, os, json, numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); W, H = 400, 300
 SHIPS = ["cockpit1", "cockpit6", "cockpit4", "cockpit5"]
 FIELD = SHIPS + ["car"]  # the car (480x300) has its mask drawn by code (node car.cjs --mask), not traced
+WIDE, OX = 720, 160  # the wide masks: the box is columns OX..OX+399
 
 def extract(src):
     for ck in SHIPS:
@@ -35,11 +37,22 @@ def extract(src):
 def field(out):
     res = {}
     for ck in FIELD:
-        glass = np.asarray(Image.open(os.path.join(HERE, "masks", f"{ck}_glass.png")).convert("L")) > 127
+        wide = ck in SHIPS
+        glass = np.asarray(Image.open(os.path.join(HERE, "masks", f"{ck}_wide.png" if wide else f"{ck}_glass.png")).convert("L")) > 127
         lab, n = nd.label(glass)
         sizes = nd.sum(glass, lab, range(1, n + 1))
         remap = np.zeros(n + 1, int) - 1
-        for k, lbl in enumerate(np.argsort(-sizes) + 1): remap[lbl] = k  # pane 0 = the main window
+        if wide:  # the panes the box shows first, numbered exactly as a 400 build of the box numbers them, then the wing panes
+            # (biggest first, then left before right): so a pane keeps its number at every width
+            bl, bn = nd.label(glass[:, OX:OX + W]); wl = lab[:, OX:OX + W]
+            order = []
+            for b in np.argsort(-nd.sum(glass[:, OX:OX + W], bl, range(1, bn + 1))) + 1:
+                l = int(wl[bl == b][0])
+                if l not in order: order.append(l)
+            whole = {int(l): i for i, l in reversed(list(enumerate(lab.ravel()))) if l}
+            order += sorted((l for l in range(1, n + 1) if l not in order), key=lambda l: (-sizes[l - 1], whole[l]))
+        else: order = np.argsort(-sizes) + 1
+        for k, lbl in enumerate(order): remap[lbl] = k  # pane 0 = the main window
         pid = remap[lab]
         d, (iy, ix) = nd.distance_transform_edt(~glass, return_indices=True)
         yy, xx = np.mgrid[0:glass.shape[0], 0:glass.shape[1]]  # the car is 480x300
