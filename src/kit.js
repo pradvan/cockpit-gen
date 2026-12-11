@@ -496,6 +496,22 @@ export function createKit(env, labels = {}, opts = {}) {
     const [cx, cy] = s.c || (s.f ? [s.f[0] + s.f[2] / 2, s.f[1] + s.f[3] / 2] : [s.x + s.w / 2, s.y + s.h / 2]);
     return { t: s.kind === "car-gauge" ? s.id : CAR_T[s.kind], cx, cy, rad: CAR_RAD[s.kind], kg: (a, b) => face(Math.floor(a), Math.floor(b)) };
   }
+  // The car's live parts come cut out of its art (car-live.cjs): a row of frames for each needle, lamp and caution tile, a
+  // mask for each screen, and a lid of what stands in front of them. Places are the car's own (480 wide): box x + CAR_DX.
+  const CAR_DX = 40;
+  function carLive(L, o, screens) {
+    const inst = (slot) => o.inst.find((i) => i.slot === slot) || null;
+    const frames = L.frames.map((f) => { const i = inst(f.slot); return { ...f, x: f.x - CAR_DX, inst: i, ord: i ? i.ord : 0, v: 0 }; });
+    for (const s of L.screens) {
+      const i = inst(s.slot); if (!i) continue; // not fitted: the tube stays dark
+      i.scr = s.id; const x = s.x - CAR_DX, m = unrle(s.mask, s.w * s.h);
+      const c = env.createCanvas(s.w, s.h), cx = c.getContext("2d"); cx.imageSmoothingEnabled = false;
+      const mask = sprite(s.w, s.h, (M) => { for (let b = 0; b < s.h; b++) for (let a = 0; a < s.w; a++) if (m[b * s.w + a]) M.set(a, b, 0xffffff); }, "on").on;
+      o.scr.push({ id: s.id, x, y: s.y, w: s.w, h: s.h });
+      screens.push({ id: s.id, x, y: s.y, w: s.w, h: s.h, c, ctx: cx, mask, glare: null, inst: i, car: { x0: s.x, y0: s.y, m }, pers: null, img: null });
+    }
+    return { frames, lid: { ...L.lid, x: L.lid.x - CAR_DX } };
+  }
   const unrle = (r, n) => { const a = new Uint8Array(n); let i = 0; for (const run of r.split(",")) { const [v, c] = run.split(":").map(Number); a.fill(v, i, i + c); i += c; } return a; };
 
   /** Build the kit for ship k with the fitted modules. glassAt keeps cast shadows off the glass. data: the ship's
@@ -521,7 +537,8 @@ export function createKit(env, labels = {}, opts = {}) {
       let mask = null; if (g.round) mask = sprite(g.w, g.h, (M) => { for (let b = 0; b < g.h; b++) for (let a = 0; a < g.w; a++) if (inside(a, b)) M.set(a, b, 0xffffff); }, "on").on;
       return { ...g, c, ctx: x, mask, glare: glareSprite(g.w, g.h, g.round ? (a, b) => Math.hypot(a + 0.5 - g.w / 2, b + 0.5 - g.h / 2) <= g.w / 2 - 1 : () => true), inst: o.inst.find((i) => i.scr === g.id), pers: null, img: null };
     });
-    built = { k, P, pics, parts: o.parts, ctl: o.ctl, scr: o.scr, screens, n: KIT[k].length };
+    const car = data && data.live ? carLive(data.live, o, screens) : null;
+    built = { k, P, pics, parts: o.parts, ctl: o.ctl, scr: o.scr, screens, n: KIT[k].length, car };
     return { inst: o.inst, on: pics.on, off: pics.off, sol: P.sol, col: P.col, ctl: o.ctl, scr: o.scr };
   }
 
@@ -605,6 +622,89 @@ export function createKit(env, labels = {}, opts = {}) {
   }
   const PICS = { radar: radarPic, target: targetPic, ownship: ownPic, weapons: weaponsPic };
 
+  // ---------- the car's screens: its approved pictures, alive (car.cjs draws them still; these are the same pixels) ----------
+  const CP = [0x061006, 0x0e2612, 0x1b4d24, 0x35a85a, 0x9cf5ae], CP_BG = 0x050c06; // the car's phosphor
+  /** Paint a car screen pixel by pixel in the car's own coordinates: col(x, y) gives a colour or null. */
+  function carPaint(sc, col) {
+    if (!sc.img) sc.img = env.createImageData(sc.w, sc.h);
+    const d = sc.img.data, { x0, y0, m } = sc.car;
+    for (let b = 0; b < sc.h; b++) for (let a = 0; a < sc.w; a++) { const o = (b * sc.w + a) * 4; if (!m[b * sc.w + a]) { d[o + 3] = 0; continue; }
+      const c = col(x0 + a, y0 + b); d[o] = c >> 16; d[o + 1] = (c >> 8) & 255; d[o + 2] = c & 255; d[o + 3] = 255; }
+    sc.ctx.putImageData(sc.img, 0, 0);
+  }
+  const tubeCentre = (sc) => [Math.round(sc.car.x0 + sc.w / 2), Math.round(sc.car.y0 + sc.h / 2)];
+  function carRadar(sc, C) { // range rings, a sweep that fades behind itself, three contacts; LONG range draws them closer
+    const [cx, cy] = tubeCentre(sc), longR = C.A.range > 0.5, rings = longR ? [6, 12, 18] : [9, 18], turn = (((C.f / 120) % 1) * Math.PI * 2);
+    const dots = new Map(), dot = (x, y, c) => dots.set(x + "," + y, c);
+    for (const [bx, by] of [[10, -8], [-13, 5], [4, 14]]) { const x = cx + (longR ? Math.round(bx / 2) : bx), y = cy + (longR ? Math.round(by / 2) : by); dot(x, y, CP[4]); dot(x + 1, y, CP[3]); dot(x, y + 1, CP[3]); }
+    dot(cx, cy, CP[4]);
+    carPaint(sc, (x, y) => {
+      const k = dots.get(x + "," + y); if (k != null) return k;
+      const d = hyp(x + 0.5 - cx, y + 0.5 - cy), a = Math.atan2(y + 0.5 - cy, x + 0.5 - cx), sweep = (a + Math.PI * 4 - 0.6 + turn) % (Math.PI * 2);
+      if (rings.some((q) => Math.abs(d - q) < 0.5)) return CP[2];
+      if (Math.abs(x + 0.5 - cx) < 0.5 || Math.abs(y + 0.5 - cy) < 0.5) return d < 20 ? CP[1] : CP[0];
+      if (sweep < 0.7 && d < 20) return sweep < 0.1 ? CP[4] : sweep < 0.3 ? CP[3] : sweep < 0.5 || (x + y) & 1 ? CP[2] : CP[1];
+      return d < 20 ? CP[1] : CP[0];
+    });
+  }
+  /** A pillar scope: the tube's grain, then marks at offsets from its centre (a Map "dx,dy" -> colour). */
+  function carScope(sc, marks) {
+    const [cx, cy] = tubeCentre(sc), r = 14;
+    carPaint(sc, (x, y) => { const k = marks.get((x - cx) + "," + (y - cy)); if (k != null) return k; return hyp(x + 0.5 - cx, y + 0.5 - cy) > r - 4.5 ? CP[0] : (x + y) % 9 === 0 ? CP[1] : CP_BG; });
+  }
+  function carTarget(sc) { // a wire ship in the brackets, a range bar under it
+    if (sc.marks) return carScope(sc, sc.marks);
+    const m = new Map(), P = (x, y, c = CP[3]) => m.set(x + "," + y, c);
+    for (const [bx, by] of [[-7, -6], [7, -6], [-7, 5], [7, 5]]) { P(bx, by, CP[2]); P(bx - Math.sign(bx), by, CP[2]); P(bx, by - Math.sign(by), CP[2]); }
+    for (let k = 0; k <= 4; k++) { P(-k, -3 + k); P(k, -3 + k); } for (let k = -4; k <= 4; k++) P(k, 2, CP[2]); P(0, -4, CP[4]);
+    for (let k = -5; k <= 1; k++) P(k, 7, CP[2]);
+    sc.marks = m; carScope(sc, m);
+  }
+  const OWN_SPOTS = [[-6, -5, "weapon"], [6, -5, "scanner"], [-6, 5, "engine"], [6, 5, "power_core"]];
+  function carOwn(sc, C) { // the car from above; each corner lights by the state of a module: green, amber blinking, red, dim when not fitted
+    const m = new Map(), P = (x, y, c = CP[3]) => m.set(x + "," + y, c);
+    for (let y = -8; y <= 8; y++) for (let x = -4; x <= 4; x++) { const edge = Math.abs(x) === 4 || Math.abs(y) === 8; if (edge && !(Math.abs(x) === 4 && Math.abs(y) === 8)) P(x, y, CP[2]); }
+    for (let x = -3; x <= 3; x++) { P(x, -2, CP[2]); P(x, 4, CP[2]); } P(0, -5, CP[3]); P(0, -6, CP[3]);
+    for (const [x, y, mod] of OWN_SPOTS) { const s = C.modLevel(mod), c = s < 0 ? CP[1] : s === 0 ? CP[3] : s === 1 ? ((C.f >> 4) & 1 ? 0xffb030 : CP[1]) : 0xff3a2a; P(x, y, c); P(x, y + 1, c); }
+    carScope(sc, m);
+  }
+  function carWeapons(sc, C) { // the slot: a charge bar filling as the weapon readies
+    const v = clamp01(C.R.weapon ?? ((C.f % 240) / 240)), n = Math.round(v * sc.w);
+    carPaint(sc, (x) => (x - sc.car.x0 < n ? (x % 6 === 0 ? CP[4] : CP[3]) : CP[x % 6 === 0 ? 1 : 0]));
+  }
+  const CAR_PICS = { radar: carRadar, target: carTarget, ownship: carOwn, weapons: carWeapons };
+
+  // ---------- the car's needles, lamps and caution tiles: a frame from each row, then the lid ----------
+  const LAMP_KEY = { mine: "mining" };
+  function carValue(C, f) {
+    const i = f.inst, s = i ? C.st(i) : 2, live = C.pw && s < 2;
+    if (f.n === 3) { // a lamp or a caution tile: dark, lit, amber (red for a caution)
+      if (!i) return 0;
+      if (f.slot === "caution") { const v = gate(C, f, C.caution(f.key)); return v === 2 && C.boot == null && (C.f >> 4) & 1 ? 0 : v; }
+      return Math.min(2, gate(C, f, C.lamp(LAMP_KEY[f.id] || f.key)) | 0);
+    }
+    if (f.h0 != null) { // the compass: it turns to the heading, and holds where it was when the dial dies
+      const want = (C.R.heading ?? 58.5 + 25 * Math.sin(C.f * 0.003)) + (s === 1 && live ? (C.rnd() - 0.5) * 24 : 0);
+      if (live) { f.hd ??= want; f.hd += ((((want - f.hd) % 360) + 540) % 360 - 180) * 0.1; }
+      const a = ((f.hd ?? 58.5) * Math.PI) / 180 - Math.PI / 2 - f.h0, t = (((a / (Math.PI * 2)) % 1) + 1) % 1;
+      return Math.round(t * f.n) % f.n;
+    }
+    const base = live ? needleVal(C, f, C.value(f.key, i)) : 0; // a needle: it rests at zero without power
+    f.v += ((i && i.stuck != null ? i.stuck : base) - f.v) * 0.12;
+    return Math.round(clamp01(f.v + (s === 1 && live ? (C.rnd() - 0.5) * 0.08 : 0)) * (f.n - 1));
+  }
+  function drawCar(vx, C) {
+    const art = C.art; if (!art || !art.live) return;
+    const sheet = C.dark ? art.live.off : art.live.on;
+    for (const f of built.car.frames) { const k = carValue(C, f); vx.drawImage(sheet, k * f.w, f.sy, f.w, f.h, f.x, f.y, f.w, f.h); }
+  }
+  /** What stands in front of the car's live parts (the wheel over the dial and the scanner): laid after the instruments'
+   *  damage too, so their soot and cracks stay behind it. */
+  function drawLid(vx, C) {
+    if (!built || !built.car || !C.art || !C.art.lid) return;
+    const L = built.car.lid; vx.drawImage(C.dark ? C.art.lid.off : C.art.lid.on, L.x, L.y);
+  }
+
   /** Draw every moving part. C: frame context from the engine. */
   function draw(vx, C) {
     if (!built) return;
@@ -618,7 +718,7 @@ export function createKit(env, labels = {}, opts = {}) {
       if (C.f % 2 === 0 || !sc.drawn) { sc.drawn = true;
         const x2 = sc.ctx, custom = C.screens[sc.id];
         x2.globalCompositeOperation = "source-over";
-        if (custom) { x2.clearRect(0, 0, sc.w, sc.h); x2.save(); custom(x2, sc.w, sc.h, C.info(sc.id)); x2.restore(); } else PICS[sc.id](sc, C);
+        if (custom) { x2.clearRect(0, 0, sc.w, sc.h); x2.save(); custom(x2, sc.w, sc.h, C.info(sc.id)); x2.restore(); } else (sc.car ? CAR_PICS : PICS)[sc.id](sc, C);
         if (s === 1) { // malfunctioning: torn lines and snow, now and then a dropout
           if (C.rnd() < 0.08) { x2.fillStyle = C.PHc[0]; x2.fillRect(0, 0, sc.w, sc.h); }
           const ty = (C.rnd() * sc.h) | 0; x2.fillStyle = C.PHc[4]; x2.fillRect(0, ty, sc.w, 1);
@@ -632,8 +732,9 @@ export function createKit(env, labels = {}, opts = {}) {
         if (hh > 2) vx.drawImage(sc.c, x0, y0, ww, hh, sc.x + x0, sc.y + y0, ww, hh);
         vx.fillStyle = C.PHc[4]; vx.fillRect(sc.x + x0, sc.y + y0, ww, 1); if (hh > 1) vx.fillRect(sc.x + x0, sc.y + y0 + hh - 1, ww, 1);
       }
-      vx.drawImage(sc.glare, sc.x, sc.y);
+      if (sc.glare) vx.drawImage(sc.glare, sc.x, sc.y);
     }
+    if (built.car) drawCar(vx, C);
     for (const p of built.parts) {
       const i = p.inst, s = i ? C.st(i) : 0, live = C.pw && s < 2;
       if (p.k === "toggle") { const v = A[p.key] ?? 0, spr = SPR[p.spr], f = Math.round(clamp01(v) * (spr.n - 1)); blit(vx, spr, f, p.x - spr.ox, p.y - spr.oy, dark); }
@@ -683,5 +784,5 @@ export function createKit(env, labels = {}, opts = {}) {
     for (const [lx, ly, c] of p.lamps) { const v = gate(C, p, c === "g" ? 1 : (s === 1 ? 1 : 0)); if (v) vx.drawImage(litLamp(c), lx, ly); }
   }
 
-  return { build, draw, get built() { return built; }, get style() { return st; } };
+  return { build, draw, drawLid, get built() { return built; }, get style() { return st; } };
 }

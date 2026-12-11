@@ -23,7 +23,7 @@ test("a fresh build reproduces the committed car pieces", async () => {
   }
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, "car", "pieces.json"))), JSON.parse(fs.readFileSync(path.join(ROOT, "art", "car", "pieces.json"))));
   // and the car as the engine's cockpit (car-live.cjs): its art, its outside layer, its glass maps
-  for (const n of ["on", "off", "out", "wide_on", "wide_off", "wide_out"]) {
+  for (const n of ["on", "off", "out", "wide_on", "wide_off", "wide_out", "front_on", "front_off", "live_on", "live_off", "lid_on", "lid_off"]) {
     const a = await pixels(path.join(out, "car", "engine", n + ".png")), b = await pixels(path.join(ROOT, "art", "car", "engine", n + ".png"));
     assert.ok(Buffer.compare(Buffer.from(a.buffer), Buffer.from(b.buffer)) === 0, "engine " + n + " differs");
   }

@@ -28,6 +28,10 @@ const TURQ = R(["#062a2c", "#0b4f50", "#12807c", "#22b0a4", "#5ad8c8", "#b4f4ea"
 const PHOS = R(["#061006", "#0e2612", "#1b4d24", "#35a85a", "#9cf5ae"]); // the kit's green phosphor
 const INK = [8, 10, 12], SHADE = [0, 0, 0, 96];
 const TRIM = 10; // trim width round every pane: two trims meeting make an A-pillar
+// What the live parts show. The approved picture is these defaults; car-live.cjs sets them to draw every frame of a
+// moving part (a needle at each reading, a lamp lit, a caution tile amber or red, a screen dark) for the engine.
+const STATE = { gauge: {}, heading: -0.55, lamp: {}, caution: {}, screens: true };
+const MARK = [1, 2, 3], UNLIT = [5, 12, 6]; // MARK: where a screen's picture goes (car-live finds it); UNLIT: a dark tube
 
 // ---------- pixels ----------
 let B, seed = 1;
@@ -308,7 +312,7 @@ function gauges() {
       }
       for (let k = 0; k < 4; k++) { const a = Math.PI * (0.83 + ((k + 0.5) / 4) * 1.33); set(gx + Math.cos(a) * (r - 3.6), gy + Math.sin(a) * (r - 3.6), IVORY[3]); } // minor ticks
       for (let t = 0.8; t < 1; t += 0.03) { const a = Math.PI * (0.83 + t * 1.33); set(gx + Math.cos(a) * (r - 2.8), gy + Math.sin(a) * (r - 2.8), RED[4]); } // the red band
-      const a = Math.PI * (0.83 + v * 1.33); // the needle at its reading
+      const a = Math.PI * (0.83 + (STATE.gauge[label] ?? v) * 1.33); // the needle at its reading
       for (let d = 0; d < r - 3.5; d += 0.5) set(gx + Math.cos(a) * d, gy + Math.sin(a) * d, RED[3]);
       set(gx, gy, INK);
       set(gx - 4, gy - 3, [255, 255, 255]); set(gx - 3, gy - 4, [255, 255, 255]); // a glint on the glass
@@ -336,7 +340,7 @@ function pod() {
       const a = (k / 32) * Math.PI * 2 - Math.PI / 2, long = k % 8 === 0, mid = k % 4 === 0;
       for (let d = r - (long ? 7.5 : mid ? 6 : 4.8); d <= r - 3.6; d += 0.5) set(px + Math.cos(a) * d, py + Math.sin(a) * d, k === 0 ? RED[3] : INK);
     }
-    const h = -0.55; // the heading needle, turquoise, with a dark tail
+    const h = STATE.heading; // the heading needle, turquoise, with a dark tail
     for (let d = -5; d < r - 6; d += 0.4) { const w = d > 0 ? Math.max(0, 1.2 - d / 12) : 0.6; for (let o = -w; o <= w; o += 0.5) set(px + Math.cos(h) * d - Math.sin(h) * o, py + Math.sin(h) * d + Math.cos(h) * o, d < 0 ? INK : TURQ[3]); }
     fill([px - 2, py - 2, px + 2, py + 2], disc(px, py, 1.8), () => CHROME[5]);
     for (let k = 0; k < 6; k++) set(px - 12 + k, py - 12 + Math.round(k * 0.4), IVORY[6]); // a glint on the glass
@@ -360,17 +364,20 @@ function screen() {
     const sx = x0 + 6, sy = y0 + 8, ex = x1 - 6, ey = y0 + 52, cx = Math.round((sx + ex) / 2), cy = Math.round((sy + ey) / 2);
     const tube = inBox((sx + ex) / 2, (sy + ey) / 2, (ex - sx) / 2, (ey - sy) / 2, 6);
     fill([sx, sy, ex, ey], tube, (x, y) => {
+      if (STATE.screens !== true) return STATE.screens ? MARK : UNLIT;
       const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy), a = Math.atan2(y + 0.5 - cy, x + 0.5 - cx), sweep = (a + Math.PI * 2 - 0.6) % (Math.PI * 2);
       if (Math.abs(d - 9) < 0.5 || Math.abs(d - 18) < 0.5) return PHOS[2];
       if (Math.abs(x + 0.5 - cx) < 0.5 || Math.abs(y + 0.5 - cy) < 0.5) return d < 20 ? PHOS[1] : PHOS[0];
       if (sweep < 0.7 && d < 20) return sweep < 0.1 ? PHOS[4] : sweep < 0.3 ? PHOS[3] : sweep < 0.5 || (x + y) & 1 ? PHOS[2] : PHOS[1]; // the sweep fades behind itself
       return d < 20 ? PHOS[1] : PHOS[0];
     });
-    for (const [bx, by] of [[cx + 10, cy - 8], [cx - 13, cy + 5], [cx + 4, cy + 14]]) { set(bx, by, PHOS[4]); set(bx + 1, by, PHOS[3]); set(bx, by + 1, PHOS[3]); }
-    set(cx, cy, PHOS[4]);
+    if (STATE.screens === true) {
+      for (const [bx, by] of [[cx + 10, cy - 8], [cx - 13, cy + 5], [cx + 4, cy + 14]]) { set(bx, by, PHOS[4]); set(bx + 1, by, PHOS[3]); set(bx, by + 1, PHOS[3]); }
+      set(cx, cy, PHOS[4]);
+    }
     for (let k = 0; k < 6; k++) set(sx + 4 + k, sy + 2 + k, [255, 255, 255, 40]); // glass glint
   });
-  jewel(x1 - 12, y0 + 56, "a", 3); text("MINE", x1 - 30, y0 + 55, INK); // the mining lamp (amber when the laser runs), between the tube and the keys
+  jewel(x1 - 12, y0 + 56, "a", 3, "mine"); text("MINE", x1 - 30, y0 + 55, INK); // the mining lamp (amber when the laser runs), between the tube and the keys
   for (const sx of [x0 + 4, x1 - 5]) { set(sx, y1 - 5, CHROME[6]); set(sx + 1, y1 - 5, STEEL[1]); set(sx, y1 - 4, STEEL[1]); } // two screws
   for (const [label, kx] of [["LONG", 239], ["SHORT", 263]]) part(() => { // ivory keys
     const w = textW(label) + 4, bx = Math.round(kx - w / 2), by = y1 - 16;
@@ -652,7 +659,7 @@ function controls() {
     });
     text(label, Math.round(kx - textW(label) / 2), KNOB_Y - 11, INK);
   }
-  for (const [, kx, , lamp] of SWITCHES) if (lamp) jewel(kx + 5, KNOB_Y - 3, lamp, 2); // the kit's lamp beside each of its three switches
+  for (const [label, kx, , lamp] of SWITCHES) if (lamp) jewel(kx + 5, KNOB_Y - 3, lamp, 2, label.toLowerCase()); // the kit's lamp beside each of its three switches
   part(() => { // the throttle quadrant: the gear lever's four notches (the kit's 0 S C F) on an ivory plate, a red mark at the one in use
     const qx = 166, qy = 241;
     fill([qx, qy, qx + 21, qy + 8], inBox(qx + 10.5, qy + 4, 10.5, 4, 1.5), (x, y) => (y < qy + 2 ? IVORY[6] : IVORY[5]));
@@ -691,11 +698,13 @@ function toggle(kx, ky, on) {
   fill([kx - 3, ky - 2, kx + 3, ky + 2], disc(kx, ky, 2.4), (x, y) => (y < ky ? CHROME[4] : CHROME[2]));
   for (let k = 0; k <= 3; k++) for (const dx of [-1, 0]) set(kx + dx, ky - 1 + (on ? -k : k + 1), dx < 0 ? CHROME[6] : CHROME[on ? 5 : 3]);
 }
-// a jewel lamp, unlit (the game lights it): a dark glass bead in a chrome seat
+// a jewel lamp: a glass bead in a chrome seat, dark until the game lights it (STATE.lamp[id]: 1 lit, 2 amber)
 const JEWEL = { r: [[42, 10, 8], [110, 26, 22]], a: [[42, 28, 6], [116, 80, 20]], g: [[15, 36, 20], [30, 96, 48]], b: [[10, 20, 48], [36, 66, 130]] };
-function jewel(x, y, col, n = 3) {
-  for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) if (!((i === -1 || i === n) && (j === -1 || j === n))) set(x + i, y + j, i === -1 || j === -1 ? CHROME[5] : i === n || j === n ? CHROME[2] : JEWEL[col][0]);
-  set(x, y, JEWEL[col][1]);
+const JEWEL_LIT = { r: [[226, 48, 36], [255, 178, 160]], a: [[240, 160, 36], [255, 232, 170]], g: [[64, 212, 100], [210, 255, 220]], b: [[70, 140, 240], [200, 226, 255]] };
+function jewel(x, y, col, n = 3, id) {
+  const lit = (id && STATE.lamp[id]) || 0, J = lit ? JEWEL_LIT[lit === 2 ? "a" : col] : JEWEL[col];
+  for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) if (!((i === -1 || i === n) && (j === -1 || j === n))) set(x + i, y + j, i === -1 || j === -1 ? CHROME[5] : i === n || j === n ? CHROME[2] : J[0]);
+  set(x, y, J[1]);
 }
 // a steel plate with a chrome edge, like the instrument panel
 function plate(x0, y0, x1, y1, r) {
@@ -706,16 +715,17 @@ function plate(x0, y0, x1, y1, r) {
 // ---------- the tell-tales: the kit's eight cautions in an overhead bar on the roof, between the visors (owner's pick) ----------
 const CAUTIONS = [["FIRE", "BREACH", "HULL", "AIR"], ["ENGINE", "WEAPONS", "POLICE", "LOCK"]]; // the kit's own words and order
 const CAUTION = { x: 181, y: 3, cols: [24, 28, 24, 16], pad: 8 }; // its ends run on under the visors (owner); the words stay clear of them
+const TILE = [[[42, 38, 34], [30, 26, 21], [22, 19, 15], [118, 106, 90]], [[255, 206, 110], [240, 164, 48], [214, 132, 28], [70, 36, 6]], [[255, 140, 120], [222, 58, 44], [176, 30, 24], [60, 8, 6]]]; // unlit, amber, red: top row, upper, lower, the word
 function caution() {
   B = blank(); seed = 171;
   const total = CAUTION.cols.reduce((a, b) => a + b + 1, -1), x0 = CAUTION.x, y0 = CAUTION.y, x1 = x0 + total + CAUTION.pad * 2, y1 = y0 + 22;
   part(() => {
     const sd = sdBox((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 3);
     fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : [16, 14, 13]; });
-    CAUTIONS.forEach((row, j) => { let tx = x0 + CAUTION.pad; row.forEach((t, i) => { // dark glass tiles, the word unlit on each
-      const w = CAUTION.cols[i], ty = y0 + 2 + j * 9;
-      for (let b = 0; b < 8; b++) for (let a = 0; a < w; a++) if (sd(tx + a + 0.5, ty + b + 0.5) < -1.5) set(tx + a, ty + b, b === 0 ? [42, 38, 34] : b < 4 ? [30, 26, 21] : [22, 19, 15]);
-      text(t, tx + Math.round((w - textW(t)) / 2), ty + 2, [118, 106, 90]);
+    CAUTIONS.forEach((row, j) => { let tx = x0 + CAUTION.pad; row.forEach((t, i) => { // dark glass tiles, the word unlit on each; lit amber or red
+      const w = CAUTION.cols[i], ty = y0 + 2 + j * 9, T = TILE[STATE.caution[t] || 0];
+      for (let b = 0; b < 8; b++) for (let a = 0; a < w; a++) if (sd(tx + a + 0.5, ty + b + 0.5) < -1.5) set(tx + a, ty + b, b === 0 ? T[0] : b < 4 ? T[1] : T[2]);
+      text(t, tx + Math.round((w - textW(t)) / 2), ty + 2, T[3]);
       tx += w + 1; }); });
   });
   return B;
@@ -732,9 +742,9 @@ function scopes() {
     });
     part(() => {
       ring(cx, cy, r - 3, r + 0.4, CHROME);
-      fill([cx - r, cy - r, cx + r, cy + r], disc(cx, cy, r - 3), (x, y) => (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r - 4.5 ? PHOS[0] : (x + y) % 9 === 0 ? PHOS[1] : [5, 12, 6]));
+      fill([cx - r, cy - r, cx + r, cy + r], disc(cx, cy, r - 3), (x, y) => (STATE.screens !== true ? (STATE.screens ? MARK : UNLIT) : Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r - 4.5 ? PHOS[0] : (x + y) % 9 === 0 ? PHOS[1] : [5, 12, 6]));
       const P = (x, y, c = PHOS[3]) => set(cx + x, cy + y, c);
-      if (!flip) { // target: a wire ship in the brackets, a range bar under it
+      if (STATE.screens !== true) { /* a dark tube */ } else if (!flip) { // target: a wire ship in the brackets, a range bar under it
         for (const [bx, by] of [[-7, -6], [7, -6], [-7, 5], [7, 5]]) { P(bx, by, PHOS[2]); P(bx - Math.sign(bx), by, PHOS[2]); P(bx, by - Math.sign(by), PHOS[2]); }
         for (let k = 0; k <= 4; k++) { P(-k, -3 + k); P(k, -3 + k); } for (let k = -4; k <= 4; k++) P(k, 2, PHOS[2]); P(0, -4, PHOS[4]);
         for (let k = -5; k <= 1; k++) P(k, 7, PHOS[2]);
@@ -756,8 +766,8 @@ function weapons() {
   const { x0, x1, y0, y1 } = WEAPONS;
   part(() => {
     plate(x0, y0, x1, y1, 5);
-    for (let y = y0 + 4; y <= y0 + 9; y++) for (let x = x0 + 4; x <= x0 + 22; x++) set(x, y, y === y0 + 4 || x === x0 + 4 ? INK : PHOS[x % 6 === 0 ? 1 : 0]); // the slot window
-    ["g", "g", "g"].forEach((c, i) => jewel(x0 + 26 + i * 4, y0 + 5, c, 2)); // gun, beam, missile ready
+    for (let y = y0 + 4; y <= y0 + 9; y++) for (let x = x0 + 4; x <= x0 + 22; x++) set(x, y, y === y0 + 4 || x === x0 + 4 ? INK : STATE.screens === "mask" ? MARK : PHOS[x % 6 === 0 ? 1 : 0]); // the slot window
+    ["gun", "beam", "msl"].forEach((id, i) => jewel(x0 + 26 + i * 4, y0 + 5, "g", 2, id)); // gun, beam, missile ready
     const kx = x0 + 9, ky = y0 + 25; // the selector, a radio knob
     ring(kx, ky, 2.5, 6, CHROME); fill([kx - 3, ky - 3, kx + 3, ky + 3], disc(kx, ky, 2.5), (x, y) => (x + y < kx + ky ? IVORY[6] : IVORY[4]));
     set(kx + 5, ky - 4, RED[3]); set(kx + 4, ky - 3, RED[3]); // its pointer, at GUN
@@ -765,7 +775,7 @@ function weapons() {
     const ay = y1 - 8; // the arm switch under a red guard, its lamp, its name
     toggle(x0 + 8, ay + 1, false);
     for (let y = ay - 5; y <= ay - 2; y++) for (let x = x0 + 4; x <= x0 + 12; x++) set(x, y, y === ay - 5 ? RED[4] : x === x0 + 4 ? RED[4] : RED[y === ay - 2 ? 2 : 3]); // the guard, down over it
-    jewel(x0 + 16, ay - 1, "r", 3); text("ARM", x0 + 23, ay - 2, INK);
+    jewel(x0 + 16, ay - 1, "r", 3, "arm"); text("ARM", x0 + 23, ay - 2, INK);
     set(x1 - 4, y1 - 4, CHROME[6]); set(x0 + 3, y1 - 4, CHROME[6]);
   });
   return B;
@@ -849,7 +859,8 @@ async function main(OUT) {
   sx.fillStyle = "#101214"; sx.fillRect(0, 0, sheet.width, sheet.height); sx.imageSmoothingEnabled = false;
   stages.forEach(([, b], i) => sx.drawImage(toCanvas(b, 2), 8 + (i % 3) * (W * 2 + 8), 8 + ((i / 3) | 0) * (H * 2 + 8)));
   fs.writeFileSync(path.join(dir, "stages.png"), sheet.toBuffer("image/png"));
-  require("./car-live.cjs").write(L, field.map((f) => (f.d < 0 ? 1 : 0)), path.join(dir, "engine")); // the car as the engine's cockpit
+  const DRAW = { scopes, weapons, controls, pod, gauges, screen, caution };
+  require("./car-live.cjs").write(L, field.map((f) => (f.d < 0 ? 1 : 0)), path.join(dir, "engine"), { STATE, MARK, CAUTIONS, render: (n) => DRAW[n]() }); // the car as the engine's cockpit
   console.log("car pieces:", Object.keys(L).join(", "), "->", dir);
 }
 
@@ -857,4 +868,4 @@ if (require.main === module) {
   if (process.argv[2] === "--mask") writeMask();
   else main(process.argv[2] || "out").catch((e) => { console.error(e); process.exit(1); });
 }
-module.exports = { PIECES, W, H, CX, SHIELD, DOOR, DOORS, PANEL, GAUGES, GAUGE_R, SCREEN, WHEEL, MIRROR, VISORS, POD, SCOPE, WEAPONS, SWITCHES, KNOB_Y, KEY, SHIFT, CAUTION, WIPERS, SIDE_MIRROR };
+module.exports = { PIECES, W, H, CX, SHIELD, DOOR, DOORS, PANEL, GAUGES, GAUGE_R, SCREEN, WHEEL, MIRROR, VISORS, POD, SCOPE, WEAPONS, SWITCHES, KNOB_Y, KEY, SHIFT, CAUTION, CAUTIONS, WIPERS, SIDE_MIRROR, STATE };

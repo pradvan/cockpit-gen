@@ -105,7 +105,7 @@ export function createCockpit(o = {}) {
   function line(x0, y0, x1, y1, c) { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let k = 0; k <= n; k++) px(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, c); }
 
   // ---------- the cockpit: art, glass map, distance from each glass pixel to the frame ----------
-  let ck, pane, din, paneInfo, paneList, frameList, viewIds, imgOn = null, imgOff = null, imgOut = null, frontOn = null, frontOff = null, ready = Promise.resolve(); // front: a cockpit's own dash and fittings (the car), where a ship's kit goes // viewIds[p]: pane p's number in the wide map
+  let ck, pane, din, paneInfo, paneList, frameList, viewIds, imgOn = null, imgOff = null, imgOut = null, frontOn = null, frontOff = null, carArt = null, ready = Promise.resolve(); // front: a cockpit's own dash and fittings (the car), where a ship's kit goes // viewIds[p]: pane p's number in the wide map
   // The art comes larger than the cockpit. Sampling it down is the same picture every time, so it is done once a ship.
   let artOn = null, artOff = null, artOut = null; // artOut: what a cockpit shows through its glass of its own (the car's hood), under the glass marks
   // Wide, the art is the ship's wide art (720 across, the box in its middle) cut to the view; art that is only the box's
@@ -153,9 +153,11 @@ export function createCockpit(o = {}) {
     for (let h = 0; h < q.length; h++) { const j = q[h], x = xOf(j), y = yOf(j), nd = din[j] + 1; if (nd > 40) continue;
       for (const k2 of [x > X0 ? j - 1 : -1, x < X1 - 1 ? j + 1 : -1, y > 0 ? j - VW : -1, y < H - 1 ? j + VW : -1]) if (k2 >= 0 && din[k2] > nd) { din[k2] = nd; q.push(k2); } }
     const src = wide ? (given || ART[k]).wide : given || ART[k], front = (given || ART[k]).front || null;
-    frontOn = frontOff = null;
-    if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; } ready = Promise.resolve(); }
-    else { setArt(null, null); ready = Promise.all([env.loadImage(src.on), env.loadImage(src.off), src.out ? env.loadImage(src.out) : null, front ? env.loadImage(front.on) : null, front ? env.loadImage(front.off) : null]).then(([a, b, c, f0, f1]) => { if (ck === k) { setArt(a, b, c); frontOn = f0; frontOff = f1; } }); }
+    frontOn = frontOff = carArt = null; // carArt: the car's live parts (frames and lid), drawn by the kit
+    if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; carArt = front.live ? { live: front.live, lid: front.lid } : null; } ready = Promise.resolve(); }
+    else { setArt(null, null); const im = (u) => (u ? env.loadImage(u) : null);
+      ready = Promise.all([src.on, src.off, src.out, front && front.on, front && front.off, front && front.live && front.live.on, front && front.live && front.live.off, front && front.lid && front.lid.on, front && front.lid && front.lid.off].map(im))
+        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 }, lid: { on: d0, off: d1 } } : null; } }); }
     reset();
     return ready;
   }
@@ -1307,11 +1309,12 @@ export function createCockpit(o = {}) {
   const KC = { // what the kit's frame loop reads
     get f() { return frame; }, get keep() { return PF.cache; }, get dark() { return onA <= 0.5; }, get pw() { return online() || !!SHUT; }, get R() { return R; }, get A() { return CA; },
     get boot() { return BOOT; }, get shut() { return SHUT; }, get screens() { return screens; }, rnd, st: (i) => modState(i),
-    get PH() { return kit.style.PH; }, get PHc() { return kit.style.PHc; },
+    get PH() { return kit.style.PH; }, get PHc() { return kit.style.PHc; }, get art() { return carArt; },
     info: (id) => ({ ...screenInfo(), phosphor: kit.style.PHc, style: kit.style.name, id, range: CT.range, selector: CT.selector, booting: !!BOOT }),
-    value: (key) => key === "core" ? energy() : key === "rpm" ? (R.engine ?? clamp01(0.08 + CA.throttle * 0.29 + 0.02 * Math.sin(frame * 0.05))) : key === "cooling" ? modValue.cooling() : 0,
+    value: (key) => key === "core" ? energy() : key === "fuel" ? clamp01(R.fuel ?? 0.7) : key === "rpm" ? (R.engine ?? clamp01(0.08 + CA.throttle * 0.29 + 0.02 * Math.sin(frame * 0.05))) : key === "cooling" ? modValue.cooling() : 0,
     lamp(key) {
-      if (key === "core" || key === "mining") return 1;
+      if (key === "core") return 1;
+      if (key === "mining") { const v = R.lamps && R.lamps.mining; return v == null ? 1 : v; }
       if (key === "pause") return CA.pause > 0.5 ? 1 : 0;
       if (key === "refit" || key === "repair") { const hint = CT[key + "Lamp"]; return hint == null ? (CA[key] > 0.5 ? 1 : 0) : blink(hint); }
       if (key === "arm") return (R.lamps && R.lamps.arm != null ? R.lamps.arm : CA.arm > 0.5) ? 1 : 0;
@@ -1343,6 +1346,7 @@ export function createCockpit(o = {}) {
     }
     if (!kept) for (const [x, y, c] of S.conFx) px(x, y, c);
     else if (fxPicture()) vx.drawImage(fxC, 0, 0);
+    kit.drawLid(vx, KC);
   }
   function kitLights(on) {
     if (on < 0.05) return;

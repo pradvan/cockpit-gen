@@ -71,6 +71,7 @@ export interface WorkItem { module?: ModuleType; x?: number; y?: number; t: numb
 
 export interface Readings {
   engine?: number; weapon?: number; cooling?: number; beam?: number;
+  /** The car's FUEL gauge, 0..1 (default 0.7). */ fuel?: number;
   /** Fill of each cargo bay, 0..1. */
   cargo?: number[];
   /** Degrees. */ heading?: number;
@@ -78,8 +79,9 @@ export interface Readings {
   /** Pixels the horizon sits off centre. */ pitch?: number;
   /** The caution panel, 0 off, 1 amber, 2 red (blinks). A lamp not given follows the cockpit's own state (fires, breach, hull, air, engine, weapons). */
   caution?: Partial<Record<CautionName, 0 | 1 | 2>>;
-  /** The weapons panel's lamps. arm 0/1 (default: the MASTER ARM switch); gun, beam, msl 0 dark, 1 green ready, 2 amber loading (default 1). */
-  lamps?: { arm?: 0 | 1; gun?: 0 | 1 | 2; beam?: 0 | 1 | 2; msl?: 0 | 1 | 2 };
+  /** The weapons panel's lamps. arm 0/1 (default: the MASTER ARM switch); gun, beam, msl 0 dark, 1 green ready, 2 amber loading (default 1);
+   *  mining 0/1, the mining lamp (default 1 while the laser is fitted and working). */
+  lamps?: { arm?: 0 | 1; gun?: 0 | 1 | 2; beam?: 0 | 1 | 2; msl?: 0 | 1 | 2; mining?: 0 | 1 };
 }
 
 export type ControlId = "master" | "masterGuard" | "arm" | "armGuard" | "selector" | "range" | "throttle" | "stick" | "pause" | "refit" | "repair"
