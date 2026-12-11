@@ -14,8 +14,8 @@ npm test                          # art, engine, kit, crew and perf tests
 ## How the code is laid out
 
 - `src/engine.js` is the cockpit (`createCockpit`): one closure per cockpit, no DOM, no clock, no `Math.random`.
-- `src/kit.js` draws the instruments, `src/extras.js` the guns, crew and repair rig, `src/entry.js` and
-  `src/door.js` boarding (the dock, each door, the corridor), `src/popout.js` the monitors. `src/data.js` holds every table.
+- `src/kit.js` draws the instruments, `src/extras.js` the guns, crew and repair rig,
+  `src/annihilate.js` and `src/palette.js` the ship's end, `src/popout.js` the monitors. Docks and boarding are each game's own. `src/data.js` holds every table.
 - `cockpits.cjs`, `prep.py` and `pack.py` build the frame art into `art/`; `npm run embed` packs it into
   `src/assets.js` (generated: do not edit by hand) and `npm run bundle` writes `bundle/`.
 - `playground.html` is only controls over `bundle/cockpit.js`, so run `npm run bundle` after changing `src/`.

@@ -16,8 +16,6 @@ export const CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed
  * door: her lines, canopy and airlock; ink: the colour of her instruments; maker: whose lines she has.
  */
 export const SHIPS = Object.fromEntries(Object.entries(LIST).map(([k, c]) => [k, { name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker }]));
-/** The dock where a ship is picked and boarded is this place of the shared list's atlas (PLACES.hangar: the Hangar Bay). */
-export const DOCK_PLACE = "hangar";
 
 /** Screen phosphors (5 steps, dark to light). */
 export const PHOS = {
@@ -97,19 +95,20 @@ export const WIRE = ["#d23a2a", "#e8c030", "#3a7ad8", "#3aa856", "#e8e8e8"];
  * Each ship's own colour ramps (dark to light), the same ones cockpits.cjs paints the frame with: hull H, frame FR,
  * steel S. The kit housings are painted from these so they match the frame. body / bez / bolt name the ramp used for
  * housing faces, bezels and fasteners; paint is the label paint; face / tick / needle the dial; guard the power guard's
- * stripes; arm the master arm guard [dark, mid, light]; ph the screen phosphor; hood: screens wear a sun hood.
+ * stripes; arm the master arm guard [dark, mid, light]; ph the screen phosphor; hood: screens wear a sun hood; haz the
+ * hazard stripes [dark, mid, light] (debris when she dies).
  */
 export const KIT_STYLE = {
-  cockpit1: { name: "civilian", bolt: "rivet", paint: "#ffc070", ph: "amber", face: "#0c0a0b", tick: "#ffd8a0", red: "#ff4a3a", needle: "#ffffff", guard: ["#f0b828", "#201810"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "a",
+  cockpit1: { name: "civilian", haz: ["#1a0e08", "#c8782c", "#f0b070"], bolt: "rivet", paint: "#ffc070", ph: "amber", face: "#0c0a0b", tick: "#ffd8a0", red: "#ff4a3a", needle: "#ffffff", guard: ["#f0b828", "#201810"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "a",
     H: ["#0a0706", "#140e0c", "#1e1512", "#2a1d19", "#382722", "#48332c", "#5e443a"], FR: ["#13080d", "#2e1510", "#47221a", "#79463b", "#9f5f4d", "#c49186", "#ecc8b8"],
     S: ["#120f10", "#221d1f", "#3a3336", "#5b5256", "#7a7173", "#9c9596", "#d4cfd0"], body: "S", bez: "S", knob: "H" },
-  cockpit6: { name: "utility", bolt: "hex", rivets: true, paint: "#d8f0dc", ph: "green", face: "#0a0c0a", tick: "#c8f0d0", red: "#ff4a3a", needle: "#ffe8a0", guard: ["#e8b020", "#14161c"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "g",
+  cockpit6: { name: "utility", haz: ["#1a1206", "#d89a1c", "#f2c040"], bolt: "hex", rivets: true, paint: "#d8f0dc", ph: "green", face: "#0a0c0a", tick: "#c8f0d0", red: "#ff4a3a", needle: "#ffe8a0", guard: ["#e8b020", "#14161c"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "g",
     H: ["#06070b", "#0d0f15", "#14171f", "#1c202b", "#262b38", "#323848", "#434a5e"], FR: ["#0b0d14", "#1e2638", "#34405a", "#4a5a7c", "#5c6d91", "#8494b6", "#c4cfe6"],
     S: ["#0c0c0c", "#1c1c1c", "#2e2e2e", "#434343", "#5b5b5b", "#737373", "#9c9596"], body: "S", bez: "FR", knob: "H" },
-  cockpit4: { name: "military", bolt: "hex", hood: true, paint: "#e8dcd0", ph: "red", face: "#080606", tick: "#ff8070", red: "#ffd0a0", needle: "#ff9070", guard: ["#e89a20", "#0b090a"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "r",
+  cockpit4: { name: "military", haz: ["#140606", "#b8281c", "#e85040"], bolt: "hex", hood: true, paint: "#e8dcd0", ph: "red", face: "#080606", tick: "#ff8070", red: "#ffd0a0", needle: "#ff9070", guard: ["#e89a20", "#0b090a"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "r",
     H: ["#050506", "#0b090a", "#111112", "#191a1b", "#212121", "#2c2a29", "#3a3634"], FR: ["#0b090a", "#2a201c", "#56443b", "#6f5951", "#816962", "#98857b", "#c9b9ad"],
     S: ["#0d0d0d", "#1e1e1e", "#2f2f2f", "#444444", "#585858", "#716865", "#9a9290"], body: "M", bez: "FR", knob: "H" },
-  cockpit5: { name: "luxury", bolt: "hex", paint: "#f4dc90", ph: "warm", face: "#d8ccaa", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a",
+  cockpit5: { name: "luxury", haz: ["#140f06", "#a8822c", "#f4dc90"], bolt: "hex", paint: "#f4dc90", ph: "warm", face: "#d8ccaa", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a",
     H: ["#05060a", "#0a0c13", "#10131c", "#171b26", "#1f2532", "#2a3140", "#384154"], FR: ["#0a0c10", "#1c2228", "#2e3842", "#46525e", "#5e6c78", "#8a98a4", "#cfd8de"],
     S: ["#140f06", "#2c210c", "#4e3a14", "#7a5a1e", "#a8822c", "#d4ac48", "#f4dc90"], body: "FR", bez: "S", knob: "FR" },
 };
@@ -159,33 +158,4 @@ export const KIT = {
     { id: "caution", mod: null, kind: "caution", x: 139, y: 8, w: 121, h: 25, mount: "overhead" },
     { id: "nav", mod: "navigation", kind: "nav", x: 278, y: 8, w: 44, h: 28, mount: "overhead" },
     ...BOTTOM(true)],
-};
-
-/**
- * Boarding (src/entry.js): each ship seen side on at the dock and the way in. Her outline runs tail (u 0) to nose
- * (u 1) as top and bottom edges [u, y]; panes are her canopy glass in [u, v] (v 0 at her top edge, 1 at her bottom);
- * door is how her airlock opens ("plug" pushes in and slides aside, "blast" twin toothed leaves, "iris" blades,
- * "double" two leaves that swing inward); light is the colour of her corridor lamps; haz her warning stripes.
- */
-export const ENTRY = {
-  cockpit1: { door: "plug", light: "#ffb060", lamps: "wall", haz: ["#1a0e08", "#c8782c", "#f0b070"], bay: "BOARDING 1",
-    spine: { u: [0.25, 0.53], h: 8, aft: 8, fore: 12, round: true, vents: 5 }, intake: { u: 0.87, v: 0.72, len: 30, h: 9 },
-    top: [[0, 112], [0.06, 96], [0.3, 86], [0.62, 84], [0.8, 92], [0.92, 108], [1, 132]], bot: [[0, 158], [0.08, 172], [0.7, 176], [0.88, 168], [0.97, 152], [1, 140]],
-    panes: [[[0.8, 0.1], [0.9, 0.18], [0.96, 0.44], [0.82, 0.46]], [[0.72, 0.12], [0.77, 0.11], [0.77, 0.4], [0.72, 0.4]]],
-    parts: [{ c: "FR", p: [[0.03, 0.05], [0.09, -0.42], [0.17, -0.42], [0.21, 0.02]] }] },
-  cockpit6: { door: "blast", light: "#cfe6ff", lamps: "strip", haz: ["#1a1206", "#d89a1c", "#f2c040"], bay: "AIRLOCK 2",
-    spine: { u: [0.07, 0.27], h: 8, aft: 3, fore: 3, vents: 6 }, intake: { u: 0.85, v: 0.74, len: 32, h: 10 },
-    top: [[0, 96], [0.03, 84], [0.72, 82], [0.82, 86], [0.95, 104], [1, 118]], bot: [[0, 182], [0.86, 182], [0.95, 170], [1, 150]],
-    panes: [[[0.8, 0.08], [0.86, 0.08], [0.88, 0.24], [0.86, 0.4], [0.8, 0.4], [0.78, 0.24]], [[0.89, 0.14], [0.93, 0.2], [0.95, 0.34], [0.93, 0.46], [0.89, 0.42], [0.9, 0.28]], [[0.68, 0.16], [0.73, 0.16], [0.73, 0.38], [0.68, 0.38]]],
-    parts: [{ c: "S", p: [[0.06, 0.96], [0.5, 0.96], [0.48, 1.3], [0.08, 1.3]] }, { c: "S", p: [[0.29, 0.02], [0.3, -0.55], [0.315, -0.55], [0.325, 0.02]] }, { c: "S", p: [[0.5, 0.02], [0.52, -0.12], [0.66, -0.12], [0.68, 0.02]] }] },
-  cockpit4: { door: "iris", light: "#ff5a40", lamps: "work", haz: ["#140606", "#b8281c", "#e85040"], bay: "HATCH 7",
-    spine: { u: [0.08, 0.28], h: 8, aft: 22, fore: 2, vents: 4 }, intake: { u: 0.8, v: 0.66, len: 30, h: 9 },
-    top: [[0, 108], [0.1, 98], [0.55, 96], [0.7, 100], [0.97, 138], [1, 142]], bot: [[0, 176], [0.55, 182], [0.9, 160], [1, 148]],
-    panes: [[[0.74, 0.1], [0.92, 0.36], [0.92, 0.44], [0.74, 0.32]], [[0.66, 0.08], [0.72, 0.08], [0.72, 0.18], [0.66, 0.18]]],
-    parts: [{ c: "H", p: [[0.28, 0.02], [0.31, -0.3], [0.46, -0.3], [0.49, 0.02]] }, { c: "S", p: [[0.44, -0.2], [0.66, -0.22], [0.66, -0.16], [0.44, -0.12]] }, { c: "H", armour: true, p: [[0, 0.72], [1, 0.72], [1, 1.02], [0, 1.02]] }] },
-  cockpit5: { door: "double", light: "#ffd890", lamps: "sconce", haz: ["#140f06", "#a8822c", "#f4dc90"], bay: "SALON",
-    spine: { u: [0.24, 0.5], h: 6, aft: 14, fore: 18, round: true, vents: 3 }, intake: { u: 0.88, v: 0.66, len: 26, h: 7 },
-    top: [[0, 124], [0.1, 112], [0.6, 106], [0.82, 110], [1, 136]], bot: [[0, 150], [0.2, 160], [0.78, 158], [1, 140]],
-    panes: [[[0.84, 0.08], [0.93, 0.14], [0.98, 0.44], [0.86, 0.46]], [[0.56, 0.04], [0.62, 0.04], [0.62, 0.14], [0.56, 0.14]], [[0.65, 0.04], [0.71, 0.04], [0.71, 0.14], [0.65, 0.14]], [[0.74, 0.05], [0.79, 0.06], [0.79, 0.16], [0.74, 0.16]]],
-    parts: [{ c: "FR", p: [[0.0, 0.1], [0.05, -1.0], [0.13, -1.0], [0.2, 0.05]] }, { c: "S", p: [[0.3, 0.8], [0.56, 0.8], [0.44, 1.9], [0.22, 1.9]] }] },
 };

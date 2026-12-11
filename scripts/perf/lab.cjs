@@ -6,7 +6,7 @@
 //   node scripts/perf/lab.cjs bench [scenes=clean,damaged,...|all] [cpu=4] [runs=5]
 //       ms a tick with no display in the loop, best of the runs: the steady number for before and after
 //   node scripts/perf/lab.cjs once <scenario> [cpu=4] [runs=5] [frames=400]
-//       a scene that plays once (core, chain, shear, impact, hulk, boarding, blowout): every frame's ms on a fresh
+//       a scene that plays once (core, chain, shear, impact, hulk, blowout): every frame's ms on a fresh
 //       page, the least of the runs, and which frames were the worst
 //   node scripts/perf/lab.cjs alloc <scenario> [cpu=1] [seconds=6]
 //       garbage a frame and the functions that make it
@@ -98,10 +98,10 @@ async function frame(base, [scn = "clean", cpu = "4", w = "844", h = "390", dpr 
   void off;
 }
 
-const ONCE = /^(core|chain|shear|impact|hulk|boarding|blowout)$/; // scenes that play once: measured from their start
+const ONCE = /^(core|chain|shear|impact|hulk|blowout)$/; // scenes that play once: measured from their start
 async function bench(base, [scns = "clean,damaged,dark,fire,heavy,zerog,fight", cpu = "4", runs = "5"]) {
   const { browser, page, cdp, errs } = await open(844, 390, 3);
-  for (const scn of scns === "all" ? ["clean", "damaged", "dark", "fire", "heavy", "zerog", "fight", "blowout", "core", "chain", "shear", "impact", "hulk", "boarding"] : scns.split(",")) {
+  for (const scn of scns === "all" ? ["clean", "damaged", "dark", "fire", "heavy", "zerog", "fight", "blowout", "core", "chain", "shear", "impact", "hulk"] : scns.split(",")) {
     await page.goto(base + "/scripts/perf/lab.html?bench=1&" + query(scn), { waitUntil: "load" });
     await page.waitForFunction(() => window.__lab && window.__lab.ready, null, { timeout: 60000 });
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: +cpu });
@@ -112,7 +112,7 @@ async function bench(base, [scns = "clean,damaged,dark,fire,heavy,zerog,fight", 
   await browser.close();
 }
 
-// A scene that plays once (the ship's end, boarding, a blowout): every run is a fresh page, so nothing is painted ahead by
+// A scene that plays once (the ship's end, a blowout): every run is a fresh page, so nothing is painted ahead by
 // the run before. The same seed gives the same work in every run, so each frame's number is the least of the runs.
 async function once(base, [scn = "core", cpu = "4", runs = "5", ticks = "400"]) {
   const all = []; let stage = [], last = null;

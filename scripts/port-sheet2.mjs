@@ -1,5 +1,5 @@
 // Contact sheet of the pop-out monitors per ship: a monitor swinging in from the left, half and fully; one folding
-// down from the top. (Boarding has its own: scripts/entry-sheet.mjs.) node scripts/port-sheet2.mjs out.png
+// down from the top. node scripts/port-sheet2.mjs out.png
 import fs from "node:fs";
 import { createCanvas, ImageData, loadImage } from "canvas";
 import { createCockpit, createPopout, SHIPS } from "../src/index.js";

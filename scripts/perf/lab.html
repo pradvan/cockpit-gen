@@ -41,7 +41,6 @@
     shear: { at: (n, c) => { if (n === 60) c.annihilate("shear"); } },
     impact: { at: (n, c) => { if (n === 60) c.annihilate("impact"); } },
     hulk: { at: (n, c) => { if (n === 60) c.annihilate("hulk"); } },
-    boarding: { entry: true }, // the dock for two seconds, then board; the cockpit wakes under it
   };
   const S = SCN[scn] || SCN.clean;
   const L = (window.__lab = { on: false, upd: [], host: [], gap: [], ticks: [], long: [], calls: {}, n: 0, ready: false, scn, hostMode: host, boot: T, note: "" });
@@ -50,19 +49,18 @@
   const c = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0", ...(q.get("wear") === "0" && { wear: false }) });
   T.create = performance.now() - t0;
   if (q.get("perf") && c.setPerf) c.setPerf(JSON.parse(q.get("perf"))); // the kit's switches, e.g. perf={"cache":false}
-  const entry = S.entry ? G.createEntry({ ship }) : null;
 
   // the host: how the cockpit reaches the screen
   const dpr = window.devicePixelRatio || 1, vw = innerWidth, vh = innerHeight, k = Math.min(vw / 400, vh / 300), cw = Math.round(400 * k), ch = Math.round(300 * k);
   const place = (cv, cls) => { cv.style.width = cw + "px"; cv.style.height = ch + "px"; cv.style.left = ((vw - cw) >> 1) + "px"; cv.style.top = ((vh - ch) >> 1) + "px"; if (cls) cv.className = cls; document.body.appendChild(cv); };
   let present = () => {};
-  if (host === "css" && !entry) place(c.canvas, "px");
-  else if (host === "world" || (host === "css" && entry)) {
+  if (host === "css") place(c.canvas, "px");
+  else if (host === "world") {
     const v = document.createElement("canvas"); v.width = 400; v.height = 300; const x = v.getContext("2d"); x.imageSmoothingEnabled = false; place(v, "px");
-    present = () => { x.fillStyle = "#16306a"; x.fillRect(0, 0, 400, 300); x.fillStyle = "#2c5a3a"; x.fillRect(0, 170, 400, 130); if (!entry || !entry.covers) x.drawImage(c.canvas, 0, 0); if (entry && entry.stage !== "done") entry.draw(x); };
+    present = () => { x.fillStyle = "#16306a"; x.fillRect(0, 0, 400, 300); x.fillStyle = "#2c5a3a"; x.fillRect(0, 170, 400, 130); x.drawImage(c.canvas, 0, 0); };
   } else if (host === "blit") {
     const v = document.createElement("canvas"); v.width = Math.round(cw * dpr); v.height = Math.round(ch * dpr); const x = v.getContext("2d"); x.imageSmoothingEnabled = false; place(v, "");
-    present = () => { x.clearRect(0, 0, v.width, v.height); x.drawImage(c.canvas, 0, 0, v.width, v.height); if (entry && entry.stage !== "done") { x.save(); x.scale(v.width / 400, v.height / 300); entry.draw(x); x.restore(); } };
+    present = () => { x.clearRect(0, 0, v.width, v.height); x.drawImage(c.canvas, 0, 0, v.width, v.height); };
   }
   L.view = { css: [cw, ch], dpr, device: [Math.round(cw * dpr), Math.round(ch * dpr)] };
 
@@ -74,12 +72,11 @@
     last = now;
     // the scenario's own events, on the kit's 60 Hz count
     if (S.at) { const due = Math.floor((L.acc = (L.acc || 0) + dt) / (1000 / 60)); for (let i = 0; i < Math.min(4, due); i++) S.at(L.n + i, c); L.acc -= due * (1000 / 60); }
-    if (entry) { if (L.n > 120 && entry.stage === "dock") entry.board(); entry.step(dt / 1000); }
     const n = c.update(dt), b = performance.now();
     present();
     const e = performance.now();
     L.n += n;
-    if (L.on) { L.upd.push(b - a); L.host.push(e - b); L.ticks.push(n); if (e - a > (L.longMs || 33)) L.long.push([L.n, +(b - a).toFixed(1), +(e - b).toFixed(1), n, entry ? entry.stage : (c.annihilation ? c.annihilation.stage : "")]); }
+    if (L.on) { L.upd.push(b - a); L.host.push(e - b); L.ticks.push(n); if (e - a > (L.longMs || 33)) L.long.push([L.n, +(b - a).toFixed(1), +(e - b).toFixed(1), n, c.annihilation ? c.annihilation.stage : ""]); }
     if (ro) { recent.push(b - a); if (recent.length > 120) recent.shift(); if (now - roT > 500) { roT = now; const s = recent.slice().sort((x, y) => x - y), st = c.stats; ro.textContent = scn + " " + host + "  update ms p50 " + s[s.length >> 1].toFixed(2) + " p95 " + s[Math.floor(s.length * 0.95)].toFixed(2) + (st ? "\n" + Object.entries(st.parts || {}).map(([k2, v]) => k2 + " " + v.toFixed(2)).join("  ") : ""); } }
     requestAnimationFrame(frame);
   }
@@ -90,12 +87,10 @@
       const b = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0" }); await b.ready;
       if (q.get("perf") && b.setPerf) b.setPerf(JSON.parse(q.get("perf")));
       if (S.setup) S.setup(b);
-      const e = S.entry ? G.createEntry({ ship }) : null, ex = e ? document.createElement("canvas").getContext("2d") : null; if (ex) { ex.canvas.width = 400; ex.canvas.height = 300; }
       const ms = [];
       for (let n = 0; n < warm + ticks; n++) {
         if (S.at) S.at(n, b);
         const a = performance.now();
-        if (e) { if (n === 30) e.board(); e.step(1 / 60); e.draw(ex); }
         b.step();
         if (n >= warm) ms.push(performance.now() - a);
       }
@@ -111,15 +106,13 @@
     const b = G.createCockpit({ seed, ship, background: q.get("bg") || "transparent", ownHull: q.get("own") !== "0" }); await b.ready;
     if (q.get("perf") && b.setPerf) b.setPerf(JSON.parse(q.get("perf")));
     if (S.setup) S.setup(b);
-    const e = S.entry ? G.createEntry({ ship }) : null, ex = e ? document.createElement("canvas").getContext("2d") : null; if (ex) { ex.canvas.width = 400; ex.canvas.height = 300; }
     const ms = [], stage = [], at = [];
     const mark = performance.now(); (function __marker__() { const end = mark + 12; while (performance.now() < end) { } })(); // found in a CPU profile, it ties the profile's clock to this one
     for (let n = 0; n < ticks; n++) {
-      const a = performance.now(); // the scene's own calls (a hit, a blowout, boarding) are part of the frame they land in
+      const a = performance.now(); // the scene's own calls (a hit, a blowout) are part of the frame they land in
       if (S.at) S.at(n, b);
-      if (e) { if (n === 30) e.board(); e.step(1 / 60); e.draw(ex); }
       b.step();
-      ms.push(performance.now() - a); at.push(a); stage.push(e ? e.stage : b.annihilation ? b.annihilation.stage : "");
+      ms.push(performance.now() - a); at.push(a); stage.push(b.annihilation ? b.annihilation.stage : "");
     }
     return { ms, stage, at, mark };
   };
@@ -131,6 +124,6 @@
     present(); L.ready = true;
     requestAnimationFrame(frame);
   });
-  window.__cockpit = c; window.__entry = entry;
+  window.__cockpit = c;
 })();
 </script>

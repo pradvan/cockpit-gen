@@ -19,7 +19,7 @@
 import { W, H, BAYER, mulberry, hyp } from "./util.js";
 /** Pixels a frame a frame: how hard the ground pulls the cockpit's pieces when the game says where it is (down). */
 const GRAVITY = 0.3;
-import { palOf } from "./door.js";
+import { palOf } from "./palette.js";
 import { createBlasts, snapR } from "./blast.js";
 
 export const ANNIHILATIONS = ["core", "chain", "shear", "impact", "hulk"];

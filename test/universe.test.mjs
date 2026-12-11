@@ -24,21 +24,18 @@ test("the four cockpit ships: the list's ids in its order, each with the list's 
 
 test("every table keyed by cockpit has the list's four and no other", () => {
   const ids = Object.keys(U.COCKPITS).sort();
-  for (const [name, table] of Object.entries({ KIT_STYLE, KIT, ENTRY: K.ENTRY })) assert.deepEqual(Object.keys(table).sort(), ids, name);
+  for (const [name, table] of Object.entries({ KIT_STYLE, KIT })) assert.deepEqual(Object.keys(table).sort(), ids, name);
 });
 
-test("what is painted agrees with the list: each cockpit's trim, and the door its airlock opens with", () => {
+test("what is painted agrees with the list: each cockpit's trim, and her hazard stripes for her end", () => {
   for (const [k, c] of Object.entries(U.COCKPITS)) {
     assert.equal(KIT_STYLE[k].name, c.trim, k + " trim");
-    assert.equal(K.ENTRY[k].door, c.door, k + " door");
-    assert.ok(U.DOORS.includes(K.ENTRY[k].door));
+    assert.equal(KIT_STYLE[k].haz.length, 3, k + " hazard stripes");
   }
   assert.deepEqual(Object.values(KIT_STYLE).map((s) => s.name).sort(), [...U.TRIMS].sort());
 });
 
-test("the dock is a place of the atlas, and the list rides along", () => {
-  assert.equal(U.PLACES[K.DOCK_PLACE].kind, "deck");
-  assert.equal(U.PLACES[K.DOCK_PLACE].name, "Hangar Bay");
+test("the list rides along", () => {
   assert.equal(K.PLACES, U.PLACES); assert.equal(K.FACTIONS, U.FACTIONS); assert.equal(K.COCKPITS, U.COCKPITS); assert.deepEqual(K.SHIP_IDS, U.SHIP_IDS);
-  assert.equal(K.factionId("merc"), "independent"); assert.equal(K.shipOf("civix").id, "cockpit1"); assert.deepEqual(K.whereIs(K.DOCK_PLACE), ["hangar", "freeport", "lane"]);
+  assert.equal(K.factionId("merc"), "independent"); assert.equal(K.shipOf("civix").id, "cockpit1"); assert.deepEqual(K.whereIs("hangar"), ["hangar", "freeport", "lane"]);
 });

@@ -304,8 +304,6 @@ export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
  * family, glass, door: her lines, canopy and airlock; ink: her instruments' colour; maker: whose lines she has.
  */
 export const SHIPS: Record<ShipKey, { name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double"; ink: string; maker: FactionId }>;
-/** The dock is this place of the atlas: PLACES[DOCK_PLACE] is the Hangar Bay. */
-export const DOCK_PLACE: "hangar";
 
 // ---- the shared list (universe-gen), as every kit of the family exports it ----
 export type FactionId = "settlers" | "corp" | "pirates" | "cult" | "nomads" | "independent";
@@ -347,84 +345,6 @@ export const FUELS: Record<Fuel, { pal: string[]; smoke: 0 | 1 | 2; arcs?: boole
 export const MODULE_FUEL: Partial<Record<ModuleType, Fuel>>;
 export const KIT: Record<ShipKey, KitSlot[]>;
 export const CAUTIONS: CautionName[];
-
-/** Boarding (src/entry.js, src/bay.js): the pilot picks a ship at the bay's terminal (ships slide in and out), walks to the lift and
- *  rides up to her door, her door opens on her own picture, he steps in, it shuts, she wakes to him (her canopy lights, her lamps hold), the view
- *  goes dark. The film is cut beat by beat: wide, twice as close along the deck and up the lift, three times on her door, wide again.
- *  play() runs a scene of the same bay: she wakes and lifts off her skids, she goes, she comes home. */
-export type EntryStage = "dock" | "approach" | "doors" | "dark" | "awake" | "done" | "scene";
-/** A scene of the bay. wake: her engines light, her clamps let go, she lifts off her skids, gear up. depart: full burn, gone to the right.
- *  arrive: she comes in from the left nose first, gear down, settles, her engines die; her door opens, the pilot steps out onto the lift,
- *  rides it down and walks to the terminal; then it is the dock again. */
-export type EntryScene = "wake" | "depart" | "arrive";
-export type EntryEvent = "select" | "board" | "step" | "lift" | "doors" | "unlock" | "vent" | "move" | "open" | "inside" | "shut" | "engines" | "alive" | "dark" | "aboard" | "done"
-  | "clamps" | "hover" | "gearUp" | "burn" | "away" | "inbound" | "gearDown" | "touchdown" | "spool" | "sceneEnd" | "home";
-/** How boarding wants a person drawn: which way they face, a walk phase (0..1) or null standing, what they are doing, a bob of a pixel. */
-export interface EntryPose { facing: "front" | "back" | "left" | "right"; walk: number | null; act?: "key" | "weld" | "chat" | "search" | "wave" | null; bob?: number }
-/** The game draws people for boarding: who is "pilot" or a crew name ("crew0" ...); x their middle, soles the row their feet stand on. */
-export type EntryPerson = (ctx: CanvasRenderingContext2D, who: string, x: number, soles: number, pose: EntryPose) => void;
-export interface Entry {
-  readonly ship: ShipKey;
-  readonly stage: EntryStage;
-  /** True while boarding or a scene fills the view (the game need not draw under it); false from "aboard" on, and once a scene is over
-   *  (after "arrive" the dock fills it again). In reduced motion "wake" and "depart" never cover. */
-  readonly covers: boolean;
-  /** The scene that plays now, or "". */
-  readonly scene: EntryScene | "";
-  /** Her door on the dock picture. */
-  readonly door: { x: number; y: number; w: number; h: number };
-  select(k: ShipKey): void;
-  next(): void;
-  prev(): void;
-  /** Board the ship at the dock (reduced motion: straight to the fade). short: the short cut for a pilot who has seen it
-   *  (he walks and rides half as fast again, she wakes sooner); the same events. */
-  board(q?: { short?: boolean }): boolean;
-  /** Play a scene over the whole view (stage "scene"); false if it cannot start (unknown, or boarding is under way). Events, in order:
-   *  wake: engines, clamps, hover, gearUp. depart: burn, away. arrive: inbound, gearDown, touchdown, spool, lift, unlock, vent, move, open,
-   *  step, step, shut, lift, step (his footfalls to the terminal). Each ends with sceneEnd ({ scene }); arrive then gives home.
-   *  wake and depart end in stage "done" (the game's view), arrive in "dock". short: the short cut (wake in SCENE_TIMES.wakeShort; arrive: the
-   *  pilot's part in one wide shot, half as fast again). hull (arrive): 0..1, how whole she comes home: below 1 she is scorched and holed
-   *  and smokes, and stays so at the dock until reset(), a pick or board(). Reduced motion: nothing is shown, only the closing events come,
-   *  on the next step. */
-  play(name: EntryScene, q?: { short?: boolean; hull?: number }): boolean;
-  /** Skip the rest of boarding: straight to the fade. In a scene: to its end, with every event it still owed. */
-  skip(): void;
-  /** Back to the dock: she stands cold on her skids, whole; no scene. */
-  reset(): void;
-  setMotion(m: "full" | "reduced"): void;
-  /** { cache: false } draws boarding without its kept pictures (the same pixels, slower): for a comparison. */
-  setPerf(p: { cache?: boolean }): void;
-  /** A tap at (x, y): "prev", "next" or "board" at the dock (a tap on her door boards too), "skip" while boarding. */
-  press(x: number, y: number, q?: { short?: boolean }): "prev" | "next" | "board" | "skip" | null;
-  move(x: number, y: number): void;
-  /** Advance dt seconds; "aboard" on the step the view is fully dark (start the game behind it then). */
-  step(dt: number): "aboard" | null;
-  /** Draw over the 400x300 view: the whole picture while it covers, then a thinning black over the game. */
-  draw(ctx: CanvasRenderingContext2D, info?: { best?: number | string }): void;
-  on(ev: EntryEvent, fn: (d: { ship: ShipKey; stage: EntryStage; scene?: EntryScene }) => void): () => void;
-}
-/** A game's own picture of a ship at the dock (400x300, transparent round her), for createEntry({ art }). */
-export interface DockArt {
-  canvas: any;
-  /** Optional: her picture with her gear up, set where the standing one is (her door in the same place): what flies in the scenes. Without it she flies as she stands. */
-  flight?: any;
-  /** Her side door on the picture: the dock's beacon sits by it, the lift rises to its sill and it opens there. */
-  door: { x: number; y: number; w: number; h: number };
-  /** Optional: how her door opens (else the kit ship's own: ENTRY[k].door). */
-  kind?: "plug" | "blast" | "iris" | "double";
-  /** Optional: a 400x300 mask (opaque where her glass is) and its box, for the glint that sweeps her canopy. */
-  glass?: any; glassBox?: { x0: number; y0: number; x1: number; y1: number };
-  /** Optional lamps: red on her tail, green at her nose, the strobe under her; engines: where each exhaust starts (it streams left). */
-  tail?: [number, number]; nose?: [number, number]; belly?: [number, number]; engines?: [number, number][];
-}
-/** art(k): the game's picture of ship k at the dock, or null for the kit's own. */
-export function createEntry(o?: { env?: Pick<CockpitEnv, "createCanvas">; ship?: ShipKey; motion?: "full" | "reduced"; person?: EntryPerson; /** false: her engines stay cold after she is boarded (a game that starts cold and dark). */ engines?: boolean; art?: (k: ShipKey) => DockArt | null }): Entry;
-export const ENTRY_BUTTONS: Record<"prev" | "next" | "board", { x: number; y: number; w: number; h: number }>;
-export const ENTRY_TIMES: { slide: number; approach: number; doors: number; inside: number; dark: number; awake: number };
-/** Seconds: the wake scene and its short cut, the depart scene, and how long she takes to come in and settle in arrive before the pilot comes out. */
-export const SCENE_TIMES: { wake: number; wakeShort: number; depart: number; down: number };
-export const DOOR_EVENTS: Record<"plug" | "blast" | "iris" | "double", [number, "unlock" | "vent" | "move" | "open"][]>;
-export const ENTRY: Record<ShipKey, { door: "plug" | "blast" | "iris" | "double"; light: string; lamps: string; haz: [string, string, string]; bay: string; top: [number, number][]; bot: [number, number][]; panes: [number, number][][]; parts?: { c: string; p: [number, number][]; armour?: boolean }[]; spine?: { u: [number, number]; h: number; aft: number; fore: number; round?: boolean; vents: number }; intake?: { u: number; v: number; len: number; h: number } }>;
 
 /** A monitor that swings in from a side on two arms or folds down from the frame overhead (src/popout.js). */
 export interface PopoutMonitor { x: number; y: number; w: number; h: number; from: "left" | "right" | "top"; open: number; content?: CanvasImageSource }

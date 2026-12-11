@@ -81,12 +81,3 @@ test("the end of the ship makes no full-size picture a frame", async () => {
   for (let n = 0; n < 480 && c.annihilation.stage !== "gone"; n++) c.step();
   assert.ok(full <= 2, `${full} pictures of 400x300 made while she ended (one for the holes in the glass, one for the smoke)`);
 });
-test("her door is painted over many frames, whenever we board", async () => {
-  const { createEntry } = await import("../src/index.js");
-  for (const at of [0, 20, 90]) for (const ship of ["cockpit1", "cockpit6", "cockpit4", "cockpit5"]) {
-    let made = 0; const counted = { createCanvas: (w, h) => { if (w === 400 && h === 300) made++; return createCanvas(w, h); } };
-    const e = createEntry({ env: counted, ship }), x = createCanvas(400, 300).getContext("2d"); let worst = 0;
-    for (let n = 0; n < 200; n++) { if (n === at) e.board(); const was = made; e.step(1 / 60); e.draw(x); if (n > 0) worst = Math.max(worst, made - was); }
-    assert.ok(worst <= 3, `${ship}, boarding at frame ${at}: ${worst} pictures of 400x300 made in one frame`);
-  }
-});

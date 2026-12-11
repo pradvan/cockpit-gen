@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createCanvas, ImageData, loadImage } from "canvas";
-import { createCockpit, createEntry } from "../src/index.js";
+import { createCockpit } from "../src/index.js";
 import { hyp } from "../src/util.js";
 
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
@@ -52,28 +52,7 @@ const GOLDEN = {
   twice: "5df77f28d5904482",
   saved: "381206f819a04588",
   uneven: "f9aca287e3b944de",
-  board_cockpit1: "67670cf961b54ea3", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
-  board_cockpit6: "f9d4d06b5d9c68ea", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
-  board_cockpit4: "4af3632b96ca1e00", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
-  board_cockpit5: "6898d7f094da4196", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
-  board_at_once: "c04ffa3718d4a58c", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
-  board_shaken: "2e966924e2c78d35", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
 };
-
-// Boarding: the dock, then aboard through her door (one ship for each kind of door), drawn over a 400x300 view.
-const BOARD = { board_cockpit1: { ship: "cockpit1", at: 40 }, board_cockpit6: { ship: "cockpit6", at: 40 }, board_cockpit4: { ship: "cockpit4", at: 40 }, board_cockpit5: { ship: "cockpit5", at: 40 }, board_at_once: { ship: "cockpit4", at: 0 }, board_shaken: { ship: "cockpit6", at: 12, shift: [3, 2] } };
-function boarding(name, cache) {
-  const person = (c, who, px, soles, pose) => { c.fillStyle = who === "pilot" ? "#d8a070" : "#7a8aa0"; c.fillRect(px - 2, soles - 14 + (pose.bob || 0), 5, 14); c.fillStyle = pose.facing === "back" ? "#402010" : "#f0c8a0"; c.fillRect(px - 2, soles - 16, 5, 3); if (pose.walk != null) c.fillRect(px + (pose.walk < 0.5 ? -2 : 1), soles - 2, 2, 2); }; // a stand-in for the game's people
-  const b = BOARD[name], e = createEntry({ env, ship: b.ship, person }), cv = createCanvas(400, 300), x = cv.getContext("2d"), h = createHash("sha1");
-  if (!cache && e.setPerf) e.setPerf({ cache: false });
-  for (let n = 0; n < 600; n++) { // the whole of it: the dock, the walk, the lift, her door, the dark, waking
-    if (n === b.at) e.board();
-    e.step(1 / 60); x.fillStyle = "#123"; x.fillRect(0, 0, 400, 300);
-    if (b.shift) { x.save(); x.translate(b.shift[0], b.shift[1]); e.draw(x); x.restore(); } else e.draw(x);
-    if (n % 10 === 0) h.update(x.getImageData(0, 0, 400, 300).data);
-  }
-  return h.digest("hex").slice(0, 16);
-}
 
 async function fingerprint(name, cache) {
   const s = SCENES[name], c = createCockpit({ env, seed: 42, ship: "cockpit6", ownHull: true, ...s.o }); await c.ready;
@@ -89,15 +68,11 @@ async function fingerprint(name, cache) {
 }
 
 if (process.env.GOLDEN === "write") {
-  test("print the fingerprints", async () => { for (const k of Object.keys(SCENES)) console.log(`  ${k}: "${await fingerprint(k, true)}",`); for (const k of Object.keys(BOARD)) console.log(`  ${k}: "${boarding(k, true)}",`); });
+  test("print the fingerprints", async () => { for (const k of Object.keys(SCENES)) console.log(`  ${k}: "${await fingerprint(k, true)}",`); });
 } else {
   for (const name of Object.keys(SCENES)) test(`the picture is the one on record: ${name}`, async () => {
     assert.equal(await fingerprint(name, true), GOLDEN[name], "kept pictures on");
     assert.equal(await fingerprint(name, false), GOLDEN[name], "kept pictures off");
-  });
-  for (const name of Object.keys(BOARD)) test(`boarding is the one on record: ${name}`, () => {
-    assert.equal(boarding(name, true), GOLDEN[name], "kept pictures on");
-    assert.equal(boarding(name, false), GOLDEN[name], "kept pictures off");
   });
   test("hyp() is Math.hypot to the last bit", () => {
     let r = 7; const rnd = () => { r = (Math.imul(r, 1103515245) + 12345) | 0; return (r >>> 8) / 16777216; };

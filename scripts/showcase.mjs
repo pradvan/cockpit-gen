@@ -1,10 +1,10 @@
-// The pictures in the README: every ship, damage as it builds up, power from cold, the crew at work, boarding,
+// The pictures in the README: every ship, damage as it builds up, power from cold, the crew at work,
 // and an animated GIF of a cockpit in a fight. Everything is rendered by the engine itself with a fixed seed.
 //   node scripts/showcase.mjs [outdir]   (default docs/)
 import fs from "node:fs";
 import path from "node:path";
 import { createCanvas, ImageData, loadImage } from "canvas";
-import { createCockpit, createEntry, ENTRY_TIMES, SHIPS } from "../src/index.js";
+import { createCockpit, SHIPS } from "../src/index.js";
 import { paintSky } from "./sky.mjs";
 
 const OUT = process.argv[2] || "docs", env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
@@ -46,12 +46,7 @@ sheet(ships, 2, "ships.png");
     c.muzzle(0); c.muzzle(1); c.hurt(9); c.step(); f.push(snap(c)); }
   sheet(f, 2, "crew.png"); }
 
-// 5. boarding: each ship at the dock, then each door half open
-{ const f = [], d = []; for (const ship of SHIP_KEYS) { const e = createEntry({ env, ship }), shot = () => { const s = createCanvas(W, H); e.draw(s.getContext("2d")); return s; };
-    e.step(1 / 60); f.push(shot()); e.board(); for (let i = 0; i < Math.round((ENTRY_TIMES.approach + 1.1) * 60); i++) e.step(1 / 60); d.push(shot()); }
-  sheet(f, 2, "dock.png"); sheet(d, 2, "doors.png"); }
-
-// 6. the GIF: the DE-32 in a fight, about four seconds
+// 5. the GIF: the DE-32 in a fight, about four seconds
 { const c = await make({ ship: "cockpit6", ownHull: true }), frames = [];
   const plan = (i) => { if (i === 30) c.hit("laser", 150, 110); if (i === 55) c.hit("missile"); if (i === 70) c.setModules({ scanner: "destroyed" });
     if (i === 90) c.hit("laser", 260, 80); if (i === 120) c.hit("missile"); if (i === 150) { c.blowout(); c.dropWires(); } if (i === 175) c.hit("missile");

@@ -42,19 +42,6 @@ Under a quarter hull the edge of your sight pulses red.
 
 ![Guns, the repair rig and mend bars](docs/crew.png)
 
-**Boarding.** The bay: your pilot stands at a terminal with his back to you, and each pick slides a ship in, side on
-in her own colours. The bay goes on around her: an operator in the control room, crew on the gallery, a welder at her
-leg with sparks, two crew talking, one going through the crates, a deck tug crossing, a hoist swinging, steam now and
-then, lamp light laid on flat with dust turning in it. Board her and he walks to the lift, which carries him up to her
-door while the view pushes in. Her door opens on her own picture, its own way: the PC-17's plug sinks and slides aft,
-the DE-32's blast leaves part, the FF-37's iris turns open, the PG-27's double leaves swing in. Her cabin light spills
-out, he steps in with his back to you, the door shuts on him and her engines light. It goes dark, and you wake in her
-cockpit. The game draws the people (`createEntry({ person })`); without it the bay is empty.
-
-![The four ships at the dock](docs/dock.png)
-
-![Four doors opening](docs/doors.png)
-
 **A space car, in pieces.** Not every ship is a warship. The retro space car is a 1950s and 60s classic: seafoam
 paint, chrome trim with a row of rivets down each pillar, a thick ivory wheel and a brushed steel instrument panel. It
 started as a pencil sketch on graph paper (perspective points, a rough layout, a finer one, then every module drawn as
@@ -84,8 +71,8 @@ npm run bundle
 ```
 
 Then open `playground.html` straight from disk, or try it online at https://pradvan.github.io/cockpit-gen/. Pick a ship, pick a weapon, click the view to fire there. The rows
-of buttons spill fluids, start fires, repair, save and load, fire the guns, send the rig and board a ship from the dock; a
-click on a switch throws it.
+of buttons spill fluids, start fires, repair, save and load, fire the guns, send the rig and blow out the glass; a click on a
+switch throws it.
 
 ## Use it in a game
 
@@ -188,7 +175,7 @@ engine pod and dish are thrown out ahead of you in her colours, and when she blo
 (tanks, crates, the engine block, radiator fins, pipes, hull ribs, the reactor core) tears past and away ahead. A
 blinding flash builds and holds while the cockpit comes apart, then the pieces are hurled out of the fireball. When she
 tumbles the cockpit holds still and the world outside turns: `cockpit.roll` tells a game how far to turn its own. It
-ends in the same dithered fade to black as boarding.
+ends in a dithered fade to black.
 
 No two explosions are the same. Each one is a recipe played over time: a white flash, the fireball, secondary pops
 thrown out from it, flame tongues, shock rings (single, double, tilted or a ring of dust), sparks, and smoke in the colour
@@ -229,33 +216,19 @@ A game can put its own: `cockpit.blast("burst", x, y, { R: 24, flav: "fuel", out
 kit itself is exported: `createBlasts`, `FLAVOURS`, `RECIPE_NAMES`, `RADII`. `node scripts/hit-sheet.mjs out.png` shows
 each heavy hit before and after.
 
-### Boarding and pop-out monitors
+### Pop-out monitors
 
 ```js
-const entry = createEntry({ ship: "cockpit6", person: drawPerson }); // the bay, the lift, her door, dark, the cockpit
-// drawPerson(ctx, who, x, soles, { facing: "front"|"back"|"left"|"right", walk: 0..1 | null, act, bob }): "pilot" or "crew0".. (about 16 px tall)
-entry.on("vent", () => playSound("hiss"));        // select, board, step, lift, unlock, vent, move, open, inside, shut, engines, dark, aboard: your sounds
-canvas.onclick = (e) => entry.press(x, y);        // arrows, BOARD or her door; while boarding a tap skips to the fade
-if (entry.step(dt) === "aboard") startGame(entry.ship); // the view is black: start behind it
-if (entry.covers) entry.draw(ctx, { best: 1200 });
-else { drawGame(ctx); entry.draw(ctx); }           // the cockpit fades up out of the dark
-
-// your own ship art at the dock: a 400x300 picture, her door, and (optional) a glass mask, lamps and engines
-createEntry({ ship: "cockpit6", art: (k) => ({ canvas: myDockPicture(k), door: { x: 140, y: 120, w: 14, h: 22 }, kind: "plug" }) });
-// engines: false keeps her engines cold once boarded (a game that starts cold and dark)
-
-// the same bay after boarding, as scenes a game cuts to (each covers the view until its "sceneEnd"):
-entry.board({ short: true });                      // the short cut for a pilot who has seen the film ("alive": she wakes to him)
-entry.play("wake");                                // engines, clamps, hover, gearUp: she lifts off her skids (short: 1.2 s)
-entry.play("depart");                              // burn, away: full burn and she is gone to the right
-entry.play("arrive", { hull: 0.4, short: false }); // inbound, gearDown, touchdown, spool, then the pilot comes out by her door and
-                                                   // the lift and walks to the terminal: "home", and it is the dock again. hull < 1: she
-                                                   // comes home scorched, holed and smoking (until reset(), a pick or board())
-// art(k).flight: her picture with the gear up (same placement), for the scenes. entry.skip() ends a scene with all it owes.
-
 const pop = createPopout({ ship: "cockpit6" }); // a monitor that swings in on arms, in the ship's colours
 pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content });
 ```
+
+### Before the cockpit: docks, boarding and scenes are the game's
+
+The kit draws the cockpit and what is in it, nothing outside: a dock, a boarding film, a launch or a landing is the
+game's own picture. Hand over by power: start her cold (`set({ power: false })`), cut to the cockpit behind the game's
+own fade, then `set({ power: true })` (`quick: true` for the short boot) and she wakes. `SHIPS[k]` says what kind of
+door and glass each ship has, so a game's scene can match her.
 
 ### Performance
 
@@ -270,8 +243,7 @@ The cockpit is 400x300 and is meant to stay that size. What a host does with it 
 - **A slow frame does not snowball.** When the host falls behind, `update(dt)` catches up to 4 frames, and only the
   last one is drawn.
 - **The moments that happen once are spread over frames.** The fireball she goes up in is painted a quarter of a
-  frame a tick while she fails, the glass left in a blown pane is worked out while the pane is still giving way, and
-  her door for boarding is opened on a small patch of her picture each frame, never the whole view.
+  frame a tick while she fails, and the glass left in a blown pane is worked out while the pane is still giving way.
 - **See its share of your frame.** `cockpit.setPerf({ stats: true })`, then read `cockpit.stats` after `update()`:
   the ms of the last frame and of each part (`step`, `cabin`, `instruments`, `light`, `effects`).
   `setPerf({ cache: false })` turns the kept pictures off to compare (the pixels are the same either way), and
@@ -279,7 +251,7 @@ The cockpit is 400x300 and is meant to stay that size. What a host does with it 
 
 `scripts/perf/lab.cjs` measures the bundle in real Chromium as a slowed phone: frame times, canvas calls a frame, a
 CPU profile, garbage a frame, the start, and (`once`) every frame of a scene that plays once, such as the end of the
-ship or boarding, with what ran in its worst frames. It needs Playwright, which is not a dependency of this repo: point
+ship or a blowout, with what ran in its worst frames. It needs Playwright, which is not a dependency of this repo: point
 `PLAYWRIGHT` at one (`PLAYWRIGHT=/path/to/node_modules/playwright node scripts/perf/lab.cjs bench all 4`). On that
 profile (a 4 times slower processor) a clean cockpit costs about 2 ms a frame and a badly damaged, burning one about
 8 ms. `test/picture.test.mjs` holds every pixel while the engine is made cheaper: scenes are played for a few hundred
@@ -293,8 +265,7 @@ every kit of the family carries a copy of (`src/universe.mjs`, stamped in `src/U
 tables here to it, so the PC-17 is the same 17.7 m patrol craft with a plug door in every kit and every game.
 
 `SHIPS[k]` carries what the list says of her: `name`, `type`, `trim`, `hull` (her id in ship-gen), `len`,
-`family`, `glass`, `door`, `ink` (the colour of her instruments) and `maker`. `DOCK_PLACE` names the dock in
-the list's atlas (the Hangar Bay). The list itself is exported too: `UNIVERSE`, `FACTIONS`, `PLACES`,
+`family`, `glass`, `door`, `ink` (the colour of her instruments) and `maker`. The list itself is exported too: `UNIVERSE`, `FACTIONS`, `PLACES`,
 `shipOf("FF-37")`, `factionId("merc")`, `whereIs("hangar")`.
 
 ## How the art is made
@@ -312,7 +283,7 @@ npm test           # a fresh build must reproduce art/ pixel for pixel, then the
 ```
 
 The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the instruments), `extras.js` (guns, crew, rig),
-`entry.js`, `bay.js` and `door.js` (boarding), `popout.js`, `data.js` (every table: ships, palettes, slots, weapons). `src/assets.js` is generated.
+`annihilate.js` and `palette.js` (the ship's end), `popout.js`, `data.js` (every table: ships, palettes, slots, weapons). `src/assets.js` is generated.
 
 ## Roadmap
 

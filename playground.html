@@ -57,12 +57,11 @@
   <div class="sec"><h3>Cockpit</h3>
     <div class="row"><div class="slider"><span>Hull</span><input id="hull" type="range" min="0" max="100" value="100"><b id="hullV">100%</b></div></div>
     <div class="row"><div class="slider"><span>Energy</span><input id="energy" type="range" min="0" max="100" value="100"><span></span></div></div>
-    <div class="row"><label><input id="power" type="checkbox" checked> Power</label><label><input id="quick" type="checkbox"> Quick boot</label><label><input id="hud" type="checkbox"> Mock HUD</label></div>
+    <div class="row"><label><input id="power" type="checkbox" checked> Power</label><label><input id="quick" type="checkbox"> Quick boot</label></div>
     <div class="row"><button id="save">Save</button><button id="load">Load</button></div></div>
   <div class="sec"><h3>Crew</h3>
     <div class="row"><button id="guns">Fire guns</button><button id="cutter">Cutter</button><button id="rigmode">Rig: click an instrument</button></div>
     <div class="row"><label><input id="brackets" type="checkbox"> Brackets on what is broken</label></div></div>
-  <div class="sec"><h3>Boarding and monitor</h3><div class="row"><button id="airlock">Board</button><button id="popout">Monitor</button></div></div>
   <div class="sec"><h3>Fitted</h3><div class="grp" id="fitted"></div></div>
   <div class="sec"><h3>Condition</h3><div class="grp" id="cond"></div></div>
   <div class="sec" id="kitbar"><h3>Controls</h3><div class="grp" id="ctl"></div><h3 style="margin-top:10px">Caution</h3><div class="grp" id="caution"></div></div>
@@ -70,7 +69,7 @@
 <script src="bundle/cockpit.js"></script>
 <script>
 "use strict";
-const { createCockpit, createEntry, createPopout, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS } = window.CockpitGen;
+const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS } = window.CockpitGen;
 const $ = (id) => document.getElementById(id), view = $("view"), vx = view.getContext("2d");
 const cp = createCockpit({ background: "space", ownHull: true });
 let weapon = "bullet", fitted = new Set(MODULES);
@@ -78,12 +77,6 @@ let weapon = "bullet", fitted = new Set(MODULES);
 const ctl = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0 };
 const SPAN = { selector: 4, throttle: 4, range: 2 }, caution = Object.fromEntries(CAUTIONS.map((k) => [k, 0])), cond = {};
 
-// mock HUD: stands in for the game's HUD, which draws in front of the cockpit
-const hudC = document.createElement("canvas"); hudC.width = 400; hudC.height = 300;
-(() => { const c = hudC.getContext("2d"), box = (x, y, w, h) => { c.fillStyle = "#0b0f14"; c.fillRect(x, y, w, h); c.fillStyle = "#2a3646"; c.fillRect(x, y, w, 1); c.fillRect(x, y + h - 1, w, 1); c.fillRect(x, y, 1, h); c.fillRect(x + w - 1, y, 1, h); };
-  box(0, 0, 400, 11); box(6, 252, 118, 44); box(276, 252, 118, 44);
-  c.fillStyle = "#3fbf6a"; for (const [x, y] of [[12, 258], [12, 266], [12, 274], [282, 258], [282, 266], [282, 274], [6, 4], [300, 4]]) for (let k = 0; k < 14; k++) if (k % 5 !== 4) c.fillRect(x + k * 3, y, 2, 2);
-  c.fillStyle = "#e8b030"; c.fillRect(12, 284, 70, 3); c.fillStyle = "#c83a2a"; c.fillRect(282, 284, 40, 3); })();
 
 function row(id, label, items, isOn, click) { const r = $(id); r.innerHTML = "<span>" + label + "</span>";
   for (const [k, text] of items) { const b = document.createElement("button"); b.textContent = text; b.dataset.k = k; b.classList.toggle("on", isOn(k)); b.onclick = () => { click(k); row(id, label, items, isOn, click); }; r.append(b); } }
@@ -138,21 +131,7 @@ function crew(dt) {
   if (job) { job.t += dt / 1000; cp.rig({ x: job.x, y: job.y, spark: (performance.now() % 400) < 240 ? 6 : 0 }); cp.setWork([job]);
     if (job.t >= job.need) { cond[job.module] = "new"; cp.setModules({ [job.module]: "new" }); cp.rig({ x: job.x, y: job.y, stowed: true }); job = null; cp.setWork([]); rows(); } }
 }
-// boarding: the dock (arrows pick, BOARD or her door boards), her door, her corridor, dark, then this cockpit; a monitor that swings in and out
-let lock = null, pop = null, popOpen = 0, popWant = 0, lastO = 0; const popC = document.createElement("canvas"); popC.width = 400; popC.height = 300;
-$("airlock").onclick = () => { lock = lock ? null : createEntry({ ship: cp.ship }); $("airlock").classList.toggle("on", !!lock);
-  if (lock) lock.on("aboard", () => { if (lock.ship !== cp.ship) document.querySelector(`[data-k="${lock.ship}"]`)?.click(); cp.set({ power: false }); setTimeout(() => cp.set({ power: true }), 900); }); };
-$("popout").onclick = () => { pop = pop || createPopout({}); popWant = popWant ? 0 : 1; $("popout").classList.toggle("on", !!popWant); };
-function overlays(now) {
-  const dt = Math.min(100, now - (lastO || now)); lastO = now;
-  if (lock) { lock.step(dt / 1000); lock.draw(vx); if (lock.stage === "done") { lock = null; $("airlock").classList.remove("on"); } }
-  if (pop) { pop.setShip(cp.ship); popOpen = Math.max(0, Math.min(1, popOpen + (popWant ? 0.055 : -0.1))); const m = { x: 10, y: 6, w: 190, h: 130, from: "left" }, s = pop.screen(m), c = popC.getContext("2d");
-    c.clearRect(0, 0, 400, 300); c.fillStyle = "#07140e"; c.fillRect(s.x, s.y, s.w, s.h); c.fillStyle = "#7dffa0"; for (let k = 0; k < 6; k++) c.fillRect(s.x + 6, s.y + 8 + k * 18, k ? s.w - 40 : 60, k ? 8 : 6);
-    pop.draw(vx, { ...m, open: popOpen, content: popC }); }
-}
-view.onmousemove = (e) => { if (!lock) return; const b = view.getBoundingClientRect(); lock.move(((e.clientX - b.left) / b.width * 400) | 0, ((e.clientY - b.top) / b.height * 300) | 0); };
 view.onclick = (e) => { const b = view.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width * 400) | 0, y = ((e.clientY - b.top) / b.height * 300) | 0;
-  if (lock && lock.covers) { lock.press(x, y); return; }
   if (rigMode) { const i = cp.instruments().filter((q) => q.level > 0).sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
     if (i && Math.hypot(i.x - x, i.y - y) < 40) { job = { module: i.module, x: i.x, y: i.y, t: 0, need: 2.5 + 2.5 * i.level, live: true }; return; } }
   const c = cp.controls().find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -162,7 +141,7 @@ view.onclick = (e) => { const b = view.getBoundingClientRect(), x = ((e.clientX 
 let last = performance.now();
 function frame(now) {
   crew(now - last); cp.update(now - last); last = now;
-  vx.clearRect(0, 0, 400, 300); vx.drawImage(cp.canvas, 0, 0); if ($("hud").checked) vx.drawImage(hudC, 0, 0); overlays(now);
+  vx.clearRect(0, 0, 400, 300); vx.drawImage(cp.canvas, 0, 0);
   const h = Math.round(cp.hull * 100); if (document.activeElement !== $("hull")) $("hull").value = h; $("hullV").textContent = h + "%";
   requestAnimationFrame(frame);
 }
