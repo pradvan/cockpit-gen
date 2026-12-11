@@ -47,7 +47,7 @@ paint, chrome trim with a row of rivets down each pillar, a thick ivory wheel an
 started as a pencil sketch on graph paper (perspective points, a rough layout, a finer one, then every module drawn as
 a cut-out to move around), and the code follows the same steps. It is 480x300, the sketch's own 16:10 frame. Its
 window mask is drawn by code, the trim and rivets are painted from that mask's distance field as the ships' frames
-are, and every module is its own transparent layer: backdrop, frame, dash, gauges (engine, fuel, cooling, power),
+are, and every module is its own transparent layer: backdrop, the hood and fender tubes seen through the glass, frame, dash, gauges (engine, fuel, cooling, power),
 the scanner with its LONG and SHORT keys, sun visors, rear-view mirror and wheel (`art/car/`, each piece's box in
 `pieces.json`). The view outside is `art/car/sky.png`, a game's own sky.
 
@@ -159,6 +159,8 @@ cockpit.rig({ x, y, spark: 6 });   // the repair rig works at (x, y); rig(null) 
 
 ### The end of the ship
 
+![Four ways she goes: core, chain, shear, impact](docs/end.png)
+
 ```js
 cockpit.annihilate();                       // one of five deaths, picked from the seed
 cockpit.annihilate({ kind: "chain", x, y }); // or ask: core, chain, shear, impact, hulk
@@ -206,6 +208,8 @@ is still left on the glass).
 
 ### Heavy hits blow up
 
+![A missile on the glass, the pane giving way, the pane gone](docs/hits.png)
+
 A missile, a ram, a module blown and an instrument destroyed blast with the same explosion kit as the end of the ship:
 a missile on a pane blows up just outside the glass, one on the frame or the console inside; a module pops in its own
 colour (engine oil, reactor white-blue, hydraulics green); a destroyed instrument crackles. Bullets, lasers, chips and
@@ -222,6 +226,8 @@ each heavy hit before and after.
 const pop = createPopout({ ship: "cockpit6" }); // a monitor that swings in on arms, in the ship's colours
 pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content });
 ```
+
+![A monitor swung in from the side and one folded down from the frame](docs/monitors.png)
 
 ### Before the cockpit: docks, boarding and scenes are the game's
 

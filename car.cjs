@@ -212,9 +212,13 @@ function dash() {
     }
     // kick post edges and door seams
     for (const x of [DOORS.left, DOORS.left + 10, DOORS.right - 10, DOORS.right]) for (let y = belt[x] + 1; y < H; y++) { set(x, y, INK); set(x + 1, y, SEA[5]); }
-    // a chrome spear along each door card (a period touch)
-    for (const [x0, x1, y0] of [[0, DOORS.left - 6, 262], [DOORS.right + 6, W, 262]]) for (let x = x0; x < x1; x++) {
-      const y = y0 + Math.round((x < CX ? x1 - x : x - x0) / 40); set(x, y, CHROME[5]); set(x, y + 1, CHROME[3]); set(x, y + 2, INK);
+    // one chrome spear the full width of the cabin (a period touch): level across the dash under the panel, then
+    // falling away along each door card toward us
+    const SPEAR = { y: 263, drop: 17 };
+    for (let x = 0; x < W; x++) {
+      const out = x < DOORS.left ? (DOORS.left - x) / DOORS.left : x > DOORS.right ? (x - DOORS.right) / (W - 1 - DOORS.right) : 0;
+      const y = SPEAR.y + Math.round(out * SPEAR.drop);
+      set(x, y, CHROME[out ? 5 : 6]); set(x, y + 1, CHROME[3]); set(x, y + 2, INK);
     }
   }, { outline: false });
   // the instrument panel: brushed steel with a chrome edge, rounded below
@@ -392,6 +396,62 @@ function wheel() {
   return B;
 }
 
+// ---------- the hood, seen over the dash through the windshield: a panel of its own ----------
+// A long glossy seafoam panel with shut lines round it, a chrome strip down its middle and a rocket ornament at its
+// far end; under it, the dark body between hood and fenders. Lit by space: a bright crest, a dark band where the
+// paint mirrors the black overhead, a soft streak of light, then the colour.
+const HOOD = { crest: 186, half: 104, spread: 0.75, ornament: 182 };
+const hoodTop = (x) => { const a = Math.abs(x - CX); return HOOD.crest + (a / 150) ** 2 * 6 + (a > HOOD.half - 10 ? ((a - HOOD.half + 10) / 10) ** 2 * 8 : 0); };
+const inHood = (x, y) => y >= hoodTop(x) && Math.abs(x - CX) <= HOOD.half + (y - HOOD.crest) * HOOD.spread;
+function hood() {
+  B = blank(); seed = 101;
+  part(() => { // the body low down between hood and fenders, in shadow
+    for (let x = 0; x < W; x++) for (let y = Math.round(198 + ((x - CX) / 240) ** 2 * 10); y < H; y++) set(x, y, (x + y) % 5 ? SEA[1] : SEA[2]);
+  }, { outline: false });
+  part(() => {
+    fill([0, HOOD.crest - 2, W - 1, H - 1], inHood, (x, y) => {
+      const k = y - Math.round(hoodTop(x)), side = HOOD.half + (y - HOOD.crest) * HOOD.spread - Math.abs(x - CX);
+      if (side < 1.5) return x < CX ? SEA[6] : SEA[2]; // its rolled edges: lit on the left, shaded on the right
+      const gloss = k >= 8 && k <= 9 && Math.abs(x - CX) < 120 - (k - 8) * 30;
+      return k === 0 ? SEA[7] : k < 2 ? SEA[6] : k < 4 ? SEA[3] : gloss ? SEA[6] : tone(SEA, 0.64 - (k - 4) / 90, x, y);
+    });
+    for (let y = HOOD.ornament + 4; y < H; y++) { const w = Math.round((y - HOOD.ornament) / 18); for (let dx = -w; dx <= w; dx++) set(CX + dx, y, dx < 0 ? CHROME[5] : dx > 0 ? CHROME[3] : CHROME[6]); }
+    for (let k = 0; k < 18; k++) { const x = CX - 90 + rnd() * 180, y = hoodTop(x) + 4 + rnd() * 16; if (get(x, y)) set(x, y, rnd() < 0.5 ? SEA[1] : SEA[7]); } // stone chips
+  });
+  part(() => { // the rocket on the hood: a chrome body, swept fins, a turquoise nose
+    const ox = CX, oy = HOOD.ornament;
+    for (let y = oy - 10; y <= oy + 3; y++) { const half = y < oy - 7 ? 0 : 1; for (let dx = -half; dx <= half; dx++) set(ox + dx, y, y < oy - 7 ? TURQ[4] : dx < 0 ? CHROME[6] : dx > 0 ? CHROME[3] : CHROME[5]); }
+    for (const sx of [-1, 1]) { set(ox + sx * 2, oy + 1, CHROME[4]); set(ox + sx * 3, oy + 2, CHROME[3]); set(ox + sx * 3, oy + 3, CHROME[2]); set(ox + sx * 2, oy + 2, CHROME[4]); }
+  });
+  return B;
+}
+
+// ---------- the fenders: two round tubes either side of the hood that taper off under the door glass ----------
+// Each runs on a curve from its front end (beside the hood, a chrome headlight bezel on its nose) out and back under
+// the side window, thinning as it goes. Shaded as a tube: lit across its section from the top left, a chrome line
+// along its crest.
+const FENDER = { p0: [134, 196], p1: [64, 198], p2: [-6, 224], r0: 10, r1: 2 };
+function fenders() {
+  B = blank(); seed = 111;
+  for (const flip of [false, true]) part(() => {
+    const X = (x) => (flip ? 2 * CX - x : x), { p0, p1, p2, r0, r1 } = FENDER, N = 260, pts = [];
+    for (let i = 0; i <= N; i++) { const t = i / N, a = (1 - t) ** 2, b = 2 * (1 - t) * t, c = t * t;
+      pts.push({ t, x: X(a * p0[0] + b * p1[0] + c * p2[0]), y: a * p0[1] + b * p1[1] + c * p2[1], r: r0 + (r1 - r0) * t ** 0.8 }); }
+    const xs = pts.map((p) => p.x), x0 = Math.min(...xs) - 12, x1 = Math.max(...xs) + 12;
+    fill([x0, p0[1] - 14, x1, p2[1] + 6], () => true, (x, y) => {
+      let best = null, bd = 1e9;
+      for (const p of pts) { const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) / p.r; if (d < bd) { bd = d; best = p; } }
+      if (bd > 1) return null;
+      const nx = (x + 0.5 - best.x) / (bd * best.r || 1), ny = (y + 0.5 - best.y) / (bd * best.r || 1), l = lit(nx, ny);
+      if (best.t < 0.05) return tone(CHROME, 0.55 + l * bd * 0.5, x, y); // the headlight bezel on its nose
+      if (ny < -0.6 && bd > 0.45 && bd < 0.7) return CHROME[5]; // chrome along the crest
+      return tone(SEA, 0.56 + l * bd * 0.5 + (1 - bd) * 0.1, x, y);
+    });
+    for (let k = 0; k < 6; k++) { const p = pts[(20 + rnd() * 160) | 0]; const x = p.x + (rnd() - 0.5) * p.r, y = p.y + (rnd() - 0.3) * p.r; if (get(x, y)) set(x, y, SEA[1]); } // chips
+  });
+  return B;
+}
+
 // ---------- outside: a game's own sky (art/car/sky.png, 480x300, rendered by that game's sky painter) ----------
 async function backdrop() {
   const { loadImage } = require("canvas");
@@ -401,7 +461,7 @@ async function backdrop() {
   return B;
 }
 
-const PIECES = ["backdrop", "frame", "dash", "gauges", "screen", "visors", "mirror", "wheel"]; // back to front
+const PIECES = ["backdrop", "hood", "fenders", "frame", "dash", "gauges", "screen", "visors", "mirror", "wheel"]; // back to front
 
 // ---------- output ----------
 function toCanvas(b, scale = 1) {
@@ -441,7 +501,7 @@ async function main(OUT) {
   loadField(JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8")).car);
   const dir = path.join(OUT, "car"), big = path.join(dir, "4x");
   fs.mkdirSync(big, { recursive: true });
-  const L = { backdrop: await backdrop(), frame: frame(true), frame_off: frame(false), dash: dash(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), wheel: wheel() };
+  const L = { backdrop: await backdrop(), hood: hood(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), wheel: wheel() };
   const boxes = {};
   for (const [name, b] of Object.entries(L)) {
     fs.writeFileSync(path.join(dir, name + ".png"), toCanvas(b).toBuffer("image/png"));
@@ -450,7 +510,7 @@ async function main(OUT) {
     b.forEach((p, i) => { if (p) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
     boxes[name] = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
-  const meaning = { gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
+  const meaning = { hood: "hood panel, rocket ornament (seen through the glass)", fenders: "fender tubes either side, tapering under the door glass", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
   fs.writeFileSync(path.join(dir, "pieces.json"), JSON.stringify({ size: [W, H], order: PIECES, boxes, meaning }, null, 1) + "\n");
   const full = PIECES.slice(1).reduce((a, n) => over(a, L[n]), L.backdrop);
   fs.writeFileSync(path.join(dir, "car.png"), toCanvas(full).toBuffer("image/png"));
@@ -462,7 +522,7 @@ async function main(OUT) {
     ["2-rough", [glassEdge, edges(L.dash), edges(L.gauges)].reduce(over, over(Pp, dots()))],
     ["3-frame", over(Pp, L.frame)],
     ["4-dash", over(over(Pp, L.frame), L.dash)],
-    ["5-cutouts", mods.reduce((a, n) => over(a, L[n]), over(Pp, L.frame))],
+    ["5-cutouts", mods.reduce((a, n) => over(a, L[n]), over(over(over(Pp, L.hood), L.fenders), L.frame))],
     ["6-final", full],
   ];
   for (const [n, b] of stages) fs.writeFileSync(path.join(big, "stage-" + n + ".png"), toCanvas(b, SCALE).toBuffer("image/png"));

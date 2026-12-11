@@ -5,6 +5,8 @@
  ],
  "order": [
   "backdrop",
+  "hood",
+  "fenders",
   "frame",
   "dash",
   "gauges",
@@ -19,6 +21,18 @@
    "y": 0,
    "w": 480,
    "h": 300
+  },
+  "hood": {
+   "x": 0,
+   "y": 171,
+   "w": 480,
+   "h": 129
+  },
+  "fenders": {
+   "x": 0,
+   "y": 185,
+   "w": 480,
+   "h": 40
   },
   "frame": {
    "x": 0,
@@ -70,6 +84,8 @@
   }
  },
  "meaning": {
+  "hood": "hood panel, rocket ornament (seen through the glass)",
+  "fenders": "fender tubes either side, tapering under the door glass",
   "gauges": "engine, fuel, cooling, power readings",
   "screen": "scanner, LONG and SHORT range keys",
   "wheel": "steering",
