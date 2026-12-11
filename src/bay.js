@@ -85,14 +85,15 @@ export function createBay(env, person) {
       for (const [gx, o] of [[20, 0], [380, 1]]) for (const y of [60, 150]) { const lit = ((t + o + (y > 100 ? 0.5 : 0)) % 2) < 1; R(c, lit ? "#ff5a30" : "#46140c", gx - 2, y + 1, 4, 2); if (lit) R(c, "#ffd0b0", gx - 1, y + 1, 2, 1); }
     },
     /** Her own lights: red on her tail, green at her nose, a strobe under her; her engines only when eng > 0 (never at the dock). */
-    lamps(c, A, ox, t, eng = 0) {
-      const lamp = (x, y, core, halo, lit) => { if (!lit) { R(c, halo, ox + x - 1, y - 1, 3, 3); return; } R(c, core, ox + x - 1, y - 1, 3, 3); R(c, "#ffffff", ox + x, y); glow(c, ox + x, y, 6, 6, halo === "#b02414" ? "255,74,48" : halo === "#1a9a44" ? "90,255,138" : "200,220,255", 0.5); };
-      if (A.tail) lamp(A.tail[0], A.tail[1], "#ff4a30", "#b02414", (t % 1.2) < 0.5);
-      if (A.nose) lamp(A.nose[0], A.nose[1], "#5aff8a", "#1a9a44", ((t + 0.6) % 1.2) < 0.5);
+    lamps(c, A, ox, t, eng = 0, q = {}) {
+      const oy = q.oy | 0, burn = Math.round((q.burn || 1) * 4) / 4; // q: { oy } she is off her skids by so much; { steady } her lamps hold lit (she is awake); { burn } how long her flames are (1: idling)
+      const lamp = (x, y, core, halo, lit) => { y += oy; if (!lit) { R(c, halo, ox + x - 1, y - 1, 3, 3); return; } R(c, core, ox + x - 1, y - 1, 3, 3); R(c, "#ffffff", ox + x, y); glow(c, ox + x, y, 6, 6, halo === "#b02414" ? "255,74,48" : halo === "#1a9a44" ? "90,255,138" : "200,220,255", 0.5); };
+      if (A.tail) lamp(A.tail[0], A.tail[1], "#ff4a30", "#b02414", q.steady || (t % 1.2) < 0.5);
+      if (A.nose) lamp(A.nose[0], A.nose[1], "#5aff8a", "#1a9a44", q.steady || ((t + 0.6) % 1.2) < 0.5);
       const st = t % 1.6; if (A.belly && (st < 0.08 || (st > 0.16 && st < 0.24))) lamp(A.belly[0], A.belly[1], "#ffffff", "#8aa8d8", true);
-      if (eng > 0) for (const [ex, ey] of A.engines || []) { const f = (Math.sin(t * 23 + ey) + 1) / 2; // they light only once she is boarded and shut
-        for (let i = 0; i < 16; i++) for (let j = -3; j <= 3; j++) { const a = eng * (1 - i / (10 + f * 5)) * (1 - Math.abs(j) / 4); if (a > 0.15) R(c, a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a", ox + ex - i, ey + j); }
-        glow(c, ox + ex - 10, ey, 22, 8, "120,196,255", 0.35 * eng); glow(c, ox + ex - 14, FLOOR + 4, 34, 5, "120,196,255", 0.25 * eng); }
+      if (eng > 0) for (const [ex, ey0] of A.engines || []) { const ey = ey0 + oy, f = (Math.sin(t * 23 + ey0) + 1) / 2, len = Math.round(16 * burn), hw = burn > 1.6 ? 4 : 3; // they light only once she is boarded and shut
+        for (let i = 0; i < len; i++) for (let j = -hw; j <= hw; j++) { const a = eng * (1 - i / ((10 + f * 5) * burn)) * (1 - Math.abs(j) / (hw + 1)); if (a > 0.15) R(c, a > 0.6 ? "#e4f6ff" : a > 0.35 ? "#78c4ff" : "#2a5a9a", ox + ex - i, ey + j); }
+        glow(c, ox + ex - Math.round(10 * burn), ey, Math.round(22 * burn), 8, "120,196,255", 0.35 * eng); glow(c, ox + ex - Math.round(14 * burn), FLOOR + 4, Math.round(34 * burn), 5, "120,196,255", 0.25 * eng * (burn > 1 ? 1.6 : 1)); }
     },
     /** The bay's terminal: a short post with a slanted head and a lit screen (which ship is picked: n of count). The pilot stands in front with his back to us and hides most of it. */
     terminal(c, t, n, count, busy) { const x = TERM_X, y = GROUND - 1;
@@ -110,10 +111,12 @@ export function createBay(env, person) {
       R(c, DECK[0], x, top - 9, 1, 9); R(c, DECK[0], x, top - 9, 7, 1); R(c, DECK[6], x, top - 8, 1, 8); R(c, DECK[5], x + 1, top - 5, 6, 1); // a rail on its outer end
       if (moving && Math.floor(t * 6) % 2) { R(c, "#ffc030", x - 1, top - 11, 2, 2); glow(c, x, top - 10, 8, 6, "255,192,48", 0.4); } },
     /** In front: a welder at her forward leg (wx), two crew talking, one going through the crates, a deck tug crossing. */
-    front(c, t, wx) {
-      { const burst = (t % 3.4) < 2.1, on = burst && hash(Math.floor(t * 18), 3) > 0.35; arc = on ? [wx + 5, GROUND - 6] : null; who(c, "crew2", wx, GROUND, { facing: "right", walk: null, act: "weld" });
+    front(c, t, wx0, st = {}) { // st: { back } 0..1 the welder steps back from her; { watch } an x the two talking turn to; { wave } one of them raises an arm
+      const bk = st.back || 0, wx = wx0 - Math.round(30 * bk);
+      { const burst = !bk && (t % 3.4) < 2.1, on = burst && hash(Math.floor(t * 18), 3) > 0.35; arc = on ? [wx + 5, GROUND - 6] : null; who(c, "crew2", wx, GROUND, bk > 0 && bk < 1 ? { facing: "left", walk: (t * 1.8) % 1 } : { facing: "right", walk: null, act: bk ? null : "weld" });
         if (on) { const [ax, ay] = arc; R(c, "#ffffff", ax - 1, ay - 1, 2, 2); for (let n = 0; n < 7; n++) { const a = hash(Math.floor(t * 18), n + 9) * 3.14, d = 2 + hash(Math.floor(t * 18), n + 40) * 9; R(c, n % 3 ? "#ffd070" : "#ffffff", ax + Math.cos(a) * d, ay - Math.sin(a) * d * 0.7 + d * d * 0.03); } } }
-      who(c, "crew0b", 336, GROUND + 3, { facing: "right", walk: null, act: "chat", bob: Math.floor(t * 1.6) % 2 }); who(c, "crew1b", 346, GROUND + 3, { facing: "left", walk: null, act: "chat", bob: Math.floor(t * 1.6 + 1) % 2 });
+      { const look = st.watch != null, f0 = look ? (st.watch < 336 ? "left" : "right") : "right", f1 = look ? (st.watch < 346 ? "left" : "right") : "left", up = st.wave ? (Math.floor(t * 5) % 2 ? -1 : 0) : null;
+        who(c, "crew0b", 336, GROUND + 3, { facing: st.wave ? "front" : f0, walk: null, act: st.wave ? "wave" : look ? null : "chat", bob: up != null ? up : look ? 0 : Math.floor(t * 1.6) % 2 }); who(c, "crew1b", 346, GROUND + 3, { facing: f1, walk: null, act: look ? null : "chat", bob: look ? 0 : Math.floor(t * 1.6 + 1) % 2 }); }
       who(c, "crew3", 14, GROUND - 14, { facing: "back", walk: null, act: "search", bob: Math.floor(t * 1.3) % 2 });
       { const x = ((t * 30 + 300) % 640) - 120, y = H - 16, bob = Math.floor(t * 8) % 2; // a deck tug with a crate, its lamp turning
         R(c, "#05060a", x, y + 3, 26, 8); R(c, "#c8961e", x + 1, y + 4, 24, 6); R(c, "#f2c040", x + 1, y + 4, 24, 1); for (let i = 2; i < 24; i += 6) R(c, "#141008", x + i, y + 7, 3, 2);

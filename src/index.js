@@ -2,7 +2,7 @@
 export { createCockpit } from "./engine.js";
 export { createPopout } from "./popout.js";
 export { MODULES, MODULE_LABELS, CONDITIONS, SHIPS, DOCK_PLACE, WEAPONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, KIT, CAUTIONS, ENTRY } from "./data.js";
-export { createEntry, ENTRY_BUTTONS, ENTRY_TIMES } from "./entry.js";
+export { createEntry, ENTRY_BUTTONS, ENTRY_TIMES, SCENE_TIMES } from "./entry.js";
 export { DOOR_EVENTS } from "./door.js";
 export { ANNIHILATIONS } from "./annihilate.js";
 export { createBlasts, FLAVOURS, RECIPE_NAMES, RADII } from "./blast.js";

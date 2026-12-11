@@ -227,6 +227,15 @@ else { drawGame(ctx); entry.draw(ctx); }           // the cockpit fades up out o
 createEntry({ ship: "cockpit6", art: (k) => ({ canvas: myDockPicture(k), door: { x: 140, y: 120, w: 14, h: 22 }, kind: "plug" }) });
 // engines: false keeps her engines cold once boarded (a game that starts cold and dark)
 
+// the same bay after boarding, as scenes a game cuts to (each covers the view until its "sceneEnd"):
+entry.board({ short: true });                      // the short cut for a pilot who has seen the film ("alive": she wakes to him)
+entry.play("wake");                                // engines, clamps, hover, gearUp: she lifts off her skids (short: 1.2 s)
+entry.play("depart");                              // burn, away: full burn and she is gone to the right
+entry.play("arrive", { hull: 0.4, short: false }); // inbound, gearDown, touchdown, spool, then the pilot comes out by her door and
+                                                   // the lift and walks to the terminal: "home", and it is the dock again. hull < 1: she
+                                                   // comes home scorched, holed and smoking (until reset(), a pick or board())
+// art(k).flight: her picture with the gear up (same placement), for the scenes. entry.skip() ends a scene with all it owes.
+
 const pop = createPopout({ ship: "cockpit6" }); // a monitor that swings in on arms, in the ship's colours
 pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content });
 ```

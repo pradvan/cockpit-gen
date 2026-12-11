@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas } from "canvas";
-import { createEntry, ENTRY, ENTRY_BUTTONS, ENTRY_TIMES, DOOR_EVENTS } from "../src/index.js";
+import { createEntry, ENTRY, ENTRY_BUTTONS, ENTRY_TIMES, SCENE_TIMES, DOOR_EVENTS } from "../src/index.js";
 
 const env = { createCanvas }, SHIPS = Object.keys(ENTRY);
 const hashOf = (e, info = {}) => { const c = createCanvas(400, 300), x = c.getContext("2d"); e.draw(x, info); const d = x.getImageData(0, 0, 400, 300).data; let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; };
@@ -101,4 +101,80 @@ test("art: a game's own picture of a ship takes her place at the dock, her door 
   const plain = createEntry({ env, ship: "cockpit6", art }); assert.deepEqual(plain.door, createEntry({ env, ship: "cockpit6" }).door, "null: the kit's own ship and door");
   assert.equal(hashOf(plain), hashOf(createEntry({ env, ship: "cockpit6" })), "and the kit's own picture");
   tap(e, ENTRY_BUTTONS.board); const r = run(e, 12); assert.ok(r.includes("aboard"), "boarding by the art's door still gets her aboard");
+});
+
+// ---------- the directed boarding and the bay's scenes (wake, depart, arrive) ----------
+const ALL = ["board", "step", "lift", "doors", "unlock", "vent", "move", "open", "inside", "shut", "engines", "alive", "dark", "aboard", "done", "clamps", "hover", "gearUp", "burn", "away", "inbound", "gearDown", "touchdown", "spool", "sceneEnd", "home"];
+const listen = (e) => { const heard = []; for (const ev of ALL) e.on(ev, (d) => heard.push(ev === "sceneEnd" ? ev + ":" + d.scene : ev)); return heard; };
+const untilNot = (e, st, max = 40) => { let t = 0; while (e.stage === st && t < max) { e.step(1 / 60); t += 1 / 60; } return t; };
+const noSteps = (l) => l.filter((x) => x !== "step");
+
+test("boarding is cut beat by beat: she wakes to him after her door shuts (alive), and the short cut is the same film, sooner", () => {
+  const time = (q) => { const e = createEntry({ env, ship: "cockpit6", engines: false }), heard = listen(e); assert.equal(e.board(q), true); let t = 0; while (e.stage !== "dark" && t < 20) { e.step(1 / 60); t += 1 / 60; if (Math.round(t * 60) % 9 === 0) hashOf(e); } return [t, noSteps(heard)]; };
+  const [full, a] = time(), [quick, b] = time({ short: true });
+  assert.deepEqual(a, ["board", "lift", "doors", "unlock", "vent", "move", "open", "inside", "shut", "alive", "dark"]); assert.deepEqual(b, a, "the short cut owes the same events");
+  assert.ok(quick < full - 1 && quick > 4, "short " + quick.toFixed(2) + " against " + full.toFixed(2));
+  const e = createEntry({ env, ship: "cockpit6" }); assert.equal(e.press(ENTRY_BUTTONS.board.x + 5, ENTRY_BUTTONS.board.y + 5, { short: true }), "board"); assert.ok(untilNot(e, "approach") < 3.2, "a tap can ask for the short cut");
+  assert.equal(ENTRY_TIMES.dark, 0.6); assert.equal(ENTRY_TIMES.awake, 1.1);
+});
+
+test("the camera never leaves the bay's picture: no black edge in any frame of boarding or of a scene (but where her bolts or her weight shake it)", () => {
+  const person = (c, who, x, y) => { c.fillStyle = "#fc0"; c.fillRect(x - 2, y - 15, 5, 16); }, c = createCanvas(400, 300), x = c.getContext("2d");
+  const edges = (e) => { x.fillStyle = "#f0f"; x.fillRect(0, 0, 400, 300); e.draw(x, {}); const d = x.getImageData(0, 0, 400, 300).data; let bad = 0; for (const [px, py] of [[0, 0], [399, 0], [0, 299], [399, 299], [200, 0], [0, 150], [399, 150]]) { const i = (py * 400 + px) * 4; if (d[i] === 255 && d[i + 1] === 0 && d[i + 2] === 255) bad++; } return bad; };
+  for (const ship of SHIPS) { const e = createEntry({ env, ship, person }); e.board(); let f = 0; while (e.stage !== "dark" && f++ < 900) { e.step(1 / 60); if (f % 5 === 0) assert.equal(edges(e), 0, ship + " boarding frame " + f); }
+    e.reset(); for (const name of ["wake", "depart", "arrive"]) { assert.equal(e.play(name), true); f = 0; while (e.stage === "scene" && f++ < 900) { e.step(1 / 60); if (f % 5 === 0 && e.stage === "scene") assert.equal(edges(e), 0, ship + " " + name + " frame " + f); } } }
+});
+
+test("play(): she wakes (engines, clamps, hover, gear up), she goes (burn, away), each covering the view until it ends in the game's own", () => {
+  const e = createEntry({ env, ship: "cockpit4", engines: false }), heard = listen(e);
+  assert.equal(e.play("nonsense"), false); assert.equal(e.scene, "");
+  assert.equal(e.play("wake"), true); assert.equal(e.stage, "scene"); assert.equal(e.scene, "wake"); assert.equal(e.covers, true);
+  const a = hashOf(e), t = untilNot(e, "scene"); assert.ok(Math.abs(t - SCENE_TIMES.wake) < 0.05, "wake took " + t.toFixed(2));
+  assert.deepEqual(heard, ["engines", "clamps", "hover", "gearUp", "sceneEnd:wake"]); assert.equal(e.stage, "done"); assert.equal(e.covers, false); assert.equal(e.scene, "");
+  heard.length = 0; assert.equal(e.play("depart"), true); run(e, 0.2); const b = hashOf(e); assert.notEqual(a, b); const t2 = 0.2 + untilNot(e, "scene"); assert.ok(Math.abs(t2 - SCENE_TIMES.depart) < 0.06, "depart took " + t2.toFixed(2));
+  assert.deepEqual(heard, ["burn", "away", "sceneEnd:depart"]); assert.equal(e.stage, "done"); assert.equal(e.covers, false);
+  const q = createEntry({ env, ship: "cockpit4" }); q.play("wake", { short: true }); const ts = untilNot(q, "scene"); assert.ok(Math.abs(ts - SCENE_TIMES.wakeShort) < 0.05, "short wake took " + ts.toFixed(2));
+  const w = createEntry({ env, ship: "cockpit4" }); w.board(); assert.equal(w.play("wake"), false, "not in the middle of boarding");
+});
+
+test("play('arrive'): she comes in, settles, the pilot comes out by her door and the lift and walks to the terminal; then it is the dock again", () => {
+  for (const ship of SHIPS) {
+    const calls = [], person = (c, who, x, y, pose) => calls.push({ who, x, y, ...pose }), e = createEntry({ env, ship, person }), heard = listen(e), d = e.door, pilot = () => calls.filter((q) => q.who === "pilot").pop();
+    e.play("wake"); untilNot(e, "scene"); e.play("depart"); untilNot(e, "scene"); heard.length = 0;
+    assert.equal(e.play("arrive", { hull: 0.5 }), true); calls.length = 0; hashOf(e); assert.equal(pilot(), undefined, ship + ": nobody on the deck while she comes in");
+    let sawOnLift = false, t = 0; while (e.stage === "scene" && t < 30) { e.step(1 / 60); t += 1 / 60; if (Math.round(t * 60) % 4 === 0 && e.stage === "scene") { calls.length = 0; hashOf(e); const p = pilot(); if (p && p.y === d.y + d.h && p.facing === "left") sawOnLift = true; } }
+    assert.ok(sawOnLift, ship + ": he stood on the lift at her sill"); assert.ok(t > 7 && t < 12, ship + " took " + t.toFixed(2));
+    assert.deepEqual(noSteps(heard), ["inbound", "gearDown", "touchdown", "spool", "lift", "unlock", "vent", "move", "open", "shut", "lift", "sceneEnd:arrive", "home"], ship); assert.ok(heard.filter((x) => x === "step").length >= 4, "his footfalls");
+    assert.equal(e.stage, "dock"); assert.equal(e.covers, true); calls.length = 0; hashOf(e); const p = pilot(); assert.equal(p.facing, "back", "at the terminal again");
+    const hurt = hashOf(e); e.reset(); assert.notEqual(hashOf(e), hurt, ship + ": she came home marked, and reset makes her whole");
+    assert.equal(e.board(), true, "and she can be boarded again");
+  }
+  const s = createEntry({ env, ship: "cockpit6" }), l = createEntry({ env, ship: "cockpit6" }); s.play("arrive", { short: true }); l.play("arrive"); assert.ok(untilNot(s, "scene") < untilNot(l, "scene") - 1, "the short cut is shorter");
+});
+
+test("skip ends a scene at once with everything it owes; reduced motion shows nothing and gives only how it ends; reset clears it", () => {
+  const counted = (e) => { const st = e.step.bind(e); e.steps = 0; e.step = (dt) => { e.steps++; return st(dt); }; return e; }, fresh = (steps) => { const f = createEntry({ env, ship: "cockpit1" }); for (let i = 0; i < steps; i++) f.step(1 / 60); return hashOf(f); }; // the bay moves by its own clock: compare at the same frame
+  const e = counted(createEntry({ env, ship: "cockpit1" })), heard = listen(e);
+  e.play("wake"); run(e, 0.3); e.skip(); assert.deepEqual(heard, ["engines", "clamps", "hover", "gearUp", "sceneEnd:wake"]); assert.equal(e.stage, "done");
+  heard.length = 0; e.play("arrive"); run(e, 1); assert.equal(e.press(10, 10), "skip"); assert.equal(e.stage, "dock"); assert.deepEqual(heard.slice(-2), ["sceneEnd:arrive", "home"]); assert.equal(heard[0], "inbound"); assert.ok(heard.includes("touchdown") && heard.includes("shut"));
+  assert.equal(hashOf(e), fresh(e.steps), "skipped home whole: the dock as it ever was");
+  const c = createEntry({ env, ship: "cockpit1", motion: "reduced" }), h2 = listen(c);
+  assert.equal(c.play("wake"), true); assert.equal(c.covers, false, "nothing to watch"); c.step(1 / 60); assert.deepEqual(h2, ["sceneEnd:wake"]); assert.equal(c.stage, "done");
+  h2.length = 0; c.play("depart"); c.step(1 / 60); assert.deepEqual(h2, ["sceneEnd:depart"]);
+  h2.length = 0; c.play("arrive", { hull: 0.2 }); c.step(1 / 60); assert.deepEqual(h2, ["sceneEnd:arrive", "home"]); assert.equal(c.stage, "dock");
+  const r = counted(createEntry({ env, ship: "cockpit1" })); r.play("wake"); run(r, 0.5); r.reset(); assert.equal(r.stage, "dock"); assert.equal(r.scene, ""); assert.equal(hashOf(r), fresh(r.steps));
+});
+
+test("art.flight: the game's gear-up picture is what flies; without one she flies as she stands", () => {
+  const pic = createCanvas(400, 300), px = pic.getContext("2d"); px.fillStyle = "#c03030"; px.fillRect(60, 120, 280, 60); const fl = createCanvas(400, 300), fx = fl.getContext("2d"); fx.fillStyle = "#30c030"; fx.fillRect(60, 120, 280, 60);
+  const mk = (flight) => createEntry({ env, ship: "cockpit1", art: () => ({ canvas: pic, flight, door: { x: 150, y: 130, w: 14, h: 22 }, tail: [64, 118], nose: [336, 150], belly: [200, 184], engines: [[58, 140]] }) });
+  const at = (e, X, Y) => { const c = createCanvas(400, 300), x = c.getContext("2d"); e.draw(x, {}); return Array.from(x.getImageData(X, Y, 1, 1).data.slice(0, 3)); };
+  const a = mk(fl); a.play("wake"); run(a, 0.3); assert.deepEqual(at(a, 250, 150), [0xc0, 0x30, 0x30], "on her skids: the standing picture"); run(a, 2.2); assert.deepEqual(at(a, 250, 150), [0x30, 0xc0, 0x30], "gear up: the flight picture");
+  const b = mk(undefined); b.play("wake"); run(b, 2.5); assert.deepEqual(at(b, 250, 150), [0xc0, 0x30, 0x30]);
+});
+
+test("the scenes draw inside the frame budget: 5 ms a frame on average (node-canvas)", () => {
+  const e = createEntry({ env, ship: "cockpit4" }), c = createCanvas(400, 300), x = c.getContext("2d"); let n = 0; const t0 = performance.now();
+  for (const [name, q] of [["wake"], ["depart"], ["arrive", { hull: 0.3 }], ["wake"], ["depart"], ["arrive", { hull: 0.3 }]]) { e.play(name, q); while (e.stage === "scene") { e.step(1 / 60); e.draw(x); n++; } }
+  const ms = (performance.now() - t0) / n; console.log("scene ms per frame", ms.toFixed(2)); assert.ok(ms < 5, ms.toFixed(2));
 });

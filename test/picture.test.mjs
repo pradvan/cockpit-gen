@@ -52,12 +52,12 @@ const GOLDEN = {
   twice: "5df77f28d5904482",
   saved: "381206f819a04588",
   uneven: "f9aca287e3b944de",
-  board_cockpit1: "a2bbc982cc84e34c", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_cockpit6: "c84cfae18a487c0e", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_cockpit4: "7e026fb328b6d61e", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_cockpit5: "ac345977715eed9d", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_at_once: "a59e5884ef27b31f", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
-  board_shaken: "d56efc9bf5bf8cc0", // re-recorded: the bay (terminal, lift, her own door opening, the crew, flat lamp light), the whole boarding
+  board_cockpit1: "67670cf961b54ea3", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
+  board_cockpit6: "f9d4d06b5d9c68ea", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
+  board_cockpit4: "4af3632b96ca1e00", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
+  board_cockpit5: "6898d7f094da4196", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
+  board_at_once: "c04ffa3718d4a58c", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
+  board_shaken: "2e966924e2c78d35", // re-recorded: boarding cut beat by beat (wide, 2x along the deck and up the lift, 3x on her door, wide as she wakes to him), looked at on the sheets
 };
 
 // Boarding: the dock, then aboard through her door (one ship for each kind of door), drawn over a 400x300 view.
