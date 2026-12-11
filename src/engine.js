@@ -131,7 +131,7 @@ export function createCockpit(o = {}) {
   let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
     if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
-    ck = k; const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
+    const was = ck; ck = k; const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
     pane = new Int8Array(VW * H);
     if (wide) { // the wide map cut to the view; the panes in view numbered in order, so the box's keep theirs
       const full = wideMap(k); viewIds = idsAt(k, VW, SHUTTERS); const to = new Int8Array(128).fill(-1); viewIds.forEach((q, p) => (to[q] = p));
@@ -157,9 +157,13 @@ export function createCockpit(o = {}) {
     if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; carArt = front.live ? { live: front.live, lid: front.lid } : null; } ready = Promise.resolve(); }
     else { setArt(null, null); const im = (u) => (u ? env.loadImage(u) : null);
       ready = Promise.all([src.on, src.off, src.out, front && front.on, front && front.off, front && front.live && front.live.on, front && front.live && front.live.off, front && front.lid && front.lid.on, front && front.lid && front.lid.off].map(im))
-        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: { on: d0, off: d1 } } : null; } }); }
-    const cd = SHIP_DATA[k].live && SHIP_DATA[k].live.defaults; // where the car's controls stand when she comes (the key in, at S, on GUN)
-    if (cd) { Object.assign(CT, cd); Object.assign(CA, cd); }
+        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: d0 ? { on: d0, off: d1 || null } : null } : null; } }); }
+    if (was !== k) { // a change of ship: where her controls stand when she comes (the car: the key in, at S, on GUN); the same ship again (load()) keeps the host's
+      const def = (s) => (s && SHIP_DATA[s].live && SHIP_DATA[s].live.defaults) || null, pd = def(was), cd = def(k);
+      if (pd) for (const key of [...Object.keys(pd), "wipe", "lamp", "visorL", "visorR"]) CT[key] = CA[key] = CT_BASE[key];
+      if (cd) { Object.assign(CT, cd); Object.assign(CA, cd); }
+      WIPE.t = WIPE.th = 0;
+    }
     reset();
     return ready;
   }
@@ -1288,7 +1292,7 @@ export function createCockpit(o = {}) {
   // controls: CT is what the host asked for, CA where the parts are on their way there (mechanical: they move without power)
   const CT = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, refitLamp: null, repairLamp: null,
     wipe: 0, lamp: 0, visorL: 0, visorR: 0 }; // the car's own: the wipers, the headlamps, the two sun visors
-  const CA = { ...CT };
+  const CA = { ...CT }, CT_BASE = { ...CT };
   const WIPE = { t: 0, th: 0, lamps: false }; // the car's wipers: t 0 parked .. 1 up .. 2 parked again; whether the headlamps are on
   /** The blades take the scuffs they pass over: between where they were and where they are. */
   function wipeScuffs() {

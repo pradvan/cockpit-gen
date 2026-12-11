@@ -259,3 +259,33 @@ test("a ship keeps the car's controls and shows nothing for them", async () => {
   assert.equal(differ(rgba(a.canvas), rgba(b.canvas)), 0);
   assert.equal(b.getControls().visorL, 1);
 });
+
+// ---------- from the code review ----------
+test("power off darkens the cabin, not the parked wipers outside with the hood", async () => {
+  const run = async (on) => { const c = await make({ width: 480 }); steps(c, 30); if (!on) c.set({ power: false }); steps(c, 60); return c; };
+  const a = await run(true), b = await run(false), A = box(a, 91, 150, 266, 60), B = box(b, 91, 150, 266, 60);
+  let n = 0, m = 0;
+  for (let i = 0; i < A.length; i += 4) { const x = 91 + ((i / 4) % 266), y = 150 + ((i / 4 / 266) | 0); if (a.at(x, y) !== "glass") continue; m++; if (A[i] !== B[i] || A[i + 1] !== B[i + 1] || A[i + 2] !== B[i + 2]) n++; }
+  assert.ok(m > 3000); assert.equal(n, 0);
+});
+
+test("the host's controls survive load() and setShip to the same car; the car's defaults do not follow to a ship", async () => {
+  const c = await make({ width: 480 }); c.setControls({ throttle: 3, selector: 2, wipe: 1 }); steps(c, 10);
+  const s = c.save(); c.load(s); await c.ready; assert.equal(c.getControls().throttle, 3); assert.equal(c.getControls().selector, 2);
+  await c.setShip("car"); assert.equal(c.getControls().throttle, 3);
+  await c.setShip("cockpit1"); const g = c.getControls();
+  assert.deepEqual([g.masterGuard, g.selector, g.throttle, g.wipe], [0, 3, 0, 0], "a ship's own defaults");
+  const fresh = createCockpit({ env, seed: 42, ship: "cockpit1" }); await fresh.ready; steps(fresh, 40); steps(c, 40);
+  for (const r of fresh.controls()) if (["masterGuard", "master", "selector", "throttle", "arm", "armGuard"].includes(r.id))
+    assert.equal(differ(box(c, r.x, r.y, r.w, r.h), box(fresh, r.x, r.y, r.w, r.h)), 0, r.id + " as if she had never been a car");
+  await c.setShip("car"); assert.deepEqual([c.getControls().masterGuard, c.getControls().selector, c.getControls().throttle], [1, 0, 1], "back in the car: the key in, at S, on GUN");
+});
+
+test("a car with no lid still draws her wheel, lever and visors", async () => {
+  const a = await make({ width: 480 }); approved(a); toSweep(a);
+  const img = async (u) => loadImage(u), src = (await import("../src/assets.js")).ART.car;
+  const images = { car: { on: await img(src.on), off: await img(src.off), out: await img(src.out), wide: null, front: { on: await img(src.front.on), off: await img(src.front.off), live: { on: await img(src.front.live.on) } } } };
+  const b = await make({ width: 480, images }); approved(b); toSweep(b);
+  const wheel = (c) => carBox(c, 73, 165, 150, 130), plain = (c) => { const d = wheel(c); let ivory = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 190 && d[i + 2] > 150) ivory++; return ivory; };
+  assert.ok(plain(b) > 500, "the ivory rim is there"); assert.ok(differ(wheel(a), wheel(b)) < 200);
+});

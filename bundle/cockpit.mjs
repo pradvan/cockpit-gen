@@ -1484,11 +1484,12 @@ function createKit(env, labels = {}, opts = {}) {
     x.putImageData(d, 0, 0);
     return c;
   }
-  function carFrames(vx, C, list) {
+  function carFrames(vx, C, list, lit) {
     const art = C.art;
     if (!art || !art.live) return;
-    if (C.dark && !art.live.off) art.live.off = darkSheet(art.live.on);
-    const sheet = C.dark ? art.live.off : art.live.on;
+    const dark2 = C.dark && !lit;
+    if (dark2 && !art.live.off) art.live.off = darkSheet(art.live.on);
+    const sheet = dark2 ? art.live.off : art.live.on;
     for (const f of list) {
       const k = carValue(C, f);
       vx.drawImage(sheet, k * f.w, f.sy, f.w, f.h, f.x, f.y, f.w, f.h);
@@ -1496,13 +1497,16 @@ function createKit(env, labels = {}, opts = {}) {
   }
   const drawCar = (vx, C) => carFrames(vx, C, built.car.frames);
   function drawTop(vx, C) {
-    if (!built || !built.car || !C.art || !C.art.lid) return;
-    const L2 = built.car.lid;
-    vx.drawImage(C.dark ? C.art.lid.off : C.art.lid.on, L2.x, L2.y);
+    if (!built || !built.car || !C.art) return;
+    const lid = C.art.lid, L2 = built.car.lid;
+    if (lid && lid.on) {
+      if (C.dark && !lid.off) lid.off = darkSheet(lid.on);
+      vx.drawImage(C.dark ? lid.off : lid.on, L2.x, L2.y);
+    }
     carFrames(vx, C, built.car.top);
   }
   function drawOut(vx, C) {
-    if (built && built.car && C.art) carFrames(vx, C, built.car.out);
+    if (built && built.car && C.art) carFrames(vx, C, built.car.out, true);
   }
   function draw(vx, C) {
     if (!built) return;
@@ -3749,6 +3753,7 @@ function createCockpit(o = {}) {
   let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
     if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
+    const was = ck;
     ck = k;
     const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
     pane = new Int8Array(VW * H);
@@ -3826,14 +3831,18 @@ function createCockpit(o = {}) {
           setArt(a, b, c);
           frontOn = f0;
           frontOff = f1;
-          carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: { on: d0, off: d1 } } : null;
+          carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: d0 ? { on: d0, off: d1 || null } : null } : null;
         }
       });
     }
-    const cd = SHIP_DATA[k].live && SHIP_DATA[k].live.defaults;
-    if (cd) {
-      Object.assign(CT, cd);
-      Object.assign(CA, cd);
+    if (was !== k) {
+      const def = (s) => s && SHIP_DATA[s].live && SHIP_DATA[s].live.defaults || null, pd = def(was), cd = def(k);
+      if (pd) for (const key of [...Object.keys(pd), "wipe", "lamp", "visorL", "visorR"]) CT[key] = CA[key] = CT_BASE[key];
+      if (cd) {
+        Object.assign(CT, cd);
+        Object.assign(CA, cd);
+      }
+      WIPE.t = WIPE.th = 0;
     }
     reset();
     return ready;
@@ -6072,7 +6081,7 @@ function createCockpit(o = {}) {
     visorL: 0,
     visorR: 0
   };
-  const CA = { ...CT };
+  const CA = { ...CT }, CT_BASE = { ...CT };
   const WIPE = { t: 0, th: 0, lamps: false };
   function wipeScuffs() {
     const g = SHIP_DATA[ck].live && SHIP_DATA[ck].live.wipers;

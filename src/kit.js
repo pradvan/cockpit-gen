@@ -712,22 +712,23 @@ export function createKit(env, labels = {}, opts = {}) {
     for (let o = 0; o < p.length; o += 4) if (p[o + 3] === 255) { p[o] = Math.round(p[o] * 0.45 + 3); p[o + 1] = Math.round(p[o + 1] * 0.48 + 5); p[o + 2] = Math.round(p[o + 2] * 0.58 + 12); }
     x.putImageData(d, 0, 0); return c;
   }
-  function carFrames(vx, C, list) {
+  function carFrames(vx, C, list, lit) { // lit: outside the cabin, so the cabin's lights going out leave it as it is
     const art = C.art; if (!art || !art.live) return;
-    if (C.dark && !art.live.off) art.live.off = darkSheet(art.live.on);
-    const sheet = C.dark ? art.live.off : art.live.on;
+    const dark = C.dark && !lit; if (dark && !art.live.off) art.live.off = darkSheet(art.live.on);
+    const sheet = dark ? art.live.off : art.live.on;
     for (const f of list) { const k = carValue(C, f); vx.drawImage(sheet, k * f.w, f.sy, f.w, f.h, f.x, f.y, f.w, f.h); }
   }
   const drawCar = (vx, C) => carFrames(vx, C, built.car.frames);
   /** What stands in front of the car's live parts, then the visors, the gear lever and the wheel: laid after the
    *  instruments' damage, so soot and cracks stay on the dash behind them. */
   function drawTop(vx, C) {
-    if (!built || !built.car || !C.art || !C.art.lid) return;
-    const L = built.car.lid; vx.drawImage(C.dark ? C.art.lid.off : C.art.lid.on, L.x, L.y);
+    if (!built || !built.car || !C.art) return;
+    const lid = C.art.lid, L = built.car.lid;
+    if (lid && lid.on) { if (C.dark && !lid.off) lid.off = darkSheet(lid.on); vx.drawImage(C.dark ? lid.off : lid.on, L.x, L.y); }
     carFrames(vx, C, built.car.top);
   }
-  /** The car's wipers, outside the glass. */
-  function drawOut(vx, C) { if (built && built.car && C.art) carFrames(vx, C, built.car.out); }
+  /** The car's wipers, outside the glass: lit as the hood under them is. */
+  function drawOut(vx, C) { if (built && built.car && C.art) carFrames(vx, C, built.car.out, true); }
 
   /** Draw every moving part. C: frame context from the engine. */
   function draw(vx, C) {
