@@ -8,6 +8,7 @@ from PIL import Image
 from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); W, H = 400, 300
 SHIPS = ["cockpit1", "cockpit6", "cockpit4", "cockpit5"]
+FIELD = SHIPS + ["car"]  # the car's mask is drawn by code (node car.cjs --mask), not traced
 
 def extract(src):
     for ck in SHIPS:
@@ -33,8 +34,8 @@ def extract(src):
 
 def field(out):
     res = {}
-    for ck in SHIPS:
-        glass = np.asarray(Image.open(os.path.join(HERE, "masks", f"{ck}_glass.png"))) > 127
+    for ck in FIELD:
+        glass = np.asarray(Image.open(os.path.join(HERE, "masks", f"{ck}_glass.png")).convert("L")) > 127
         lab, n = nd.label(glass)
         sizes = nd.sum(glass, lab, range(1, n + 1))
         remap = np.zeros(n + 1, int) - 1

@@ -55,6 +55,21 @@ cockpit. The game draws the people (`createEntry({ person })`); without it the b
 
 ![Four doors opening](docs/doors.png)
 
+**A space car, in pieces.** Not every ship is a warship. The retro space car is a 1950s and 60s classic: seafoam
+paint, chrome window trim, an ivory wheel and a brushed steel instrument panel. It started as a pencil sketch on graph
+paper (perspective points, a rough layout, a finer one, then every module drawn as a cut-out to move around), and the
+code follows the same steps. Its window mask is drawn by code from the sketch, the frame comes from the same painter as
+the four ships, and every module is its own transparent layer: backdrop, frame, dash, gauge cluster, radio console,
+sun visors, rear-view mirror and wheel (`art/car/`, with each piece's box in `pieces.json`).
+
+![The space car](docs/car.png)
+
+![From graph paper to pixels](docs/car-stages.png)
+
+`node car.cjs --mask` draws the windows; `python prep.py out && node car.cjs out` draws the pieces, the finished
+cockpit and the six paper-to-pixel stages into `out/car/` (4x copies in `out/car/4x/`). The car is art only for now:
+the damage engine still drives the four ships.
+
 Every picture here is rendered by the engine itself: `node scripts/showcase.mjs` makes them again.
 
 ## Try it
