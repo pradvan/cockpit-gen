@@ -157,7 +157,9 @@ export function createCockpit(o = {}) {
     if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; carArt = front.live ? { live: front.live, lid: front.lid } : null; } ready = Promise.resolve(); }
     else { setArt(null, null); const im = (u) => (u ? env.loadImage(u) : null);
       ready = Promise.all([src.on, src.off, src.out, front && front.on, front && front.off, front && front.live && front.live.on, front && front.live && front.live.off, front && front.lid && front.lid.on, front && front.lid && front.lid.off].map(im))
-        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 }, lid: { on: d0, off: d1 } } : null; } }); }
+        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: { on: d0, off: d1 } } : null; } }); }
+    const cd = SHIP_DATA[k].live && SHIP_DATA[k].live.defaults; // where the car's controls stand when she comes (the key in, at S, on GUN)
+    if (cd) { Object.assign(CT, cd); Object.assign(CA, cd); }
     reset();
     return ready;
   }
@@ -988,7 +990,7 @@ export function createCockpit(o = {}) {
     const sh = S.shake > 0 && !calm ? S.shake * 0.5 : 0, [kx, ky] = kickOffset(), [jx, jy] = XT.jolt; const ox = Math.round((rnd() - 0.5) * sh + kx) + jx, oy = Math.round((rnd() - 0.5) * sh + ky) + jy, roll = AN.roll; if (S.shake > 0) S.shake--;
     base(ox, oy);
     if (background === "space") drawSpace(roll); // as she tumbles the cockpit holds still and the world outside turns
-    if (imgOut) outArt(vx, X0); // the car's own body seen through the glass: in front of the world, behind the glass
+    if (imgOut) { headlamps(); outArt(vx, X0); kit.drawOut(vx, KC); } // the car's own body seen through the glass: in front of the world, behind the glass
     if (AN.active) AN.drawOutside(); // her own parts thrown out ahead of us, seen through the glass
     if (HB.count || HB.smoke) HB.draw(vx, "out"); // a heavy hit on the glass blows up just outside it
     if (L.glass.ink) vx.drawImage(L.glass.c, X0, 0); if (L.fluid.ink) vx.drawImage(L.fluid.c, X0, 0);
@@ -1284,13 +1286,36 @@ export function createCockpit(o = {}) {
     return KB.inst.map((i) => Object.assign(i, { dmg: 0, hist: null, v: 0, stuck: null, ph: rnd() * 6.28 })); // the kit's parts keep a hold of these very objects
   }
   // controls: CT is what the host asked for, CA where the parts are on their way there (mechanical: they move without power)
-  const CT = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, refitLamp: null, repairLamp: null };
+  const CT = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, refitLamp: null, repairLamp: null,
+    wipe: 0, lamp: 0, visorL: 0, visorR: 0 }; // the car's own: the wipers, the headlamps, the two sun visors
   const CA = { ...CT };
+  const WIPE = { t: 0, th: 0, lamps: false }; // the car's wipers: t 0 parked .. 1 up .. 2 parked again; whether the headlamps are on
+  /** The blades take the scuffs they pass over: between where they were and where they are. */
+  function wipeScuffs() {
+    const g = SHIP_DATA[ck].live && SHIP_DATA[ck].live.wipers; if (!g) return;
+    const th = (WIPE.t < 1 ? WIPE.t : 2 - WIPE.t) * g.max, a = Math.min(WIPE.th, th) - 0.03, b = Math.max(WIPE.th, th) + 0.03; WIPE.th = th;
+    XT.wipe((x, y) => g.pivots.some(([px, py]) => { const dx = x - px, dy = py - y, r = hyp(dx, dy); if (r < g.reach[0] || r > g.reach[1]) return false;
+      const need = Math.atan2(dy, dx) - Math.asin(Math.min(1, g.drop / r)); return need >= a && need <= b; }));
+  }
+  let beams = null; // the headlamps' light out ahead, made once
+  function headlamps() {
+    if (!(CA.lamp > 0.5) || !online()) return;
+    if (!beams) { beams = canvasOf(W, H); const x = beams.getContext("2d"), d = x.createImageData(W, H);
+      for (const side of [-1, 1]) { const bx = 201 + side * 64, by = 172, tx = 201 + side * 10, ty = 112; // from under the hood's far edge, narrowing to the distance
+        for (let y = ty; y <= by; y++) { const t = (y - ty) / (by - ty), cx = tx + (bx - tx) * t, hw = 4 + 34 * t;
+          for (let px = Math.floor(cx - hw); px <= Math.ceil(cx + hw); px++) { if (px < 0 || px >= W) continue; const e = 1 - Math.abs(px - cx) / hw, v = e * (0.25 + 0.75 * t) * 0.55;
+            if (v > BAYER[y & 3][px & 3] / 16) { const o = (y * W + px) * 4; d.data[o] = 255; d.data[o + 1] = 236; d.data[o + 2] = 188; d.data[o + 3] = Math.round(40 + 60 * t); } } } }
+      x.putImageData(d, 0, 0); }
+    vx.drawImage(beams, 0, 0);
+  }
   const toward = (a, b, sp) => (Math.abs(b - a) <= sp ? b : a + Math.sign(b - a) * sp);
   let BOOT = null, SHUT = null, wasOn = true, QUICK = false;
   function stepControls() {
     for (const k of ["masterGuard", "armGuard"]) CA[k] = toward(CA[k], CT[k], 1 / 6); // a guard swings over six frames
-    for (const k of ["master", "arm", "pause", "refit", "repair"]) CA[k] = toward(CA[k], CT[k], 1 / 3); // a toggle throws in three
+    for (const k of ["master", "arm", "pause", "refit", "repair", "wipe", "lamp"]) CA[k] = toward(CA[k], CT[k], 1 / 3); // a toggle throws in three
+    for (const k of ["visorL", "visorR"]) CA[k] = toward(CA[k], CT[k], 1 / 8); // a visor swings down in eight
+    if ((WIPE.t > 0 || CA.wipe > 0.5) && online()) { WIPE.t += 1 / 36; if (WIPE.t >= 2) { WIPE.t = CA.wipe > 0.5 ? WIPE.t - 2 : 0; emit("wipe", {}); } wipeScuffs(); } // up and back in 1.2 s, then park
+    if ((CA.lamp > 0.5) !== WIPE.lamps) { WIPE.lamps = CA.lamp > 0.5; emit("lamps", { on: WIPE.lamps }); }
     for (const k of ["selector", "range"]) CA[k] = toward(CA[k], CT[k], 1 / 4); // a knob clicks round
     { const d = CT.throttle - CA.throttle; CA.throttle = toward(CA.throttle, CT.throttle, Math.max(0.125, Math.abs(d) * 0.2)); } // the lever travels for about eight frames
     CA.stick += (CT.stick - CA.stick) * 0.2; if (Math.abs(CT.stick - CA.stick) < 0.01) CA.stick = CT.stick;
@@ -1309,7 +1334,7 @@ export function createCockpit(o = {}) {
   const KC = { // what the kit's frame loop reads
     get f() { return frame; }, get keep() { return PF.cache; }, get dark() { return onA <= 0.5; }, get pw() { return online() || !!SHUT; }, get R() { return R; }, get A() { return CA; },
     get boot() { return BOOT; }, get shut() { return SHUT; }, get screens() { return screens; }, rnd, st: (i) => modState(i),
-    get PH() { return kit.style.PH; }, get PHc() { return kit.style.PHc; }, get art() { return carArt; },
+    get PH() { return kit.style.PH; }, get PHc() { return kit.style.PHc; }, get art() { return carArt; }, get wipe() { return WIPE.t < 1 ? WIPE.t : 2 - WIPE.t; },
     info: (id) => ({ ...screenInfo(), phosphor: kit.style.PHc, style: kit.style.name, id, range: CT.range, selector: CT.selector, booting: !!BOOT }),
     value: (key) => key === "core" ? energy() : key === "fuel" ? clamp01(R.fuel ?? 0.7) : key === "rpm" ? (R.engine ?? clamp01(0.08 + CA.throttle * 0.29 + 0.02 * Math.sin(frame * 0.05))) : key === "cooling" ? modValue.cooling() : 0,
     lamp(key) {
@@ -1346,13 +1371,14 @@ export function createCockpit(o = {}) {
     }
     if (!kept) for (const [x, y, c] of S.conFx) px(x, y, c);
     else if (fxPicture()) vx.drawImage(fxC, 0, 0);
-    kit.drawLid(vx, KC);
+    kit.drawTop(vx, KC);
   }
   function kitLights(on) {
     if (on < 0.05) return;
     for (const i of INST) { if (modState(i) >= 2) continue; if (i.scr) addLight(coolL, i.cx, i.cy, i.t === "radar" ? 60 : 50, 0.35 * on); }
   }
-  const CT_RANGE = { master: [0, 1], masterGuard: [0, 1], arm: [0, 1], armGuard: [0, 1], selector: [0, 3], range: [0, 1], throttle: [0, 3], stick: [-1, 1], pause: [0, 1], refit: [0, 1], repair: [0, 1], refitLamp: [0, 2], repairLamp: [0, 2] };
+  const CT_RANGE = { master: [0, 1], masterGuard: [0, 1], arm: [0, 1], armGuard: [0, 1], selector: [0, 3], range: [0, 1], throttle: [0, 3], stick: [-1, 1], pause: [0, 1], refit: [0, 1], repair: [0, 1], refitLamp: [0, 2], repairLamp: [0, 2],
+    wipe: [0, 1], lamp: [0, 1], visorL: [0, 1], visorR: [0, 1] };
   function setControls(p) {
     for (const [k, v] of Object.entries(p || {})) { const r = CT_RANGE[k]; if (!r) continue;
       if (v == null) { if (k.endsWith("Lamp")) CT[k] = null; continue; }
@@ -1575,6 +1601,8 @@ export function createCockpit(o = {}) {
     controls() { return KB ? KB.ctl.map((c) => ({ ...c, ...(c.notchY ? { notchY: c.notchY.slice() } : {}) })) : []; },
     /** How the controls look (the engine animates them there): master, masterGuard, arm, armGuard, pause, refit, repair 0/1; selector 0..3; range 0/1; throttle 0..3; stick -1..1; refitLamp, repairLamp 0 off, 1 lit, 2 blink (null = follow the switch). */
     setControls(p) { setControls(p); },
+    /** Where the controls are asked to be (a fresh car comes with her key in, at S, on GUN). */
+    getControls() { const o = {}; for (const k of Object.keys(CT_RANGE)) if (CT[k] != null) o[k] = CT[k]; return o; },
     /** Where each screen sits, [{ id, x, y, w, h, round? }]; painters given to setScreens draw at that size, 1:1. */
     screenRects() { return KB ? KB.scr.map((r) => ({ ...r })) : []; },
     /** True while the boot sequence runs (power coming on). */

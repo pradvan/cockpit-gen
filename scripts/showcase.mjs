@@ -1,5 +1,6 @@
 // The pictures in the README: every ship, damage as it builds up, power from cold, the crew at work, heavy hits,
-// the ship's end, the pop-out monitors, the wide cockpits and an animated GIF of a cockpit in a fight. Everything is rendered by the engine itself with a fixed seed.
+// the ship's end, the pop-out monitors, the wide cockpits, an animated GIF of a cockpit in a fight, and the space car
+// alive (a sheet and a GIF of her driven through her controls). Everything is rendered by the engine itself with a fixed seed.
 //   node scripts/showcase.mjs [outdir]   (default docs/)
 import fs from "node:fs";
 import path from "node:path";
@@ -8,7 +9,7 @@ import { createCockpit, createPopout, SHIPS } from "../src/index.js";
 import { paintSky } from "./sky.mjs";
 
 const OUT = process.argv[2] || "docs", env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
-const SHIP_KEYS = Object.keys(SHIPS), W = 400, H = 300, GAP = 4;
+const SHIP_KEYS = Object.keys(SHIPS).filter((k) => k !== "car"), W = 400, H = 300, GAP = 4;
 fs.mkdirSync(OUT, { recursive: true });
 const make = async (o = {}) => { const c = createCockpit({ env, seed: 11, ...o }); await c.ready; for (let i = 0; i < 40; i++) c.step(); return c; };
 const run = (c, n, each) => { for (let i = 0; i < n; i++) { if (each) each(i); c.step(); } };
@@ -79,6 +80,25 @@ sheet(ships, 2, "ships.png");
     if (i > 20 && i % 9 === 0 && i < 140) c.muzzle((i / 9) & 1); if (i === 200) c.set({ hull: 0.18 }); };
   for (let i = 0; i < 240; i++) { plan(i); c.step(); if (i % 3 === 0) frames.push(snap(c).getContext("2d").getImageData(0, 0, W, H).data); }
   const p = path.join(OUT, "fight.gif"); fs.writeFileSync(p, gif(frames, W, H, 5)); console.log(p); }
+
+// 10. the space car, alive, at her own 16:10 (480): readings and cautions lit; the controls thrown; damage; power off
+{ const CW = 480, sky = await loadImage("art/car/sky.png"), shot = (c) => { const s = createCanvas(CW, H), x = s.getContext("2d"); x.drawImage(sky, 0, 0); x.drawImage(c.canvas, 0, 0); return s; };
+  const car = async () => { const c = createCockpit({ env, seed: 11, ship: "car", width: CW }); await c.ready; return c; }, f = [];
+  { const c = await car(); c.setReadings({ engine: 0.85, fuel: 0.3, heading: 200, weapon: 0.7, lamps: { gun: 1, beam: 2, msl: 1 }, caution: { FIRE: 2, AIR: 1, POLICE: 2 } });
+    c.setControls({ range: 1, arm: 1, armGuard: 1, pause: 1 }); run(c, 300); while ((c._internals.frame >> 4) & 1) c.step(); f.push(shot(c)); }
+  { const c = await car(); c.setControls({ stick: -0.6, throttle: 3, visorL: 1, visorR: 1, wipe: 1, lamp: 1 }); run(c, 58); f.push(shot(c)); }
+  { const c = await car(); run(c, 30); c.hit("missile", 201, 219); c.hit("missile", 17, 158); c.hit("bullet", 301, 227); c.hit("laser", 150, 90); run(c, 60); f.push(shot(c)); }
+  { const c = await car(); run(c, 30); c.set({ power: false }); run(c, 60); f.push(shot(c)); }
+  const cv = createCanvas(2 * CW + GAP, 2 * H + GAP), x = cv.getContext("2d"); x.fillStyle = "#05060a"; x.fillRect(0, 0, cv.width, cv.height);
+  f.forEach((s, i) => x.drawImage(s, (i % 2) * (CW + GAP), ((i / 2) | 0) * (H + GAP))); const p = path.join(OUT, "car-live.png"); fs.writeFileSync(p, cv.toBuffer("image/png")); console.log(p);
+  // the GIF: key out, in; power; the lever through its notches; the wheel; the wipers and the lamps; the visors; a hit
+  const c = await car(), frames = [];
+  const plan = (i) => { if (i === 0) { c.setControls({ master: 0, masterGuard: 0, throttle: 0 }); c.set({ power: false }); } if (i === 20) c.setControls({ masterGuard: 1 }); if (i === 30) { c.setControls({ master: 1 }); c.set({ power: true, quick: true }); }
+    if (i === 90) c.setControls({ throttle: 1 }); if (i === 100) c.setControls({ throttle: 2 }); if (i === 110) c.setControls({ throttle: 3 });
+    if (i === 120) c.setControls({ stick: -1 }); if (i === 150) c.setControls({ stick: 1 }); if (i === 185) c.setControls({ stick: 0, wipe: 1, lamp: 1 });
+    if (i === 230) c.setControls({ wipe: 0, visorL: 1, visorR: 1 }); if (i === 262) c.hit("missile", 201, 219); if (i === 275) c.setControls({ visorL: 0, visorR: 0 }); };
+  for (let i = 0; i < 300; i++) { plan(i); c.step(); if (i % 5 === 0) frames.push(shot(c).getContext("2d").getImageData(0, 0, CW, H).data); }
+  const g = path.join(OUT, "car.gif"); fs.writeFileSync(g, gif(frames, CW, H, 8)); console.log(g); }
 
 // ---------- a small animated GIF writer: one shared palette of the most used colours, LZW, no dependency ----------
 function gif(frames, w, h, delay) {

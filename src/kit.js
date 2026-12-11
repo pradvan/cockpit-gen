@@ -510,7 +510,9 @@ export function createKit(env, labels = {}, opts = {}) {
       o.scr.push({ id: s.id, x, y: s.y, w: s.w, h: s.h });
       screens.push({ id: s.id, x, y: s.y, w: s.w, h: s.h, c, ctx: cx, mask, glare: null, inst: i, car: { x0: s.x, y0: s.y, m }, pers: null, img: null });
     }
-    return { frames, lid: { ...L.lid, x: L.lid.x - CAR_DX } };
+    for (const c of L.controls || []) o.ctl.push({ ...c, x: Math.max(0, c.x - CAR_DX), w: Math.min(W, c.x - CAR_DX + c.w) - Math.max(0, c.x - CAR_DX), y: Math.max(0, c.y), h: Math.min(H, c.y + c.h) - Math.max(0, c.y), // kept in the box
+      ...(c.notch ? { notch: c.notch.map(([a, b]) => [a - CAR_DX, b]) } : {}), ...(c.cx != null ? { cx: c.cx - CAR_DX } : {}) });
+    return { frames: frames.filter((f) => !f.layer), top: frames.filter((f) => f.layer === "top"), out: frames.filter((f) => f.layer === "out"), lid: { ...L.lid, x: L.lid.x - CAR_DX } };
   }
   const unrle = (r, n) => { const a = new Uint8Array(n); let i = 0; for (const run of r.split(",")) { const [v, c] = run.split(":").map(Number); a.fill(v, i, i + c); i += c; } return a; };
 
@@ -676,7 +678,17 @@ export function createKit(env, labels = {}, opts = {}) {
 
   // ---------- the car's needles, lamps and caution tiles: a frame from each row, then the lid ----------
   const LAMP_KEY = { mine: "mining" };
+  /** The frame a control's part shows: where the control is (mechanical, with or without power). */
+  function ctlFrame(C, f) {
+    const A = C.A, n = f.n - 1, r = (v, top = n) => Math.max(0, Math.min(top, Math.round(v)));
+    if (f.id === "wheel") return r(((A.stick ?? 0) + 1) * n / 2);
+    if (f.id === "shifter") return r((A.throttle ?? 0) * 4);
+    if (f.id === "gear" || f.id === "selector") return r(A[f.key] ?? 0);
+    if (f.id === "wipers") return r(C.wipe * n);
+    return r(clamp01(A[f.key] ?? 0) * n);
+  }
   function carValue(C, f) {
+    if (!f.slot) return ctlFrame(C, f);
     const i = f.inst, s = i ? C.st(i) : 2, live = C.pw && s < 2;
     if (f.n === 3) { // a lamp or a caution tile: dark, lit, amber (red for a caution)
       if (!i) return 0;
@@ -693,17 +705,29 @@ export function createKit(env, labels = {}, opts = {}) {
     f.v += ((i && i.stuck != null ? i.stuck : base) - f.v) * 0.12;
     return Math.round(clamp01(f.v + (s === 1 && live ? (C.rnd() - 0.5) * 0.08 : 0)) * (f.n - 1));
   }
-  function drawCar(vx, C) {
-    const art = C.art; if (!art || !art.live) return;
-    const sheet = C.dark ? art.live.off : art.live.on;
-    for (const f of built.car.frames) { const k = carValue(C, f); vx.drawImage(sheet, k * f.w, f.sy, f.w, f.h, f.x, f.y, f.w, f.h); }
+  /** The unlit sheet, made from the lit one as car.cjs darkens the unlit cabin (opaque pixels only). */
+  function darkSheet(img) {
+    const c = env.createCanvas(img.width, img.height), x = c.getContext("2d"); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, img.width, img.height), p = d.data;
+    for (let o = 0; o < p.length; o += 4) if (p[o + 3] === 255) { p[o] = Math.round(p[o] * 0.45 + 3); p[o + 1] = Math.round(p[o + 1] * 0.48 + 5); p[o + 2] = Math.round(p[o + 2] * 0.58 + 12); }
+    x.putImageData(d, 0, 0); return c;
   }
-  /** What stands in front of the car's live parts (the wheel over the dial and the scanner): laid after the instruments'
-   *  damage too, so their soot and cracks stay behind it. */
-  function drawLid(vx, C) {
+  function carFrames(vx, C, list) {
+    const art = C.art; if (!art || !art.live) return;
+    if (C.dark && !art.live.off) art.live.off = darkSheet(art.live.on);
+    const sheet = C.dark ? art.live.off : art.live.on;
+    for (const f of list) { const k = carValue(C, f); vx.drawImage(sheet, k * f.w, f.sy, f.w, f.h, f.x, f.y, f.w, f.h); }
+  }
+  const drawCar = (vx, C) => carFrames(vx, C, built.car.frames);
+  /** What stands in front of the car's live parts, then the visors, the gear lever and the wheel: laid after the
+   *  instruments' damage, so soot and cracks stay on the dash behind them. */
+  function drawTop(vx, C) {
     if (!built || !built.car || !C.art || !C.art.lid) return;
     const L = built.car.lid; vx.drawImage(C.dark ? C.art.lid.off : C.art.lid.on, L.x, L.y);
+    carFrames(vx, C, built.car.top);
   }
+  /** The car's wipers, outside the glass. */
+  function drawOut(vx, C) { if (built && built.car && C.art) carFrames(vx, C, built.car.out); }
 
   /** Draw every moving part. C: frame context from the engine. */
   function draw(vx, C) {
@@ -784,5 +808,5 @@ export function createKit(env, labels = {}, opts = {}) {
     for (const [lx, ly, c] of p.lamps) { const v = gate(C, p, c === "g" ? 1 : (s === 1 ? 1 : 0)); if (v) vx.drawImage(litLamp(c), lx, ly); }
   }
 
-  return { build, draw, drawLid, get built() { return built; }, get style() { return st; } };
+  return { build, draw, drawTop, drawOut, get built() { return built; }, get style() { return st; } };
 }

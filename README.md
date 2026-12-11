@@ -62,8 +62,36 @@ the scanner with its LONG and SHORT keys, sun visors, rear-view mirror, a column
 ![From graph paper to pixels](docs/car-stages.png)
 
 `node car.cjs --mask` draws the windows; `python prep.py out && node car.cjs out` draws the pieces, the finished
-cockpit and the six paper-to-pixel stages into `out/car/` (4x copies in `out/car/4x/`). The car is art only for now:
-the damage engine still drives the four ships.
+cockpit and the six paper-to-pixel stages into `out/car/` (4x copies in `out/car/4x/`).
+
+**The space car is a cockpit too.** `createCockpit({ ship: "car", width: 480 })` gives you the HC-5 Hardtop Cruiser
+with power, damage and instruments as the ships have them. Her home is 16:10: at 480 you see all of her exactly as
+drawn; at 4:3 you see her middle 400 columns; wider than 16:10 her doors carry on outward. Her needles, lamps,
+caution tiles and the four screens (scanner, the two pillar scopes, the weapons slot) live, boot and break like a
+ship's, and a game's screen painters get her screen sizes. Her controls are the kit's, in her dress:
+
+| Control | On the car |
+|---|---|
+| `masterGuard` | the key (she comes with it in, turned on) |
+| `master` | the POWER toggle |
+| `throttle` | the column gear lever; the red letter on the 0 S C F plate follows it |
+| `stick` | the wheel, 60 degrees each way |
+| `range` | the LONG and SHORT keys |
+| `selector`, `arm`, `armGuard` | the weapons set: the knob, the ARM toggle under its red guard |
+| `pause`, `refit`, `repair` | the toggles in the switch row, with their lamps |
+| `wipe` | the wipers: they sweep (with power) and clear the scuffs they pass; event `wipe` |
+| `lamp` | the LAMP knob pulled: the headlamps' beams ahead; event `lamps` |
+| `visorL`, `visorR` | the sun visors, down |
+
+Readings add `fuel` (the FUEL gauge) and `lamps.mining` (the MINE lamp). `getControls()` says where the controls are.
+Other cockpits keep the car's controls and show nothing for them.
+
+![The space car alive: lit, her controls thrown, hit, and dark](docs/car-live.png)
+
+![Driving the space car: key, power, the lever, the wheel, wipers and lamps, the visors, a hit](docs/car.gif)
+
+`car.cjs` draws every moving part of her at every position (`car-live.cjs` cuts them into rows of frames), so at the
+readings she was drawn at she is the same picture to the pixel; a test holds that.
 
 Every picture here is rendered by the engine itself: `node scripts/showcase.mjs` makes them again.
 

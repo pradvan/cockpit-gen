@@ -85,13 +85,15 @@ export interface Readings {
 }
 
 export type ControlId = "master" | "masterGuard" | "arm" | "armGuard" | "selector" | "range" | "throttle" | "stick" | "pause" | "refit" | "repair"
+  | "wipe" | "lamp" | "visorL" | "visorR"
   | "targetBtn0" | "targetBtn1" | "targetBtn2" | "targetBtn3" | "targetBtn4" | "ownBtn0" | "ownBtn1" | "ownBtn2" | "ownBtn3" | "ownBtn4";
 /** A control's hit area on the 400x300 cockpit. */
 export interface ControlRect {
   id: ControlId; kind: "toggle" | "guard" | "knob" | "lever" | "stick" | "button"; x: number; y: number; w: number; h: number;
   /** Positions of a knob or the lever. */ n?: number;
   /** Lever: screen y of each notch, 0 (STOP, bottom) .. 3 (FULL, top). */ notchY?: number[];
-  /** Stick: its pivot. */ cx?: number; cy?: number;
+  /** Stick: its pivot (the car: the wheel's hub). */ cx?: number; cy?: number;
+  /** The car's column lever: where its ball sits at each notch, 0 .. 3. */ notch?: [number, number][];
 }
 /** How the kit's controls look; the engine animates them there (they are mechanical: they move without power). */
 export interface Controls {
@@ -100,6 +102,10 @@ export interface Controls {
   /** 0 STOP, 1 SLOW, 2 CRUISE, 3 FULL */ throttle?: 0 | 1 | 2 | 3; /** -1..1 */ stick?: number;
   pause?: 0 | 1; refit?: 0 | 1; repair?: 0 | 1;
   /** 0 off, 1 lit, 2 blink; null = follow the switch. */ refitLamp?: 0 | 1 | 2 | null; repairLamp?: 0 | 1 | 2 | null;
+  /** The space car's own. Its key is masterGuard (1 = turned on) and its column lever the throttle; the wheel (stick) turns
+   *  60 degrees each way. wipe: the wipers run (with power) and clear the scuffs they pass; lamp: the headlamps (LAMP pulled);
+   *  visorL, visorR: 1 = down. Other cockpits keep these and show nothing. */
+  wipe?: 0 | 1; lamp?: 0 | 1; visorL?: 0 | 1; visorR?: 0 | 1;
 }
 export interface ScreenRect { id: "radar" | "target" | "ownship" | "weapons"; x: number; y: number; w: number; h: number; round?: boolean }
 
@@ -126,6 +132,10 @@ export interface CockpitEvents {
   wires: { x: number; y: number };
   /** scuff() marked the glass. */
   scuff: { x: number; y: number };
+  /** The car's wipers came back to park after a sweep. */
+  wipe: Record<string, never>;
+  /** The car's headlamps went on or off. */
+  lamps: { on: boolean };
   /** annihilate() began; it ends at full black about `seconds` later. */
   annihilate: { kind: Annihilation; x: number; y: number; seconds: number };
   /** A blast: outside on her hull (seen ahead, size shrinks with distance) or inside the cockpit (outside false: the cockpit
@@ -299,6 +309,8 @@ export interface Cockpit {
   controls(): ControlRect[];
   /** Set how the controls look. */
   setControls(c: Controls): void;
+  /** Where the controls are asked to be (a car comes with her key in, at S, on GUN). */
+  getControls(): Controls;
   /** Where each screen sits (radar is round). */
   screenRects(): ScreenRect[];
   /** True while the boot sequence runs. */

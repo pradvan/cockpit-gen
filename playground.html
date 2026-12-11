@@ -165,7 +165,8 @@ const COND = [["new", "OK"], ["malfunctioning", "Faulty"], ["destroyed", "Dead"]
 // the state of the page (a game would hold these): weapon, looks, fuel, death, fitted, conditions, switches, lamps
 let weapon = "bullet", look = "", fuel = "", death = "", mode = "shoot", fitted = new Set(MODULES);
 const burstLook = {}, cond = {};
-const ctl = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0 };
+const ctl = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, wipe: 0, lamp: 0, visorL: 0, visorR: 0 };
+const CAR_ONLY = new Set(["wipe", "lamp", "visorL", "visorR"]); // the space car's own controls
 const SPAN = { selector: 4, throttle: 4, range: 2 }, caution = Object.fromEntries(CAUTIONS.map((k) => [k, 0]));
 
 // ---------- small builders ----------
@@ -186,7 +187,9 @@ async function paintThumbs() { // each cockpit once, clean and powered, over spa
   for (const k of Object.keys(SHIPS)) { const c = createCockpit({ ship: k, background: "space", seed: 3 }); await c.ready; for (let i = 0; i < 40; i++) c.step();
     const t = document.createElement("canvas"); t.width = 200; t.height = 150; const x = t.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(c.canvas, 0, 0, 200, 150);
     thumbs[k] = t.toDataURL(); cards(); await new Promise((r) => setTimeout(r, 30)); } }
-function pickShip(k) { cp.setShip(k); cp.setModules(Object.fromEntries(MODULES.map((m) => [m, fitted.has(m) ? cond[m] || "new" : null])), true); title(); cards(); }
+function pickShip(k) { cp.setShip(k); cp.setModules(Object.fromEntries(MODULES.map((m) => [m, fitted.has(m) ? cond[m] || "new" : null])), true);
+  if (k === "car") Object.assign(ctl, cp.getControls()); else cp.setControls(ctl); // the car comes with her key in, at S, on GUN
+  title(); cards(); switches(); }
 function title() { const s = SHIPS[cp.ship]; $("name").textContent = s.name;
   $("tags").innerHTML = [s.type.toLowerCase(), s.trim + " trim", s.len + " m", s.door + " door", s.glass + " glass"].map((t) => `<span class="tag">${t}</span>`).join(""); }
 
@@ -251,7 +254,8 @@ function crew(dt) {
 
 // ---------- the panel: switches and lamps ----------
 const SW = [
-  ["master", "Master power", [[1, "On"], [0, "Off"]]], ["masterGuard", "Its guard", [[0, "Shut"], [1, "Lifted"]]],
+  ["master", "Master power", [[1, "On"], [0, "Off"]]], ["masterGuard", "Its guard (the car: the key)", [[0, "Shut"], [1, "Lifted"]]],
+  ["wipe", "Wipers", [[0, "Off"], [1, "On"]]], ["lamp", "Headlamps", [[0, "Off"], [1, "On"]]], ["visorL", "Left visor", [[0, "Up"], [1, "Down"]]], ["visorR", "Right visor", [[0, "Up"], [1, "Down"]]],
   ["arm", "Master arm", [[1, "Armed"], [0, "Safe"]]], ["armGuard", "Its guard", [[0, "Shut"], [1, "Lifted"]]],
   ["selector", "Weapons", [[0, "GUN"], [1, "BEAM"], [2, "MSL"], [3, "ALL"]]], ["range", "Range", [[0, "SHORT"], [1, "LONG"]]],
   ["throttle", "Throttle", [[0, "Stop"], [1, "Slow"], [2, "Cruise"], [3, "Full"]]], ["stick", "Stick", [[-1, "Left"], [0, "Centre"], [1, "Right"]]],
@@ -259,7 +263,7 @@ const SW = [
 ];
 function setCtl(k, v) { ctl[k] = v; cp.setControls({ [k]: v }); if (k === "master") { cp.set({ power: !!v, quick: $("quick").classList.contains("on") }); tog("power", v); $("power").textContent = v ? "Power on" : "Power off"; } switches(); }
 function switches() { const box = $("switches"); box.innerHTML = "";
-  for (const [k, t, vals] of SW) { const r = el("div", "sw"), s = el("span", "seg"); seg(s, vals, (v) => ctl[k] === v, (v) => setCtl(k, v)); r.append(el("span", "", t), s); box.append(r); } }
+  for (const [k, t, vals] of SW) { if (CAR_ONLY.has(k) && cp.ship !== "car") continue; const r = el("div", "sw"), s = el("span", "seg"); seg(s, vals, (v) => ctl[k] === v, (v) => setCtl(k, v)); r.append(el("span", "", t), s); box.append(r); } }
 function lamps() { const box = $("lamps"); box.innerHTML = "";
   for (const k of CAUTIONS) { const b = el("button", "lamp l" + caution[k], k); b.title = ["off: follows her state", "amber", "red"][caution[k]];
     b.onclick = () => { caution[k] = (caution[k] + 1) % 3; cp.setReadings({ caution: { [k]: caution[k] } }); lamps(); }; box.append(b); } }

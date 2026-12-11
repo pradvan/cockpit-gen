@@ -30,14 +30,17 @@ const INK = [8, 10, 12], SHADE = [0, 0, 0, 96];
 const TRIM = 10; // trim width round every pane: two trims meeting make an A-pillar
 // What the live parts show. The approved picture is these defaults; car-live.cjs sets them to draw every frame of a
 // moving part (a needle at each reading, a lamp lit, a caution tile amber or red, a screen dark) for the engine.
-const STATE = { gauge: {}, heading: -0.55, lamp: {}, caution: {}, screens: true };
+const STATE = { gauge: {}, heading: -0.55, lamp: {}, caution: {}, screens: true,
+  toggle: { POWER: 1, WIPE: 0, PAUSE: 0, REFIT: 0, REPAIR: 0 }, knob: 0, key: 1, gear: 1, shift: 1, selector: 0, arm: 0, armGuard: 0, visor: [0, 0], wheel: 0, wipe: 0 };
+// toggle 0 down .. 1 up (0.5: on its way); knob 1 pulled; key 1 turned on; gear and shift: the lever's notch, 0 S C F;
+// selector 0 GUN .. 3 ALL; armGuard 1 lifted; visor 1 down; wheel: radians it is turned (+ clockwise); wipe: radians the arms are up
 const MARK = [1, 2, 3], UNLIT = [5, 12, 6]; // MARK: where a screen's picture goes (car-live finds it); UNLIT: a dark tube
 
 // ---------- pixels ----------
 let B, seed = 1;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const blank = () => new Array(W * H).fill(null);
-const set = (x, y, c) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < W && y < H) B[y * W + x] = c; };
+let set = (x, y, c) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < W && y < H) B[y * W + x] = c; };
 const get = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? B[y * W + x] : null);
 // clean tone: flat bands, a checker seam only in the middle of a step
 const tone = (r, t, x, y) => {
@@ -390,7 +393,9 @@ function screen() {
 // ---------- the sun visors: light leather, the wheel's ivory (owner), hung from the roof on chrome loops and stalks ----------
 function visors() {
   B = blank(); seed = 71;
-  for (const [i, v] of VISORS.entries()) {
+  for (const [i, v0] of VISORS.entries()) {
+    const d = STATE.visor[i], st = d ? (d < 1 ? 0.45 : 1.35) : 1, v = d ? { ...v0, hh: v0.hh * st, y: v0.y - v0.hh + v0.hh * st } : v0; // down, it hangs from the rod: taller, its face to us
+    const shade = (c) => (d === 1 && c ? IVORY[Math.max(1, IVORY.indexOf(c) - 1)] : c); // against the glass it is lit from behind
     const out = i === 0 ? -1 : 1, rod = v.y - v.hh - 1; // the rod runs along the top edge; the hinge is at the outer end
     part(() => { // hinge bracket up into the roof at the outer end, a clip at the inner end
       // the visor is tilted: find its top edge at each end where it really is, so the bracket and clip meet it
@@ -421,16 +426,23 @@ function visors() {
         return true;
       };
       const box = [v.x - v.hw - 10, v.y - v.hh - 14, v.x + v.hw + 10, v.y + v.hh + 14];
-      fill(box, (x, y) => inside(...local(x, y)), (x, y) => {
+      fill(box, (x, y) => inside(...local(x, y)), (x, y) => shade((() => {
         const [u, l] = local(x, y);
         if (!inside(u, l, 1.6)) return IVORY[1]; // the welt binding
         if (l < -v.hh + 3) return IVORY[6]; // the lit top edge
         const tab = l > bottom(u) - 9 && Math.abs(u + v.hw * 0.25) < 17 - (bottom(u) - l) * 0.9; // the pull tab, toward the inner end
         if (tab) return l < bottom(u) - 8 ? IVORY[1] : IVORY[2]; // a darker leather tab, its sewn top edge catching the light
         return l > bottom(u) - 5 ? IVORY[3] : l > 4 ? IVORY[4] : IVORY[5]; // padded leather (owner: the wheel's colour), rounding under
-      });
+      })()));
       fill(box, (x, y) => { const [u, l] = local(x, y); return inside(u, l, 2.6) && !inside(u, l, 3.4); }, (x, y) => ((x + y) % 3 ? IVORY[2] : null)); // stitching inside the binding
       for (let k = 0; k < 8; k++) { const x = v.x - v.hw + 12 + rnd() * (v.hw * 2 - 24), y = v.y - 8 + rnd() * 16; if (get(x, y) && get(x, y) !== IVORY[1]) set(x, y, rnd() < 0.5 ? IVORY[5] : IVORY[2]); } // scuffs
+      if (d === 1 && i === 1) { // the passenger's has a vanity mirror on its face
+        const mx = Math.round(v.x + 6), my = Math.round(v.y + 1);
+        for (let y = my - 6; y <= my + 6; y++) for (let x = mx - 16; x <= mx + 16; x++) { const e = Math.min(x - mx + 16, mx + 16 - x, y - my + 6, my + 6 - y);
+          if ((x === mx - 16 || x === mx + 16) && (y === my - 6 || y === my + 6)) continue;
+          set(x, y, e === 0 ? INK : e === 1 ? (y < my ? CHROME[5] : CHROME[2]) : y < my - 1 ? ROOF[3] : ROOF[2]); }
+        for (let k = 0; k < 6; k++) set(mx - 12 + k, my - 4 + k, [255, 255, 255, 60]); // a glint
+      }
     });
   }
   return B;
@@ -459,9 +471,11 @@ function mirror() {
 }
 
 // ---------- the wheel: a thick ivory rim, a chrome bar across, a hexagon hub, a half horn ring ----------
+const GRIME = new Set(); // the rim's grime as first drawn: turned, the wheel keeps it
 function wheel() { // the v0.1 wheel design, right for a '50s car: thin ivory rim, chrome horn ring, three chrome spokes, a domed hub
   B = blank(); seed = 91;
-  const { x: cx, y: cy, rx, ry, t } = WHEEL;
+  const { x: cx, y: cy, rx, ry, t } = WHEEL, TH = STATE.wheel;
+  const turn = (x, y, dir = 1) => { if (!TH) return [x, y]; const u = (x - cx) / rx, w = (y - cy) / ry, c = Math.cos(TH * dir), sn = Math.sin(TH * dir); return [cx + (u * c - w * sn) * rx, cy + (u * sn + w * c) * ry]; }; // round the rim's ellipse
   const rho = (x, y) => Math.hypot((x - cx) / rx, (y - cy) / ry);
   const dome = (ox, oy, r, C, base = 0.5) => (x, y) => { const dx = (x + 0.5 - ox) / r, dy = (y + 0.5 - oy) / r, q = Math.min(1, Math.hypot(dx, dy)); return tone(C, base + lit(dx, dy) * q * 0.55 + (1 - q) * 0.12, x, y); };
   part(() => { // the column below the hub, in a seafoam shroud
@@ -469,8 +483,9 @@ function wheel() { // the v0.1 wheel design, right for a '50s car: thin ivory ri
   }, { shadow: 0 });
   part(() => {
     // spokes: left, right and down, chrome bars from the hub out to the rim, a little thicker at the hub
-    for (const a of [Math.PI, 0, Math.PI / 2]) {
-      const ux = Math.cos(a), uy = Math.sin(a), reach = (a === Math.PI / 2 ? ry : rx) - t + 1;
+    for (const a of [Math.PI, 0, Math.PI / 2]) { // turned, each spoke runs round the rim's ellipse
+      const e = [Math.cos(a + TH) * rx, Math.sin(a + TH) * ry], el = Math.hypot(...e);
+      const ux = TH ? e[0] / el : Math.cos(a), uy = TH ? e[1] / el : Math.sin(a), reach = (TH ? el : a === Math.PI / 2 ? ry : rx) - t + 1;
       fill([cx - rx, cy - ry, cx + rx, cy + ry], (x, y) => {
         const dx = x + 0.5 - cx, dy = y + 0.5 - cy, along = dx * ux + dy * uy, across = -dx * uy + dy * ux;
         return along > 10 && along < reach && Math.abs(across) <= 2.6 + Math.max(0, 1 - along / 30) * 2;
@@ -485,19 +500,20 @@ function wheel() { // the v0.1 wheel design, right for a '50s car: thin ivory ri
     // the hub: a chrome dome, a turquoise enamel badge on it, one glint
     fill([cx - 15, cy - 14, cx + 15, cy + 14], (x, y) => ((x + 0.5 - cx) / 14) ** 2 + ((y + 0.5 - cy) / 13) ** 2 <= 1, dome(cx, cy, 14, CHROME, 0.55));
     fill([cx - 8, cy - 8, cx + 8, cy + 8], (x, y) => ((x + 0.5 - cx) / 7.5) ** 2 + ((y + 0.5 - cy) / 7) ** 2 <= 1, dome(cx, cy, 7.5, TURQ, 0.5));
-    set(cx - 3, cy - 3, TURQ[5]); set(cx - 2, cy - 3, TURQ[5]); set(cx - 3, cy - 2, TURQ[5]); set(cx + 4, cy + 3, TURQ[1]); // glint, and a chip
+    set(cx - 3, cy - 3, TURQ[5]); set(cx - 2, cy - 3, TURQ[5]); set(cx - 3, cy - 2, TURQ[5]); set(...turn(cx + 4, cy + 3), TURQ[1]); // glint, and a chip (it turns with the wheel)
   }, { shadow: 3 });
   part(() => { // the rim, lit from the top left; worn bright where the hands go, grubby at the bottom
     fill([cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1], (x, y) => { const p = rho(x, y); return p <= 1 && p >= 1 - t / rx; }, (x, y) => {
       const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, p = Math.hypot(dx, dy) || 1, u = ((p - (1 - t / rx)) / (t / rx)) * 2 - 1;
       let v = 0.55 + lit(dx / p, dy / p) * u * 0.5 + (1 - Math.abs(u)) * 0.15;
-      const a = Math.atan2(dy, dx);
+      const a = TH ? ((Math.atan2(dy, dx) - TH + Math.PI * 3) % (Math.PI * 2)) - Math.PI : Math.atan2(dy, dx); // round the wheel
       if (Math.abs(a + 2.3) < 0.25 || Math.abs(a + 0.85) < 0.25) v += 0.12; // ten and two
-      if (dy > 0.8 && rnd() < 0.08) return IVORY[2]; // grime where nobody holds it
+      if (!TH) { if (dy > 0.8 && rnd() < 0.08) { GRIME.add(y * W + x); return IVORY[2]; } } // grime where nobody holds it
+      else { const [gx, gy] = turn(x + 0.5, y + 0.5, -1); if (GRIME.has(Math.floor(gy) * W + Math.floor(gx))) return IVORY[2]; } // the same grime, turned
       return tone(IVORY, v, x, y);
     });
     for (let a = 0; a < Math.PI; a += Math.PI / 16) { // finger grips along the inside, underneath
-      const x = cx + Math.cos(a) * (rx - t + 1), y = cy + Math.sin(a) * (ry - t + 1);
+      const x = cx + Math.cos(a + TH) * (rx - t + 1), y = cy + Math.sin(a + TH) * (ry - t + 1);
       if (Math.sin(a) > 0.3) set(x, y, IVORY[2]);
     }
   }, { shadow: 3 });
@@ -627,13 +643,20 @@ const WIPERS = [{ x: 160, y: 203 }, { x: 287, y: 203 }]; // the pivots, on the c
 function wipers() { // sized to the glass (owner: the first ones were too small): a long blade on a stout arm
   B = blank(); seed = 131;
   for (const w of WIPERS) part(() => {
+    const th = STATE.wipe, keep = set; // running, each arm swings up about its pivot
+    if (th) set = (x, y, c) => { const dx = x - w.x, dy = y - w.y; keep(w.x + dx * Math.cos(th) + dy * Math.sin(th), w.y - dx * Math.sin(th) + dy * Math.cos(th), c); };
+    try { wiper(w); } finally { set = keep; }
+  });
+  return B;
+}
+function wiper(w) {
+  {
     const mx = w.x + 60, my = w.y - 13; // where the arm meets the blade
     for (let t = 0; t <= 1; t += 0.005) { const x = w.x + (mx - w.x) * t, y = w.y + (my - w.y) * t; set(x, y - 1, CHROME[6]); set(x, y, CHROME[4]); set(x, y + 1, CHROME[2]); } // the arm
     for (let d = -48; d <= 48; d += 0.5) { const x = mx + d, y = my - 2 - d * 0.06; set(x, y, CHROME[d < 0 ? 6 : 5]); set(x, y + 1, CHROME[3]); set(x, y + 2, STEEL[0]); set(x, y + 3, STEEL[0]); } // the blade: a chrome spine over the rubber
-    fill([mx - 3, my - 4, mx + 3, my + 2], inBox(mx, my - 1, 3, 2.5, 1), (x, y) => (y < my - 1 ? CHROME[6] : CHROME[3])); // the clip that holds the blade
+    for (let y = my - 4; y <= my + 2; y++) for (let x = mx - 3; x <= mx + 3; x++) if (inBox(mx, my - 1, 3, 2.5, 1)(x + 0.5, y + 0.5)) set(x, y, y < my - 1 ? CHROME[6] : CHROME[3]); // the clip that holds the blade
     fill([w.x - 4, w.y - 4, w.x + 4, w.y + 4], disc(w.x, w.y, 3.6), (x, y) => (y < w.y ? CHROME[6] : CHROME[3])); // the pivot
-  });
-  return B;
+  }
 }
 
 // ---------- the small controls: toggle switches for power and the wipers, the lamp's pull knob, the key in its switch ----------
@@ -644,17 +667,20 @@ function controls() {
   B = blank(); seed = 151;
   for (const [label, kx, kind] of SWITCHES) {
     part(() => {
-      if (kind === "knob") { // a pull knob: an ivory button in a chrome collar
-        fill([kx - 4, KNOB_Y - 4, kx + 4, KNOB_Y + 4], disc(kx, KNOB_Y, 3.2), (x, y) => {
-          const d = Math.hypot(x + 0.5 - kx, y + 0.5 - KNOB_Y);
-          if (d > 2.1) return y < KNOB_Y ? CHROME[5] : CHROME[2];
-          return x + y < kx + KNOB_Y - 1 ? IVORY[6] : IVORY[4];
+      if (kind === "knob") { // a pull knob: an ivory button in a chrome collar; pulled, it stands out on a chrome stem
+        const ky = KNOB_Y - (STATE.knob ? 2 : 0);
+        if (STATE.knob) for (let y = ky + 2; y <= KNOB_Y + 2; y++) for (let x = kx - 1; x <= kx; x++) set(x, y, x < kx ? CHROME[6] : CHROME[3]);
+        fill([kx - 4, ky - 4, kx + 4, ky + 4], disc(kx, ky, 3.2), (x, y) => {
+          const d = Math.hypot(x + 0.5 - kx, y + 0.5 - ky);
+          if (d > 2.1) return y < ky ? CHROME[5] : CHROME[2];
+          return x + y < kx + ky - 1 ? IVORY[6] : IVORY[4];
         });
         return;
       }
-      // a toggle: a chrome nut on the panel and a bat lever, thrown up for on, down for off
+      // a toggle: a chrome nut on the panel and a bat lever, thrown up for on, down for off (half way: end on, a stub)
       fill([kx - 4, KNOB_Y - 3, kx + 4, KNOB_Y + 3], disc(kx, KNOB_Y, 3), (x, y) => (y < KNOB_Y ? CHROME[4] : CHROME[2]));
-      const up = kind === "on" ? -1 : 1;
+      const v = STATE.toggle[label], up = v > 0.5 ? -1 : 1;
+      if (v > 0 && v < 1) { for (const dx of [-1, 0]) { set(kx + dx, KNOB_Y - 1, CHROME[6]); set(kx + dx, KNOB_Y, CHROME[5]); } return; }
       for (let k = 0; k <= 4; k++) for (const dx of [-1, 0]) set(kx + dx, KNOB_Y - 1 + (up < 0 ? -k : k + 1), dx < 0 ? CHROME[6] : k === 4 ? CHROME[5] : CHROME[up < 0 ? 5 : 3]);
     });
     text(label, Math.round(kx - textW(label) / 2), KNOB_Y - 11, INK);
@@ -663,12 +689,14 @@ function controls() {
   part(() => { // the throttle quadrant: the gear lever's four notches (the kit's 0 S C F) on an ivory plate, a red mark at the one in use
     const qx = 166, qy = 241;
     fill([qx, qy, qx + 21, qy + 8], inBox(qx + 10.5, qy + 4, 10.5, 4, 1.5), (x, y) => (y < qy + 2 ? IVORY[6] : IVORY[5]));
-    ["0", "S", "C", "F"].forEach((t, i) => text(t, qx + 2 + i * 5, qy + 2, i === 1 ? RED[3] : INK));
+    ["0", "S", "C", "F"].forEach((t, i) => text(t, qx + 2 + i * 5, qy + 2, i === STATE.gear ? RED[3] : INK));
   });
   part(() => { // the ignition switch, the key in it, and a cherry red fob hanging off the key
     const { x: kx, y: ky } = KEY;
     fill([kx - 4, ky - 4, kx + 4, ky + 4], disc(kx, ky, 3.4), (x, y) => (y < ky ? CHROME[5] : CHROME[3]));
-    for (let y = ky - 2; y <= ky + 2; y++) for (let x = kx - 1; x <= kx; x++) set(x, y, y < ky ? CHROME[6] : CHROME[4]); // the key's bow, edge on
+    if (STATE.key === 1) for (let y = ky - 2; y <= ky + 2; y++) for (let x = kx - 1; x <= kx; x++) set(x, y, y < ky ? CHROME[6] : CHROME[4]); // the key's bow, edge on: turned to ON
+    else if (STATE.key) for (let k = -2; k <= 2; k++) { set(kx + k - 1, ky - k - 1, CHROME[6]); set(kx + k, ky - k - 1, CHROME[4]); set(kx + k, ky - k, CHROME[4]); } // turning
+    else for (let x = kx - 3; x <= kx + 2; x++) for (let y = ky - 1; y <= ky; y++) set(x, y, y < ky ? CHROME[6] : CHROME[4]); // off: the bow lies flat
     set(kx - 1, ky + 3, CHROME[2]); set(kx, ky + 4, CHROME[4]); set(kx, ky + 5, CHROME[2]); set(kx + 1, ky + 6, CHROME[4]); // the chain
     for (let y = ky + 7; y <= ky + 13; y++) for (let x = kx - 1; x <= kx + 3; x++) {
       if ((y === ky + 7 || y === ky + 13) && (x === kx - 1 || x === kx + 3)) continue; // clipped corners
@@ -680,11 +708,12 @@ function controls() {
 }
 
 // ---------- the column shifter: a chrome lever off the steering column, an ivory ball on its end, behind the wheel ----------
-const SHIFT = { from: [150, 240], to: [194, 203], r: 4.6 };
+const SHIFT = { from: [150, 240], to: [194, 203], r: 4.6, step: 0.13 }; // to: the ball at S; step: radians from notch to notch
 function shifter() {
   B = blank(); seed = 141;
   part(() => {
-    const [ax, ay] = SHIFT.from, [bx, by] = SHIFT.to, r = SHIFT.r;
+    const [ax, ay] = SHIFT.from, r = SHIFT.r, k = STATE.shift - 1, R0 = Math.hypot(SHIFT.to[0] - ax, SHIFT.to[1] - ay), a0 = Math.atan2(SHIFT.to[1] - ay, SHIFT.to[0] - ax);
+    const [bx, by] = k ? [ax + Math.cos(a0 + k * SHIFT.step) * R0, ay + Math.sin(a0 + k * SHIFT.step) * R0] : SHIFT.to; // a notch a step round the column
     for (let t = 0; t <= 1; t += 0.01) { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; set(x, y - 1, CHROME[6]); set(x, y, CHROME[4]); set(x, y + 1, CHROME[2]); }
     fill([bx - r - 1, by - r - 1, bx + r + 1, by + r + 1], disc(bx, by, r), (x, y) => { const dx = (x + 0.5 - bx) / r, dy = (y + 0.5 - by) / r; return tone(IVORY, 0.62 + lit(dx, dy) * 0.45, x, y); });
     set(bx - 2, by - 2, IVORY[6]);
@@ -761,6 +790,7 @@ function scopes() {
 
 // ---------- the weapons set: where the '51 has its radio. A slot window and three ready lamps, the selector knob, the guarded arm switch ----------
 const WEAPONS = { x0: 367, x1: 405, y0: 222, y1: 272 };
+const SELECTOR = [[[5, -4], [4, -3]], [[6, -1], [5, -1]], [[6, 2], [5, 1]], [[4, 5], [3, 4]]]; // the pointer's two pixels at GUN, BEAM, MSL, ALL
 function weapons() {
   B = blank(); seed = 201;
   const { x0, x1, y0, y1 } = WEAPONS;
@@ -770,11 +800,14 @@ function weapons() {
     ["gun", "beam", "msl"].forEach((id, i) => jewel(x0 + 26 + i * 4, y0 + 5, "g", 2, id)); // gun, beam, missile ready
     const kx = x0 + 9, ky = y0 + 25; // the selector, a radio knob
     ring(kx, ky, 2.5, 6, CHROME); fill([kx - 3, ky - 3, kx + 3, ky + 3], disc(kx, ky, 2.5), (x, y) => (x + y < kx + ky ? IVORY[6] : IVORY[4]));
-    set(kx + 5, ky - 4, RED[3]); set(kx + 4, ky - 3, RED[3]); // its pointer, at GUN
+    for (const [dx, dy] of SELECTOR[STATE.selector]) set(kx + dx, ky + dy, RED[3]); // its pointer, at GUN (BEAM, MSL, ALL round from it)
     ["GUN", "BEAM", "MSL", "ALL"].forEach((t, i) => text(t, x0 + 19, y0 + 14 + i * 6, INK));
     const ay = y1 - 8; // the arm switch under a red guard, its lamp, its name
-    toggle(x0 + 8, ay + 1, false);
-    for (let y = ay - 5; y <= ay - 2; y++) for (let x = x0 + 4; x <= x0 + 12; x++) set(x, y, y === ay - 5 ? RED[4] : x === x0 + 4 ? RED[4] : RED[y === ay - 2 ? 2 : 3]); // the guard, down over it
+    if (STATE.arm > 0 && STATE.arm < 1) { set(x0 + 7, ay, CHROME[6]); set(x0 + 8, ay, CHROME[5]); fill([x0 + 5, ay - 1, x0 + 11, ay + 3], disc(x0 + 8, ay + 1, 2.4), (x, y) => (y < ay + 1 ? CHROME[4] : CHROME[2])); } // on its way
+    else toggle(x0 + 8, ay + 1, STATE.arm === 1);
+    if (!STATE.armGuard) for (let y = ay - 5; y <= ay - 2; y++) for (let x = x0 + 4; x <= x0 + 12; x++) set(x, y, y === ay - 5 ? RED[4] : x === x0 + 4 ? RED[4] : RED[y === ay - 2 ? 2 : 3]); // the guard, down over it
+    else { const top = STATE.armGuard < 1 ? ay - 8 : ay - 10; for (let y = top; y <= top + (STATE.armGuard < 1 ? 2 : 1); y++) for (let x = x0 + 4; x <= x0 + 12; x++) set(x, y, y === top ? RED[4] : RED[2]); // lifted: edge on, above the switch
+      for (let y = top + 2; y <= ay - 5; y++) { set(x0 + 4, y, CHROME[3]); set(x0 + 12, y, CHROME[3]); } } // its hinge arms
     jewel(x0 + 16, ay - 1, "r", 3, "arm"); text("ARM", x0 + 23, ay - 2, INK);
     set(x1 - 4, y1 - 4, CHROME[6]); set(x0 + 3, y1 - 4, CHROME[6]);
   });
@@ -859,8 +892,9 @@ async function main(OUT) {
   sx.fillStyle = "#101214"; sx.fillRect(0, 0, sheet.width, sheet.height); sx.imageSmoothingEnabled = false;
   stages.forEach(([, b], i) => sx.drawImage(toCanvas(b, 2), 8 + (i % 3) * (W * 2 + 8), 8 + ((i / 3) | 0) * (H * 2 + 8)));
   fs.writeFileSync(path.join(dir, "stages.png"), sheet.toBuffer("image/png"));
-  const DRAW = { scopes, weapons, controls, pod, gauges, screen, caution };
-  require("./car-live.cjs").write(L, field.map((f) => (f.d < 0 ? 1 : 0)), path.join(dir, "engine"), { STATE, MARK, CAUTIONS, render: (n) => DRAW[n]() }); // the car as the engine's cockpit
+  const DRAW = { scopes, weapons, controls, pod, gauges, screen, caution, visors, shifter, wheel, wipers };
+  require("./car-live.cjs").write(L, field.map((f) => (f.d < 0 ? 1 : 0)), path.join(dir, "engine"),
+    { STATE, MARK, CAUTIONS, SWITCHES, KNOB_Y, KEY, WEAPONS, SHIFT, WHEEL, VISORS, SCREEN, WIPERS, render: (n) => DRAW[n]() }); // the car as the engine's cockpit
   console.log("car pieces:", Object.keys(L).join(", "), "->", dir);
 }
 

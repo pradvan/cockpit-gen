@@ -195,3 +195,67 @@ test("a beaten car's instruments save and load", async () => {
   assert.deepEqual(d.state.instruments, c.state.instruments);
   assert.ok(c.state.instruments.some((i) => i.level > 0));
 });
+
+// ---------- phase 3: the controls and the car's own functions ----------
+const CAR_CONTROLS = ["arm", "armGuard", "lamp", "master", "masterGuard", "pause", "range", "refit", "repair", "selector", "stick", "throttle", "visorL", "visorR", "wipe"];
+
+test("the car's controls: all there, in the box, on the console, apart (the wheel aside)", async () => {
+  const c = await make({ width: 480 }), cs = c.controls();
+  assert.deepEqual(cs.map((r) => r.id).sort(), CAR_CONTROLS);
+  for (const r of cs) {
+    assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 400 && r.y + r.h <= 300 && r.w > 0 && r.h > 0, r.id + " in the box");
+    assert.equal(c.at(r.x + (r.w >> 1), r.y + (r.h >> 1)), "console", r.id + " is not on the glass");
+  }
+  const small = cs.filter((r) => r.id !== "stick");
+  for (const a of small) for (const b of small) if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, a.id + " and " + b.id + " overlap");
+  const lever = cs.find((r) => r.id === "throttle"); assert.equal(lever.notch.length, 4);
+  assert.deepEqual(c.getControls().masterGuard, 1, "she comes with her key in"); assert.equal(c.getControls().throttle, 1); assert.equal(c.getControls().selector, 0);
+});
+
+test("each control moves its own part", async () => {
+  const a = await make({ width: 480 }); approved(a); toSweep(a);
+  const set = { master: 0, masterGuard: 0, wipe: 1, lamp: 1, pause: 1, refit: 1, repair: 1, selector: 2, arm: 1, armGuard: 1, throttle: 3, stick: 1, visorL: 1, visorR: 1 };
+  for (const r of a.controls()) {
+    if (!(r.id in set)) continue;
+    const b = await make({ width: 480 }); approved(b); b.setControls({ [r.id]: set[r.id], ...(r.id === "arm" ? { armGuard: 1 } : {}) }); toSweep(b);
+    assert.ok(differ(box(a, r.x, r.y, r.w, r.h), box(b, r.x, r.y, r.w, r.h)) > 0, r.id + " moved");
+  }
+});
+
+test("the wheel turns 60 degrees each way, and the lever's red letter follows it", async () => {
+  const shots = [];
+  for (const stick of [-1, 0, 1]) { const c = await make({ width: 480 }); approved(c); c.setControls({ stick }); toSweep(c); shots.push(carBox(c, 73, 165, 150, 136)); }
+  assert.ok(differ(shots[0], shots[1]) > 400 && differ(shots[2], shots[1]) > 400 && differ(shots[0], shots[2]) > 400);
+  const g = await make({ width: 480 }); approved(g); g.setControls({ throttle: 3, stick: 0 }); toSweep(g);
+  const F = carBox(g, 183, 243, 3, 5), S = carBox(g, 173, 243, 3, 5), red = (d) => { for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 80) return true; return false; };
+  assert.ok(red(F) && !red(S), "F is red, S is not");
+});
+
+test("the wipers run with power, park, and take the scuffs under their sweep (not the door's)", async () => {
+  const inArc = [130, 160], onDoor = [-20, 150];
+  const run = async (scuffs, wipe) => { const c = await make({ width: 480 }); approved(c); toSweep(c); let wiped = 0; c.on("wipe", () => wiped++);
+    for (const [x, y] of scuffs) assert.ok(c.scuff(x, y)); if (wipe) c.setControls({ wipe: 1 }); steps(c, 2); c.setControls({ wipe: 0 }); steps(c, 76); return { c, wiped }; }; // one sweep, then park
+  const A = await run([inArc, onDoor], true), C = await run([inArc, onDoor], false), N = await run([], true);
+  const at = (c, [x, y]) => box(c, x - 2, y - 2, 5, 5);
+  assert.equal(A.wiped, 1, "one sweep, then park");
+  assert.ok(differ(at(C.c, inArc), at(N.c, inArc)) > 0, "a scuff shows where the blade goes");
+  assert.equal(differ(at(A.c, inArc), at(N.c, inArc)), 0, "the blade took it");
+  assert.equal(differ(at(A.c, onDoor), at(C.c, onDoor)), 0, "the door's scuff is not touched");
+  const off = await make({ width: 480 }); approved(off); toSweep(off); off.set({ power: false }); off.setControls({ wipe: 1 }); steps(off, 30);
+  const still = await make({ width: 480 }); approved(still); toSweep(still); still.set({ power: false }); steps(still, 30);
+  assert.equal(differ(carBox(off, 140, 100, 200, 110), carBox(still, 140, 100, 200, 110)), 0, "no power, no wipers");
+});
+
+test("LAMP pulled lights the headlamps (with power); a lamps event says so", async () => {
+  const a = await make({ width: 480 }); approved(a); toSweep(a);
+  const b = await make({ width: 480 }); approved(b); const seen = []; b.on("lamps", (d) => seen.push(d.on)); b.setControls({ lamp: 1 }); toSweep(b);
+  assert.ok(differ(carBox(a, 150, 110, 180, 60), carBox(b, 150, 110, 180, 60)) > 100, "beams ahead");
+  b.setControls({ lamp: 0 }); steps(b, 10); assert.deepEqual(seen, [true, false]);
+});
+
+test("a ship keeps the car's controls and shows nothing for them", async () => {
+  const mk = async () => { const c = createCockpit({ env, seed: 42, ship: "cockpit1" }); await c.ready; return c; };
+  const a = await mk(), b = await mk(); b.setControls({ wipe: 1, lamp: 1, visorL: 1, visorR: 1 }); steps(a, 60); steps(b, 60);
+  assert.equal(differ(rgba(a.canvas), rgba(b.canvas)), 0);
+  assert.equal(b.getControls().visorL, 1);
+});

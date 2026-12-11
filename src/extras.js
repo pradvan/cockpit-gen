@@ -142,6 +142,8 @@ export function createExtras(K) {
     get jolt() { return [X.jx, X.jy]; },
     /** A new ship: measure its mounts and rail again; drop what was on the old glass. */
     reship() { X.mounts = null; X.rail = null; X.ticks = []; X.edgeLvl = -1; },
+    /** Wipe away the scuffs where gone(x, y) (the car's wipers passing over them); how many went. */
+    wipe(gone) { const n = X.ticks.length; X.ticks = X.ticks.filter((t) => !gone(t.x, t.y)); return n - X.ticks.length; },
     clear() { X.ticks = []; X.muz = [0, 0]; X.hurt = 0; X.recoil = 0; X.jx = X.jy = 0; },
     recoil(a = 3) { if (!K.calm()) X.recoil = Math.max(X.recoil, +a || 0); },
     hurt(a = 16) { X.hurt = Math.max(X.hurt, +a || 0); },
