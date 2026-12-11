@@ -210,11 +210,19 @@ test("the car's controls: all there, in the box, on the console, apart (the whee
   for (const a of small) for (const b of small) if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, a.id + " and " + b.id + " overlap");
   const lever = cs.find((r) => r.id === "throttle"); assert.equal(lever.notch.length, 4);
   assert.deepEqual(c.getControls().masterGuard, 1, "she comes with her key in"); assert.equal(c.getControls().throttle, 1); assert.equal(c.getControls().selector, 0);
+  assert.deepEqual([c.getControls().visorL, c.getControls().visorR], [1, 1], "her visors down, as drawn");
+});
+
+test("a visor folds up on its own side and leaves the other as drawn", async () => {
+  const a = await make({ width: 480 }); approved(a); toSweep(a);
+  const b = await make({ width: 480 }); approved(b); b.setControls({ visorL: 0 }); toSweep(b);
+  assert.ok(differ(carBox(a, 40, 0, 150, 50), carBox(b, 40, 0, 150, 50)) > 500, "the driver's folded up");
+  assert.equal(differ(carBox(a, 290, 0, 150, 60), carBox(b, 290, 0, 150, 60)), 0, "the passenger's as drawn");
 });
 
 test("each control moves its own part", async () => {
   const a = await make({ width: 480 }); approved(a); toSweep(a);
-  const set = { master: 0, masterGuard: 0, wipe: 1, lamp: 1, pause: 1, refit: 1, repair: 1, selector: 2, arm: 1, armGuard: 1, throttle: 3, stick: 1, visorL: 1, visorR: 1 };
+  const set = { master: 0, masterGuard: 0, wipe: 1, lamp: 1, pause: 1, refit: 1, repair: 1, selector: 2, arm: 1, armGuard: 1, throttle: 3, stick: 1, visorL: 0, visorR: 0 };
   for (const r of a.controls()) {
     if (!(r.id in set)) continue;
     const b = await make({ width: 480 }); approved(b); b.setControls({ [r.id]: set[r.id], ...(r.id === "arm" ? { armGuard: 1 } : {}) }); toSweep(b);

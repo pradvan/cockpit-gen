@@ -1317,7 +1317,7 @@ export function createCockpit(o = {}) {
   function stepControls() {
     for (const k of ["masterGuard", "armGuard"]) CA[k] = toward(CA[k], CT[k], 1 / 6); // a guard swings over six frames
     for (const k of ["master", "arm", "pause", "refit", "repair", "wipe", "lamp"]) CA[k] = toward(CA[k], CT[k], 1 / 3); // a toggle throws in three
-    for (const k of ["visorL", "visorR"]) CA[k] = toward(CA[k], CT[k], 1 / 8); // a visor swings down in eight
+    for (const k of ["visorL", "visorR"]) CA[k] = toward(CA[k], CT[k], 1 / 8); // a visor swings in eight
     if ((WIPE.t > 0 || CA.wipe > 0.5) && online()) { WIPE.t += 1 / 36; if (WIPE.t >= 2) { WIPE.t = CA.wipe > 0.5 ? WIPE.t - 2 : 0; emit("wipe", {}); } wipeScuffs(); } // up and back in 1.2 s, then park
     if ((CA.lamp > 0.5) !== WIPE.lamps) { WIPE.lamps = CA.lamp > 0.5; emit("lamps", { on: WIPE.lamps }); }
     for (const k of ["selector", "range"]) CA[k] = toward(CA[k], CT[k], 1 / 4); // a knob clicks round
@@ -1605,7 +1605,7 @@ export function createCockpit(o = {}) {
     controls() { return KB ? KB.ctl.map((c) => ({ ...c, ...(c.notchY ? { notchY: c.notchY.slice() } : {}) })) : []; },
     /** How the controls look (the engine animates them there): master, masterGuard, arm, armGuard, pause, refit, repair 0/1; selector 0..3; range 0/1; throttle 0..3; stick -1..1; refitLamp, repairLamp 0 off, 1 lit, 2 blink (null = follow the switch). */
     setControls(p) { setControls(p); },
-    /** Where the controls are asked to be (a fresh car comes with her key in, at S, on GUN). */
+    /** Where the controls are asked to be (a fresh car comes with her key in, at S, on GUN, her visors down). */
     getControls() { const o = {}; for (const k of Object.keys(CT_RANGE)) if (CT[k] != null) o[k] = CT[k]; return o; },
     /** Where each screen sits, [{ id, x, y, w, h, round? }]; painters given to setScreens draw at that size, 1:1. */
     screenRects() { return KB ? KB.scr.map((r) => ({ ...r })) : []; },

@@ -104,7 +104,7 @@ export interface Controls {
   /** 0 off, 1 lit, 2 blink; null = follow the switch. */ refitLamp?: 0 | 1 | 2 | null; repairLamp?: 0 | 1 | 2 | null;
   /** The space car's own. Its key is masterGuard (1 = turned on) and its column lever the throttle; the wheel (stick) turns
    *  60 degrees each way. wipe: the wipers run (with power) and clear the scuffs they pass; lamp: the headlamps (LAMP pulled);
-   *  visorL, visorR: 1 = down. Other cockpits keep these and show nothing. */
+   *  visorL, visorR: 1 = down (as she is drawn, how she comes), 0 = folded up to the roof. Other cockpits keep these and show nothing. */
   wipe?: 0 | 1; lamp?: 0 | 1; visorL?: 0 | 1; visorR?: 0 | 1;
 }
 export interface ScreenRect { id: "radar" | "target" | "ownship" | "weapons"; x: number; y: number; w: number; h: number; round?: boolean }
@@ -309,7 +309,7 @@ export interface Cockpit {
   controls(): ControlRect[];
   /** Set how the controls look. */
   setControls(c: Controls): void;
-  /** Where the controls are asked to be (a car comes with her key in, at S, on GUN). */
+  /** Where the controls are asked to be (a car comes with her key in, at S, on GUN, her visors down). */
   getControls(): Controls;
   /** Where each screen sits (radar is round). */
   screenRects(): ScreenRect[];

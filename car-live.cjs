@@ -149,7 +149,7 @@ function elements(C) {
   return [...g, nav, ...lamps, ...tiles, ...sw, ...ctl, ...top];
 }
 /** Approved frame of each part: where car.cjs's defaults draw it. */
-const APPROVED = { rpm: 31, fuel: 35, cooling: 21, power: 40, "switch-master": 2, key: 2, gear: 1, shifter: 4, wheel: (WHEEL_N - 1) / 2 };
+const APPROVED = { rpm: 31, fuel: 35, cooling: 21, power: 40, "switch-master": 2, key: 2, gear: 1, shifter: 4, wheel: (WHEEL_N - 1) / 2, "visor-left": 2, "visor-right": 2 };
 const SCREENS = [["radar", "radar", "screen"], ["target", "target", "scopes"], ["ownship", "ownship", "scopes"], ["weapons", "weapons", "weapons"]]; // id, slot, piece
 
 /** Where each control is clicked, in the car's 480 coordinates (the kit moves them into the box). */
@@ -182,9 +182,10 @@ function live(L, C) {
   const els = elements(C).map((e) => {
     const R = Array.from({ length: e.n }, (_, k) => render(e.piece, (St) => e.set(St, k)));
     if (e.layer) { // the visors, the wheel and the lever stand in front of the rest; the wipers are outside: each the whole piece
-      const other = e.piece === "visors" ? render("visors", (St) => e.set(St, 0)) : null; // a visor: only the side that moves
+      const other = e.piece === "visors" ? render("visors", (St) => e.set(St, 2)) : null; // a visor: only the side that moves
       const mine = (i) => R.some((b) => b[i]) && (!other || R.some((b) => !same(b[i], other[i])) || (e.id === "visor-left" ? i % W < W / 2 : i % W >= W / 2));
-      R.forEach((b) => { for (let i = 0; i < W * H; i++) if (!mine(i)) b[i] = null; });
+      const keepPx = Array.from({ length: W * H }, (_, i) => mine(i)); // decided before any frame is cleared
+      R.forEach((b) => { for (let i = 0; i < W * H; i++) if (!keepPx[i]) b[i] = null; });
     }
     let x0 = W, y0 = H, x1 = -1, y1 = -1; const vary = [];
     for (let i = 0; i < W * H; i++) if (e.layer ? R.some((b) => b[i]) : R.some((b) => !same(b[i], R[0][i]))) { vary.push(i); const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -226,7 +227,7 @@ function live(L, C) {
   const lid = lidPix.length ? { x: lx0, y: ly0, w: lx1 - lx0 + 1, h: ly1 - ly0 + 1 } : { x: 0, y: 0, w: 1, h: 1 }; // (nothing over them: one clear pixel)
   const lidOf = (off) => { const o = new Array(lid.w * lid.h).fill(null); for (const i of lidPix) o[(((i / W) | 0) - lid.y) * lid.w + (i % W) - lid.x] = lidAt(i, off); return o; };
   const json = { frames: els.map((e) => ({ id: e.id, ...(e.slot ? { slot: e.slot } : {}), key: e.key, x: e.x, y: e.y, w: e.w, h: e.h, n: e.n, sy: e.sy, ...(e.h0 != null ? { h0: e.h0 } : {}), ...(e.layer ? { layer: e.layer } : {}) })),
-    screens: scr.map(({ id, slot, x, y, w, h, mask }) => ({ id, slot, x, y, w, h, mask })), lid, controls: controls(C, els), defaults: { masterGuard: 1, selector: 0, throttle: 1 },
+    screens: scr.map(({ id, slot, x, y, w, h, mask }) => ({ id, slot, x, y, w, h, mask })), lid, controls: controls(C, els), defaults: { masterGuard: 1, selector: 0, throttle: 1, visorL: 1, visorR: 1 },
     wipers: { pivots: C.WIPERS.map((w) => [w.x - (OX - CO), w.y]), max: WIPE_MAX, reach: [18, 110], drop: 14 } }; // pivots in the box; a blade runs reach[0]..reach[1] out from its pivot, drop above it parked
   const out = { base: [baseOf(false), baseOf(true)], sheet: [sheet(false), sheet(true)], sheetW, sheetH, lid: [lidOf(false), lidOf(true)], json, els, scr };
   // the proof: the base, the frames at the approved readings, the approved pictures in the screens and the lid make the approved front

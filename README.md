@@ -81,7 +81,7 @@ ship's, and a game's screen painters get her screen sizes. Her controls are the 
 | `pause`, `refit`, `repair` | the toggles in the switch row, with their lamps |
 | `wipe` | the wipers: they sweep (with power) and clear the scuffs they pass; event `wipe` |
 | `lamp` | the LAMP knob pulled: the headlamps' beams ahead; event `lamps` |
-| `visorL`, `visorR` | the sun visors, down |
+| `visorL`, `visorR` | the sun visors: 1 down (as she is drawn, how she comes), 0 folded up to the roof |
 
 Readings add `fuel` (the FUEL gauge) and `lamps.mining` (the MINE lamp). `getControls()` says where the controls are.
 Other cockpits keep the car's controls and show nothing for them.

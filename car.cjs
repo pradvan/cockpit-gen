@@ -31,9 +31,9 @@ const TRIM = 10; // trim width round every pane: two trims meeting make an A-pil
 // What the live parts show. The approved picture is these defaults; car-live.cjs sets them to draw every frame of a
 // moving part (a needle at each reading, a lamp lit, a caution tile amber or red, a screen dark) for the engine.
 const STATE = { gauge: {}, heading: -0.55, lamp: {}, caution: {}, screens: true,
-  toggle: { POWER: 1, WIPE: 0, PAUSE: 0, REFIT: 0, REPAIR: 0 }, knob: 0, key: 1, gear: 1, shift: 1, selector: 0, arm: 0, armGuard: 0, visor: [0, 0], wheel: 0, wipe: 0 };
+  toggle: { POWER: 1, WIPE: 0, PAUSE: 0, REFIT: 0, REPAIR: 0 }, knob: 0, key: 1, gear: 1, shift: 1, selector: 0, arm: 0, armGuard: 0, visor: [1, 1], wheel: 0, wipe: 0 };
 // toggle 0 down .. 1 up (0.5: on its way); knob 1 pulled; key 1 turned on; gear and shift: the lever's notch, 0 S C F;
-// selector 0 GUN .. 3 ALL; armGuard 1 lifted; visor 1 down; wheel: radians it is turned (+ clockwise); wipe: radians the arms are up
+// selector 0 GUN .. 3 ALL; armGuard 1 lifted; visor 1 down (as drawn), 0 folded up to the roof; wheel: radians it is turned (+ clockwise); wipe: radians the arms are up
 const MARK = [1, 2, 3], UNLIT = [5, 12, 6]; // MARK: where a screen's picture goes (car-live finds it); UNLIT: a dark tube
 
 // ---------- pixels ----------
@@ -391,11 +391,18 @@ function screen() {
 }
 
 // ---------- the sun visors: light leather, the wheel's ivory (owner), hung from the roof on chrome loops and stalks ----------
+let VISOR_SEED = null; // where each visor's wear starts in the approved picture, so moving one never changes the other
 function visors() {
+  if (!VISOR_SEED) { const keep = STATE.visor; STATE.visor = [1, 1]; VISOR_SEED = []; visorsAt(VISOR_SEED); STATE.visor = keep; }
+  return visorsAt(null);
+}
+function visorsAt(record) {
   B = blank(); seed = 71;
   for (const [i, v0] of VISORS.entries()) {
-    const d = STATE.visor[i], st = d ? (d < 1 ? 0.45 : 1.35) : 1, v = d ? { ...v0, hh: v0.hh * st, y: v0.y - v0.hh + v0.hh * st } : v0; // down, it hangs from the rod: taller, its face to us
-    const shade = (c) => (d === 1 && c ? IVORY[Math.max(1, IVORY.indexOf(c) - 1)] : c); // against the glass it is lit from behind
+    if (record) record[i] = seed; else seed = VISOR_SEED[i];
+    // folding up, it turns about the rod along its top edge: we see less of it, then only its back against the roof
+    const d = STATE.visor[i], st = d >= 1 ? 1 : d > 0 ? 0.55 : 0.28, back = d <= 0, v = d >= 1 ? v0 : { ...v0, hh: v0.hh * st, y: v0.y - v0.hh + v0.hh * st };
+    const shade = (c) => (back && c ? IVORY[Math.max(1, IVORY.indexOf(c) - 1)] : c); // its back, in the roof's shade
     const out = i === 0 ? -1 : 1, rod = v.y - v.hh - 1; // the rod runs along the top edge; the hinge is at the outer end
     part(() => { // hinge bracket up into the roof at the outer end, a clip at the inner end
       // the visor is tilted: find its top edge at each end where it really is, so the bracket and clip meet it
@@ -430,19 +437,12 @@ function visors() {
         const [u, l] = local(x, y);
         if (!inside(u, l, 1.6)) return IVORY[1]; // the welt binding
         if (l < -v.hh + 3) return IVORY[6]; // the lit top edge
-        const tab = l > bottom(u) - 9 && Math.abs(u + v.hw * 0.25) < 17 - (bottom(u) - l) * 0.9; // the pull tab, toward the inner end
+        const tab = !back && l > bottom(u) - 9 * st && Math.abs(u + v.hw * 0.25) < 17 - (bottom(u) - l) / st * 0.9; // the pull tab, toward the inner end (on the face only)
         if (tab) return l < bottom(u) - 8 ? IVORY[1] : IVORY[2]; // a darker leather tab, its sewn top edge catching the light
-        return l > bottom(u) - 5 ? IVORY[3] : l > 4 ? IVORY[4] : IVORY[5]; // padded leather (owner: the wheel's colour), rounding under
+        return l > bottom(u) - 5 * st ? IVORY[3] : l > 4 * st ? IVORY[4] : IVORY[5]; // padded leather (owner: the wheel's colour), rounding under
       })()));
       fill(box, (x, y) => { const [u, l] = local(x, y); return inside(u, l, 2.6) && !inside(u, l, 3.4); }, (x, y) => ((x + y) % 3 ? IVORY[2] : null)); // stitching inside the binding
-      for (let k = 0; k < 8; k++) { const x = v.x - v.hw + 12 + rnd() * (v.hw * 2 - 24), y = v.y - 8 + rnd() * 16; if (get(x, y) && get(x, y) !== IVORY[1]) set(x, y, rnd() < 0.5 ? IVORY[5] : IVORY[2]); } // scuffs
-      if (d === 1 && i === 1) { // the passenger's has a vanity mirror on its face
-        const mx = Math.round(v.x + 6), my = Math.round(v.y + 1);
-        for (let y = my - 6; y <= my + 6; y++) for (let x = mx - 16; x <= mx + 16; x++) { const e = Math.min(x - mx + 16, mx + 16 - x, y - my + 6, my + 6 - y);
-          if ((x === mx - 16 || x === mx + 16) && (y === my - 6 || y === my + 6)) continue;
-          set(x, y, e === 0 ? INK : e === 1 ? (y < my ? CHROME[5] : CHROME[2]) : y < my - 1 ? ROOF[3] : ROOF[2]); }
-        for (let k = 0; k < 6; k++) set(mx - 12 + k, my - 4 + k, [255, 255, 255, 60]); // a glint
-      }
+      for (let k = 0; k < 8; k++) { const x = v.x - v.hw + 12 + rnd() * (v.hw * 2 - 24), y = v.y + (-8 + rnd() * 16) * st; if (get(x, y) && get(x, y) !== IVORY[1]) set(x, y, rnd() < 0.5 ? IVORY[5] : IVORY[2]); } // scuffs
     });
   }
   return B;
