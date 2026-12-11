@@ -264,17 +264,6 @@ function dash() {
       set(sx, sy, CHROME[5]); set(sx + 1, sy, CHROME[3]); set(sx, sy + 1, CHROME[3]); set(sx + 1, sy + 1, INK); set(sx - 1, sy, CHROME[2]);
     }
   });
-  // a chrome speaker grille right of the panel, horizontal bars in a rounded frame (a '50s American dash signature)
-  part(() => {
-    const g = { x0: PANEL.x1 + 6, x1: DOORS.right - 6, y0: 224, y1: 270 }, sd = sdBox((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, (g.x1 - g.x0) / 2, (g.y1 - g.y0) / 2, 5);
-    fill([g.x0, g.y0, g.x1, g.y1], (x, y) => sd(x + 0.5, y + 0.5) <= 0, (x, y) => {
-      const e = -sd(x + 0.5, y + 0.5);
-      if (e < 1.5) return y < (g.y0 + g.y1) / 2 ? CHROME[5] : CHROME[2];
-      if (e < 2.5) return CHROME[3];
-      const r = (y - g.y0 - 3) % 4;
-      return r === 0 ? CHROME[6] : r === 1 ? CHROME[4] : r === 2 ? CHROME[2] : INK;
-    });
-  });
   // chrome door hardware on each door card: a lever handle and a window crank
   for (const flip of [false, true]) part(() => {
     const X = (x) => (flip ? 2 * CX - 1 - x : x), hx = 32, hy = 243, kx = 40, ky = 271; // owner: a little bigger
@@ -366,10 +355,7 @@ function screen() {
     set(cx, cy, PHOS[4]);
     for (let k = 0; k < 6; k++) set(sx + 4 + k, sy + 2 + k, [255, 255, 255, 40]); // glass glint
   });
-  part(() => { // a red power lamp in a chrome ring, over the keys
-    const lx = x1 - 10, ly = y0 + 58;
-    fill([lx - 3, ly - 3, lx + 3, ly + 3], disc(lx, ly, 2.8), (x, y) => (Math.hypot(x + 0.5 - lx, y + 0.5 - ly) > 1.7 ? (y < ly ? CHROME[5] : CHROME[2]) : x + y < lx + ly ? RED[5] : RED[4]));
-  }, { outline: false });
+  jewel(x1 - 12, y0 + 56, "a", 3); text("MINE", x1 - 30, y0 + 55, INK); // the mining lamp (amber when the laser runs), between the tube and the keys
   for (const sx of [x0 + 4, x1 - 5]) { set(sx, y1 - 5, CHROME[6]); set(sx + 1, y1 - 5, STEEL[1]); set(sx, y1 - 4, STEEL[1]); } // two screws
   for (const [label, kx] of [["LONG", 239], ["SHORT", 263]]) part(() => { // ivory keys
     const w = textW(label) + 4, bx = Math.round(kx - w / 2), by = y1 - 16;
@@ -651,6 +637,11 @@ function controls() {
     });
     text(label, Math.round(kx - textW(label) / 2), KNOB_Y - 11, INK);
   }
+  part(() => { // the throttle quadrant: the gear lever's four notches (the kit's 0 S C F) on an ivory plate, a red mark at the one in use
+    const qx = 166, qy = 241;
+    fill([qx, qy, qx + 21, qy + 8], inBox(qx + 10.5, qy + 4, 10.5, 4, 1.5), (x, y) => (y < qy + 2 ? IVORY[6] : IVORY[5]));
+    ["0", "S", "C", "F"].forEach((t, i) => text(t, qx + 2 + i * 5, qy + 2, i === 1 ? RED[3] : INK));
+  });
   part(() => { // the ignition switch, the key in it, and a cherry red fob hanging off the key
     const { x: kx, y: ky } = KEY;
     fill([kx - 4, ky - 4, kx + 4, ky + 4], disc(kx, ky, 3.4), (x, y) => (y < ky ? CHROME[5] : CHROME[3]));
@@ -678,6 +669,109 @@ function shifter() {
   return B;
 }
 
+// ================= the kit's own functions, in the car's dress (owner: what the other cockpits have, fitted to this car) =================
+// a small toggle: a chrome nut and a bat lever, up for on, down for off
+function toggle(kx, ky, on) {
+  fill([kx - 3, ky - 2, kx + 3, ky + 2], disc(kx, ky, 2.4), (x, y) => (y < ky ? CHROME[4] : CHROME[2]));
+  for (let k = 0; k <= 3; k++) for (const dx of [-1, 0]) set(kx + dx, ky - 1 + (on ? -k : k + 1), dx < 0 ? CHROME[6] : CHROME[on ? 5 : 3]);
+}
+// a jewel lamp, unlit (the game lights it): a dark glass bead in a chrome seat
+const JEWEL = { r: [[42, 10, 8], [110, 26, 22]], a: [[42, 28, 6], [116, 80, 20]], g: [[15, 36, 20], [30, 96, 48]], b: [[10, 20, 48], [36, 66, 130]] };
+function jewel(x, y, col, n = 3) {
+  for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) if (!((i === -1 || i === n) && (j === -1 || j === n))) set(x + i, y + j, i === -1 || j === -1 ? CHROME[5] : i === n || j === n ? CHROME[2] : JEWEL[col][0]);
+  set(x, y, JEWEL[col][1]);
+}
+// a steel plate with a chrome edge, like the instrument panel
+function plate(x0, y0, x1, y1, r) {
+  const sd = sdBox((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, r);
+  fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : y < y0 + 4 ? STEEL[5] : STEEL[4]; });
+}
+
+// ---------- the tell-tales: the kit's eight cautions, hung under the rear-view mirror as one bar with it ----------
+const CAUTIONS = [["FIRE", "BREACH", "HULL", "AIR"], ["ENGINE", "WEAPONS", "POLICE", "LOCK"]]; // the kit's own words and order
+const CAUTION = { y: 78, cols: [25, 29, 25, 17] };
+function caution() {
+  B = blank(); seed = 171;
+  const total = CAUTION.cols.reduce((a, b) => a + b + 1, -1), x0 = MIRROR.x - Math.floor(total / 2) - 2, y0 = CAUTION.y, x1 = x0 + total + 4, y1 = y0 + 21;
+  part(() => {
+    for (const hx of [MIRROR.x - 22, MIRROR.x + 22]) for (let y = MIRROR.y + MIRROR.hh; y <= y0 + 1; y++) { set(hx, y, CHROME[5]); set(hx + 1, y, CHROME[2]); } // two hangers off the mirror
+    const sd = sdBox((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 4);
+    fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : [16, 14, 13]; });
+    CAUTIONS.forEach((row, j) => { let tx = x0 + 2; row.forEach((t, i) => { // dark glass tiles, the word unlit on each
+      const w = CAUTION.cols[i], ty = y0 + 2 + j * 9;
+      for (let b = 0; b < 8; b++) for (let a = 0; a < w; a++) if (sd(tx + a + 0.5, ty + b + 0.5) < -1.5) set(tx + a, ty + b, b === 0 ? [42, 38, 34] : b < 4 ? [30, 26, 21] : [22, 19, 15]);
+      text(t, tx + Math.round((w - textW(t)) / 2), ty + 2, [118, 106, 90]);
+      tx += w + 1; }); });
+  });
+  return B;
+}
+
+// ---------- the overhead console: PAUSE, REFIT, REPAIR toggles with their lamps, on the roof between the visors ----------
+const OVERHEAD = { x0: 194, y0: 3, x1: 282, y1: 25, sw: [["PAUSE", 210, "a"], ["REFIT", 237, "b"], ["REPAIR", 265, "g"]] };
+function overhead() {
+  B = blank(); seed = 181;
+  const o = OVERHEAD;
+  part(() => {
+    plate(o.x0, o.y0, o.x1, o.y1, 4);
+    for (const [label, kx, col] of o.sw) { toggle(kx - 2, o.y0 + 8, false); jewel(kx + 3, o.y0 + 6, col, 2); text(label, Math.round(kx - textW(label) / 2), o.y1 - 8, INK); }
+    set(o.x0 + 3, o.y0 + 3, CHROME[6]); set(o.x1 - 4, o.y0 + 3, CHROME[6]); // two screws
+  }, { shadow: 2 });
+  return B;
+}
+
+// ---------- the pillar scopes: two round tubes clamped to the A-pillars, as a gauge pod is: target on the left, the car herself on the right ----------
+const SCOPE = { x: 46, y: 128, r: 14 };
+function scopes() {
+  B = blank(); seed = 191;
+  for (const flip of [false, true]) {
+    const cx = flip ? 2 * CX - SCOPE.x : SCOPE.x, cy = SCOPE.y, r = SCOPE.r, label = flip ? "CAR" : "TGT";
+    part(() => { // the clamp round the pillar and the name plate under the pod
+      fill([cx - 12, cy - 5, cx + 12, cy + 5], rot(cx, cy, flip ? -0.39 : 0.39, inBox(cx, cy, 12, 4, 2)), (x, y) => (y < cy ? CHROME[5] : CHROME[3]));
+      const w = textW(label) + 4, px = Math.round(cx - w / 2), py = cy + r + 1;
+      fill([px, py, px + w, py + 8], inBox(px + w / 2, py + 4, w / 2, 4, 1.5), (x, y) => (y < py + 2 ? IVORY[6] : IVORY[5]));
+      text(label, px + 2, py + 2, INK);
+    });
+    part(() => {
+      ring(cx, cy, r - 3, r + 0.4, CHROME);
+      fill([cx - r, cy - r, cx + r, cy + r], disc(cx, cy, r - 3), (x, y) => (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r - 4.5 ? PHOS[0] : (x + y) % 9 === 0 ? PHOS[1] : [5, 12, 6]));
+      const P = (x, y, c = PHOS[3]) => set(cx + x, cy + y, c);
+      if (!flip) { // target: a wire ship in the brackets, a range bar under it
+        for (const [bx, by] of [[-7, -6], [7, -6], [-7, 5], [7, 5]]) { P(bx, by, PHOS[2]); P(bx - Math.sign(bx), by, PHOS[2]); P(bx, by - Math.sign(by), PHOS[2]); }
+        for (let k = 0; k <= 4; k++) { P(-k, -3 + k); P(k, -3 + k); } for (let k = -4; k <= 4; k++) P(k, 2, PHOS[2]); P(0, -4, PHOS[4]);
+        for (let k = -5; k <= 1; k++) P(k, 7, PHOS[2]);
+      } else { // the car from above: body, hood, cabin, the four corners where the game marks damage
+        for (let y = -8; y <= 8; y++) for (let x = -4; x <= 4; x++) { const edge = Math.abs(x) === 4 || Math.abs(y) === 8; if (edge && !(Math.abs(x) === 4 && Math.abs(y) === 8)) P(x, y, PHOS[2]); }
+        for (let x = -3; x <= 3; x++) { P(x, -2, PHOS[2]); P(x, 4, PHOS[2]); } P(0, -5, PHOS[3]); P(0, -6, PHOS[3]);
+        for (const [x, y] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) { P(x, y); P(x, y + 1); }
+      }
+      for (let k = 0; k < 5; k++) set(cx - 7 + k, cy - 8 + k, [140, 160, 150]); // the kit's glare streak on the tube
+    }, { shadow: 2 });
+  }
+  return B;
+}
+
+// ---------- the weapons set: where the '51 has its radio. A slot window and three ready lamps, the selector knob, the guarded arm switch ----------
+const WEAPONS = { x0: 367, x1: 405, y0: 222, y1: 272 };
+function weapons() {
+  B = blank(); seed = 201;
+  const { x0, x1, y0, y1 } = WEAPONS;
+  part(() => {
+    plate(x0, y0, x1, y1, 5);
+    for (let y = y0 + 4; y <= y0 + 9; y++) for (let x = x0 + 4; x <= x0 + 22; x++) set(x, y, y === y0 + 4 || x === x0 + 4 ? INK : PHOS[x % 6 === 0 ? 1 : 0]); // the slot window
+    ["g", "g", "g"].forEach((c, i) => jewel(x0 + 26 + i * 4, y0 + 5, c, 2)); // gun, beam, missile ready
+    const kx = x0 + 9, ky = y0 + 25; // the selector, a radio knob
+    ring(kx, ky, 2.5, 6, CHROME); fill([kx - 3, ky - 3, kx + 3, ky + 3], disc(kx, ky, 2.5), (x, y) => (x + y < kx + ky ? IVORY[6] : IVORY[4]));
+    set(kx + 5, ky - 4, RED[3]); set(kx + 4, ky - 3, RED[3]); // its pointer, at GUN
+    ["GUN", "BEAM", "MSL", "ALL"].forEach((t, i) => text(t, x0 + 19, y0 + 14 + i * 6, INK));
+    const ay = y1 - 8; // the arm switch under a red guard, its lamp, its name
+    toggle(x0 + 8, ay + 1, false);
+    for (let y = ay - 5; y <= ay - 2; y++) for (let x = x0 + 4; x <= x0 + 12; x++) set(x, y, y === ay - 5 ? RED[4] : x === x0 + 4 ? RED[4] : RED[y === ay - 2 ? 2 : 3]); // the guard, down over it
+    jewel(x0 + 16, ay - 1, "r", 3); text("ARM", x0 + 23, ay - 2, INK);
+    set(x1 - 4, y1 - 4, CHROME[6]); set(x0 + 3, y1 - 4, CHROME[6]);
+  });
+  return B;
+}
+
 // ---------- outside: a game's own sky (art/car/sky.png, 480x300, rendered by that game's sky painter) ----------
 async function backdrop() {
   const { loadImage } = require("canvas");
@@ -687,7 +781,7 @@ async function backdrop() {
   return B;
 }
 
-const PIECES = ["backdrop", "fenders", "hood", "mirrors", "wipers", "frame", "dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "shifter", "wheel"]; // back to front
+const PIECES = ["backdrop", "fenders", "hood", "mirrors", "wipers", "frame", "scopes", "dash", "weapons", "controls", "pod", "gauges", "screen", "overhead", "visors", "mirror", "caution", "shifter", "wheel"]; // back to front
 
 // ---------- output ----------
 function toCanvas(b, scale = 1) {
@@ -727,7 +821,7 @@ async function main(OUT) {
   loadField(JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8")).car);
   const dir = path.join(OUT, "car"), big = path.join(dir, "4x");
   fs.mkdirSync(big, { recursive: true });
-  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), wipers: wipers(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), controls: controls(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), shifter: shifter(), wheel: wheel() };
+  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), wipers: wipers(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), controls: controls(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), caution: caution(), overhead: overhead(), scopes: scopes(), weapons: weapons(), shifter: shifter(), wheel: wheel() };
   const boxes = {};
   for (const [name, b] of Object.entries(L)) {
     fs.writeFileSync(path.join(dir, name + ".png"), toCanvas(b).toBuffer("image/png"));
@@ -736,12 +830,12 @@ async function main(OUT) {
     b.forEach((p, i) => { if (p) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
     boxes[name] = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
-  const meaning = { wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "power toggle, wiper toggle, lamp knob, ignition key", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
+  const meaning = { caution: "the eight cautions (fire, breach, hull, air, engine, weapons, police, lock) under the mirror", overhead: "pause, refit, repair toggles and lamps", scopes: "pillar tubes: target (left), own ship (right)", weapons: "weapons window and ready lamps, selector (gun, beam, msl, all), guarded arm switch", wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "power toggle, wiper toggle, lamp knob, ignition key, throttle notches (0 S C F)", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys, the mining lamp", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
   fs.writeFileSync(path.join(dir, "pieces.json"), JSON.stringify({ size: [W, H], order: PIECES, boxes, meaning }, null, 1) + "\n");
   const full = PIECES.slice(1).reduce((a, n) => over(a, L[n]), L.backdrop);
   fs.writeFileSync(path.join(dir, "car.png"), toCanvas(full).toBuffer("image/png"));
   fs.writeFileSync(path.join(big, "car.png"), toCanvas(full, SCALE).toBuffer("image/png"));
-  const Pp = paper(), mods = ["dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "shifter", "wheel"];
+  const Pp = paper(), mods = ["scopes", "dash", "weapons", "controls", "pod", "gauges", "screen", "overhead", "visors", "mirror", "caution", "shifter", "wheel"];
   const glassEdge = edges(L.frame.map((p) => (p && (p.length < 4 || p[3] > 200) ? null : [0, 0, 0])));
   const stages = [
     ["1-points", over(Pp, dots())],
