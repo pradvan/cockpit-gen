@@ -17,7 +17,6 @@
   "screen",
   "visors",
   "mirror",
-  "dice",
   "shifter",
   "wheel"
  ],
@@ -106,12 +105,6 @@
    "w": 88,
    "h": 49
   },
-  "dice": {
-   "x": 223,
-   "y": 75,
-   "w": 26,
-   "h": 32
-  },
   "shifter": {
    "x": 149,
    "y": 197,
@@ -129,7 +122,6 @@
   "wipers": "wiper arms parked at the foot of the windshield (outside the glass)",
   "controls": "clock, pull knobs (lamp, wipe, heat, air), ignition key",
   "shifter": "column gear lever",
-  "dice": "dice hung from the mirror (optional: leave out for a clear view)",
   "hood": "hood panel, rocket ornament (seen through the glass)",
   "fenders": "the body and the fender tubes either side, tapering under the door glass (under the hood)",
   "mirrors": "side mirrors out on each door (seen through the glass)",

@@ -655,23 +655,6 @@ function shifter() {
   return B;
 }
 
-// ---------- the dice: a pair hung from the rear-view mirror on strings (its own piece: leave it out for a clear view) ----------
-function dice() {
-  B = blank(); seed = 161;
-  const DIE = (pips) => ["..KKKKKKKKK.", ".KWWWWWWWKK.", "KKKKKKKKKDK."].concat(pips.map((r) => "K" + r + "KDK."), ["KLLLLLLLKK..", "KKKKKKKKK..."]);
-  const FIVE = ["LLLLLLL", "LPLLLPL", "LLLLLLL", "LLLPLLL", "LLLLLLL", "LPLLLPL"], TWO = ["LLLLLLL", "LLLLLPL", "LLLLLLL", "LLLLLLL", "LLLLLLL", "LPLLLLL"];
-  const C = { K: INK, W: IVORY[6], L: IVORY[5], D: IVORY[3], P: INK };
-  const m = MIRROR, top = m.y + m.hh + 1;
-  const hang = (map, ox, oy, sx) => {
-    const tx = ox + 5, n = oy - top;
-    for (let k = 0; k < n; k++) set(Math.round(sx + ((tx - sx) * k) / n), top + k, IVORY[2]); // the string
-    map.forEach((row, j) => [...row].forEach((ch, i) => { if (C[ch]) set(ox + i, oy + j, C[ch]); }));
-  };
-  hang(DIE(TWO), 238, 96, m.x + 1);
-  hang(DIE(FIVE), 223, 88, m.x - 1);
-  return B;
-}
-
 // ---------- outside: a game's own sky (art/car/sky.png, 480x300, rendered by that game's sky painter) ----------
 async function backdrop() {
   const { loadImage } = require("canvas");
@@ -681,7 +664,7 @@ async function backdrop() {
   return B;
 }
 
-const PIECES = ["backdrop", "fenders", "hood", "mirrors", "wipers", "frame", "dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "dice", "shifter", "wheel"]; // back to front
+const PIECES = ["backdrop", "fenders", "hood", "mirrors", "wipers", "frame", "dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "shifter", "wheel"]; // back to front
 
 // ---------- output ----------
 function toCanvas(b, scale = 1) {
@@ -721,7 +704,7 @@ async function main(OUT) {
   loadField(JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8")).car);
   const dir = path.join(OUT, "car"), big = path.join(dir, "4x");
   fs.mkdirSync(big, { recursive: true });
-  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), wipers: wipers(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), controls: controls(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), dice: dice(), shifter: shifter(), wheel: wheel() };
+  const L = { backdrop: await backdrop(), hood: hood(), mirrors: mirrors(), wipers: wipers(), fenders: fenders(), frame: frame(true), frame_off: frame(false), dash: dash(), controls: controls(), pod: pod(), gauges: gauges(), screen: screen(), visors: visors(), mirror: mirror(), shifter: shifter(), wheel: wheel() };
   const boxes = {};
   for (const [name, b] of Object.entries(L)) {
     fs.writeFileSync(path.join(dir, name + ".png"), toCanvas(b).toBuffer("image/png"));
@@ -730,12 +713,12 @@ async function main(OUT) {
     b.forEach((p, i) => { if (p) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
     boxes[name] = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
-  const meaning = { wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "clock, pull knobs (lamp, wipe, heat, air), ignition key", shifter: "column gear lever", dice: "dice hung from the mirror (optional: leave out for a clear view)", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
+  const meaning = { wipers: "wiper arms parked at the foot of the windshield (outside the glass)", controls: "clock, pull knobs (lamp, wipe, heat, air), ignition key", shifter: "column gear lever", hood: "hood panel, rocket ornament (seen through the glass)", fenders: "the body and the fender tubes either side, tapering under the door glass (under the hood)", mirrors: "side mirrors out on each door (seen through the glass)", pod: "navigation compass in a hooded dial before the driver", gauges: "engine, fuel, cooling, power readings", screen: "scanner, LONG and SHORT range keys", wheel: "steering", mirror: "rear view", visors: "sun visors", dash: "door cards, dash, steel instrument panel", frame: "roof, A-pillars, beltline trim", backdrop: "outside the glass" };
   fs.writeFileSync(path.join(dir, "pieces.json"), JSON.stringify({ size: [W, H], order: PIECES, boxes, meaning }, null, 1) + "\n");
   const full = PIECES.slice(1).reduce((a, n) => over(a, L[n]), L.backdrop);
   fs.writeFileSync(path.join(dir, "car.png"), toCanvas(full).toBuffer("image/png"));
   fs.writeFileSync(path.join(big, "car.png"), toCanvas(full, SCALE).toBuffer("image/png"));
-  const Pp = paper(), mods = ["dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "dice", "shifter", "wheel"];
+  const Pp = paper(), mods = ["dash", "controls", "pod", "gauges", "screen", "visors", "mirror", "shifter", "wheel"];
   const glassEdge = edges(L.frame.map((p) => (p && (p.length < 4 || p[3] > 200) ? null : [0, 0, 0])));
   const stages = [
     ["1-points", over(Pp, dots())],
