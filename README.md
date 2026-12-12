@@ -1,7 +1,7 @@
 # cockpit-gen
 
-**Pixel-art spaceship cockpits that take damage the moment you are hit.** Four hand-tuned cockpits, drawn entirely by
-code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, sparking instruments,
+**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Four cockpits,
+hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, sparking instruments,
 ceiling wires that drop, smoke that fills the cabin, a console of real switches and screens that boots from cold,
 and a repair rig that welds it all back together. One file, no dependencies, drop it over any 2D game.
 
@@ -17,7 +17,8 @@ I have been building these cockpits for about two years. They started life as th
 make at [MultiPirates](https://multipirates.com/tools/cockpit-gen?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme), and they still are, and every time I came back to them I made them a little better: proper window
 shapes, then damage you can see the instant it lands, then fire and smoke and oil, instruments that break one by
 one, a full kit of switches, screens and lamps, power that boots up from cold and dark, a crew that mends what
-breaks. Slowly it grew into an engine of its own.
+breaks. Slowly it grew into an engine of its own. Every palette, frame shape and rule in it is hand-crafted, pixel by
+pixel; the code only draws from them. I make it myself, and Claude helps me build it faster.
 
 Now I want other people to have it. Use it in your game, take it apart, tell me what is missing, and help me keep
 improving it. Issues, ideas and pull requests are all welcome (see [Contributing](#contributing)).
