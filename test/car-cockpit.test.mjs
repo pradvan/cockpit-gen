@@ -109,7 +109,7 @@ test("past 16:10 the doors carry on: the car's own columns stay as drawn, the wi
   }
 });
 
-// ---------- phase 2: power and live instruments ----------
+// ---------- power and live instruments ----------
 const GAUGE = { rpm: [304, 227], fuel: [341, 227], cooling: [304, 252], power: [341, 252] }; // the car's own coords
 
 test("each needle reads its own value, and only its own gauge moves", async () => {
@@ -196,7 +196,7 @@ test("a beaten car's instruments save and load", async () => {
   assert.ok(c.state.instruments.some((i) => i.level > 0));
 });
 
-// ---------- phase 3: the controls and the car's own functions ----------
+// ---------- the controls and the car's own functions ----------
 const CAR_CONTROLS = ["arm", "armGuard", "lamp", "master", "masterGuard", "pause", "range", "refit", "repair", "selector", "stick", "throttle", "visorL", "visorR", "wipe"];
 
 test("the car's controls: all there, in the box, on the console, apart (the wheel aside)", async () => {

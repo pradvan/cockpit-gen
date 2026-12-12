@@ -81,7 +81,7 @@ const textW = (s) => s.length * 4 - 1;
 // ---------- the windows, measured off the sketch (flattened to its 16:10 frame) ----------
 // Windshield: wide under the roof header, narrowing to the dash. Door glass from the A-pillars out to the frame edge
 // and down to the beltline. The trim round each pane is TRIM wide, so the gaps here are the pillars.
-const SHIELD = [[18, 42], [CX, 38], [464, 42], [396, 205], [86, 205]]; // owner: wider than the sketch, taken from the doors
+const SHIELD = [[18, 42], [CX, 38], [464, 42], [396, 205], [86, 205]]; // wider than the sketch, taken from the doors
 const DOOR = [[0, 74], [12, 74], [67, 206], [0, 222]]; // its inner edge runs parallel to the windshield's: one even pillar
 const PILLAR = 18; // the A-pillar: one chrome strip between windshield and door glass, one row of rivets
 const flipX = (p) => p.map(([x, y]) => [2 * CX - x, y]);
@@ -94,7 +94,7 @@ function writeMask() {
   const c = createCanvas(W, H), x = c.getContext("2d");
   x.antialias = "none";
   x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.fillStyle = "#fff";
-  x.beginPath(); roundPoly(x, SHIELD, [34, 0, 34, 16, 16]); x.fill(); // owner: rounder where the pillars meet the roof and the dash
+  x.beginPath(); roundPoly(x, SHIELD, [34, 0, 34, 16, 16]); x.fill(); // rounder where the pillars meet the roof and the dash
   x.beginPath(); roundPoly(x, DOOR, [0, 14, 12, 0]); x.fill();
   x.beginPath(); roundPoly(x, flipX(DOOR), [0, 14, 12, 0]); x.fill();
   const d = x.getImageData(0, 0, W, H).data, o = createCanvas(W, H), ox = o.getContext("2d"), od = ox.createImageData(W, H);
@@ -108,12 +108,12 @@ function writeMask() {
 // ---------- where things sit (all measured off the sketch) ----------
 const PANEL = { x0: 120, x1: 362, y0: 216, y1: 288, r: 12 }; // the steel instrument panel, centre of the dash
 // label, x, y, reading: a 2x2 cluster right of the scanner, clear of the wheel
-const GAUGES = [["ENG", 304, 227, 0.62], ["FUEL", 341, 227, 0.7], ["COOL", 304, 252, 0.42], ["PWR", 341, 252, 0.8]]; // owner: up a few pixels, to clear the switch row
+const GAUGES = [["ENG", 304, 227, 0.62], ["FUEL", 341, 227, 0.7], ["COOL", 304, 252, 0.42], ["PWR", 341, 252, 0.8]]; // up a few pixels, to clear the switch row
 const GAUGE_R = 9;
 const SCREEN = { x0: 207, x1: 283, y0: 189, y1: 269 }; // the scanner stands up above the dash line
 const WHEEL = { x: 148, y: 233, rx: 75, ry: 68, t: 8 }; // a thin rim, like the v0.1 wheel
 const MIRROR = { x: 235, y: 62, hw: 43, hh: 12, clip: 30 };
-const VISORS = [{ x: 113, y: 28, hw: 74, hh: 18, a: -0.03 }, { x: 359, y: 30, hw: 73, hh: 18, a: 0.11 }]; // the era's long thin boards (owner's reference)
+const VISORS = [{ x: 113, y: 28, hw: 74, hh: 18, a: -0.03 }, { x: 359, y: 30, hw: 73, hh: 18, a: 0.11 }]; // the era's long thin boards (after a period reference)
 const DOORS = { left: 72, right: 2 * CX - 72 }; // the dash runs between the door cards
 const segD = (px, py, [ax, ay], [bx, by]) => { const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy))); return Math.hypot(px - ax - vx * t, py - ay - vy * t); };
 const polyD = (P, x, y) => { let m = 1e9; for (let i = 0; i < P.length; i++) m = Math.min(m, segD(x, y, P[i], P[(i + 1) % P.length])); return m; };
@@ -141,7 +141,7 @@ function loadField(m) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const f = field[y * W + x]; metal[y * W + x] = +(f.d >= 0 && (f.d < TRIM + 0.5 || !!pillarAt(x, y))); }
   morph(7, true); morph(7, false); morph(2, false); morph(2, true);
   for (let i = 0; i < W * H; i++) if (field[i].d < 0) metal[i] = 0;
-  // The doors open (owner): the windshield's frame and each door's window frame are separate pieces. The shut line
+  // The doors open: the windshield's frame and each door's window frame are separate pieces. The shut line
   // runs where a pixel is as far from the windshield as from the door glass: down the middle of each A-pillar,
   // through the joint above it and through the beltline trim below it.
   seam = new Uint8Array(W * H);
@@ -171,7 +171,7 @@ function frame(on = true) {
     const f = field[y * W + x]; if (f.d < 0) continue;
     set(x, y, tone(ROOF, 0.95 - Math.min(1, (f.d - TRIM) / 40) * 0.8, x, y));
   }
-  // The chrome is ONE piece (owner: "the frames should connect smoothly"): every pane's trim and the pillars are one
+  // The chrome is ONE piece (the frames connect smoothly): every pane's trim and the pillars are one
   // shape with filleted joints (metal, from loadField), shaded from its own edge: ink outline, a bevel lit by the
   // way the edge faces, a flat face. No seams where strips meet.
   const step = (v) => (v > 0.35 ? 2 : v > -0.35 ? 1 : 0);
@@ -210,8 +210,8 @@ function frame(on = true) {
   }
   for (let i = 0; i < W * H; i++) if (field[i].d < 0) B[i] = null; // the glass stays clear
   // The glass gleam, as faint as the ships' (cockpits.cjs: alpha 22 and 14). The door glass is flat, so it gets the
-  // ships' two straight diagonal streaks in its top left. The windshield is a curved glass (owner: "the rounded one,
-  // not the straight one"): its gleam is two arcs bowed toward the top left corner, from under the visor round to
+  // ships' two straight diagonal streaks in its top left. The windshield is a curved glass (the rounded one,
+  // not the straight one): its gleam is two arcs bowed toward the top left corner, from under the visor round to
   // the pillar.
   const minU = new Map(), shield = field[112 * W + CX].pane, ARC = { x: 150, y: 160, r: 96, r2: 86, a0: 196, a1: 262 };
   for (let i = 0; i < W * H; i++) { const f = field[i]; if (f.d >= 0 || f.pane === shield) continue; const u = (i % W) + ((i / W) | 0); if (!(minU.get(f.pane) <= u)) minU.set(f.pane, u); }
@@ -253,7 +253,7 @@ function dash() {
     for (const x of [DOORS.left, DOORS.left + 10, DOORS.right - 10, DOORS.right]) for (let y = belt[x] + 1; y < H; y++) { set(x, y, INK); set(x + 1, y, SEA[5]); }
     // one chrome spear the full width of the cabin (a period touch): level across the dash under the panel, then
     // falling away along each door card toward us
-    const SPEAR = { y: 263, drop: 40 }; // owner: a steeper, curving sweep down each door
+    const SPEAR = { y: 263, drop: 40 }; // a steeper, curving sweep down each door
     for (let x = 0; x < W; x++) {
       const out = x < DOORS.left ? (DOORS.left - x) / DOORS.left : x > DOORS.right ? (x - DOORS.right) / (W - 1 - DOORS.right) : 0;
       const y = SPEAR.y + Math.round(out ** 1.5 * SPEAR.drop);
@@ -288,7 +288,7 @@ function dash() {
   });
   // chrome door hardware on each door card: a lever handle and a window crank
   for (const flip of [false, true]) part(() => {
-    const X = (x) => (flip ? 2 * CX - 1 - x : x), hx = 32, hy = 243, kx = 40, ky = 271; // owner: a little bigger
+    const X = (x) => (flip ? 2 * CX - 1 - x : x), hx = 32, hy = 243, kx = 40, ky = 271; // a little bigger
     for (let i = 0; i <= 22; i++) { const x = X(hx - i), y = hy + Math.round(i * 0.35); set(x, y - 1, CHROME[6]); set(x, y, CHROME[5]); set(x, y + 1, CHROME[4]); set(x, y + 2, CHROME[2]); } // the lever
     fill([X(hx) - 4, hy - 3, X(hx) + 4, hy + 5], disc(X(hx), hy + 1, 4), (x, y) => (y < hy + 1 ? CHROME[5] : CHROME[3])); // its rose
     fill([X(kx) - 5, ky - 5, X(kx) + 5, ky + 5], disc(X(kx), ky, 4.5), (x, y) => (y < ky ? CHROME[5] : CHROME[3])); // crank boss
@@ -327,7 +327,7 @@ function gauges() {
 
 // ---------- the driver's dial: a round hooded dial standing up off the dash top, seen through the wheel ----------
 // Like the '51's speedometer pod; here it is the navigation compass. A dark cowl over a chrome bezel, an ivory face.
-const POD = { x: 146, y: 212, r: 22 }; // big, like the '51's speedometer dome (owner: "that big gauge thing")
+const POD = { x: 146, y: 212, r: 22 }; // big, like the '51's speedometer dome 
 function pod() {
   B = blank(); seed = 55;
   const { x: px, y: py, r } = POD;
@@ -390,7 +390,7 @@ function screen() {
   return B;
 }
 
-// ---------- the sun visors: light leather, the wheel's ivory (owner), hung from the roof on chrome loops and stalks ----------
+// ---------- the sun visors: light leather, the wheel's ivory, hung from the roof on chrome loops and stalks ----------
 let VISOR_SEED = null; // where each visor's wear starts in the approved picture, so moving one never changes the other
 function visors() {
   if (!VISOR_SEED) { const keep = STATE.visor; STATE.visor = [1, 1]; VISOR_SEED = []; visorsAt(VISOR_SEED); STATE.visor = keep; }
@@ -408,7 +408,7 @@ function visorsAt(record) {
       // the visor is tilted: find its top edge at each end where it really is, so the bracket and clip meet it
       const at = (lx) => [v.x + lx * Math.cos(v.a) + (v.hh + 1) * Math.sin(v.a), v.y + lx * Math.sin(v.a) - (v.hh + 1) * Math.cos(v.a)];
       const [hx, hy] = at(out * (v.hw - 6)).map(Math.round), [cx, cy] = at(-out * (v.hw - 4)).map(Math.round);
-      // mounted like the rear-view mirror (owner): a small chrome loop clipped to the roof and a thin stalk down to it
+      // mounted like the rear-view mirror: a small chrome loop clipped to the roof and a thin stalk down to it
       const loop = (lx, ly) => fill([lx - 3, ly - 3, lx + 3, ly + 3], (x, y) => { const d = Math.hypot(x - lx, y - ly); return d <= 3 && d >= 1.4; }, (x, y) => (y < ly ? CHROME[5] : CHROME[3]));
       const hl = Math.max(4, hy - 9);
       loop(hx, hl);
@@ -439,7 +439,7 @@ function visorsAt(record) {
         if (l < -v.hh + 3) return IVORY[6]; // the lit top edge
         const tab = !back && l > bottom(u) - 9 * st && Math.abs(u + v.hw * 0.25) < 17 - (bottom(u) - l) / st * 0.9; // the pull tab, toward the inner end (on the face only)
         if (tab) return l < bottom(u) - 8 ? IVORY[1] : IVORY[2]; // a darker leather tab, its sewn top edge catching the light
-        return l > bottom(u) - 5 * st ? IVORY[3] : l > 4 * st ? IVORY[4] : IVORY[5]; // padded leather (owner: the wheel's colour), rounding under
+        return l > bottom(u) - 5 * st ? IVORY[3] : l > 4 * st ? IVORY[4] : IVORY[5]; // padded leather (the wheel's colour), rounding under
       })()));
       fill(box, (x, y) => { const [u, l] = local(x, y); return inside(u, l, 2.6) && !inside(u, l, 3.4); }, (x, y) => ((x + y) % 3 ? IVORY[2] : null)); // stitching inside the binding
       for (let k = 0; k < 8; k++) { const x = v.x - v.hw + 12 + rnd() * (v.hw * 2 - 24), y = v.y + (-8 + rnd() * 16) * st; if (get(x, y) && get(x, y) !== IVORY[1]) set(x, y, rnd() < 0.5 ? IVORY[5] : IVORY[2]); } // scuffs
@@ -524,16 +524,16 @@ function wheel() { // the v0.1 wheel design, right for a '50s car: thin ivory ri
 // A long glossy seafoam panel with shut lines round it, a chrome strip down its middle and a rocket ornament at its
 // far end; under it, the dark body between hood and fenders. Lit by space: a bright crest, a dark band where the
 // paint mirrors the black overhead, a soft streak of light, then the colour.
-// It runs pillar to pillar (owner). In perspective: the far edge crowns, highest in the middle and falling to each
+// It runs pillar to pillar. In perspective: the far edge crowns, highest in the middle and falling to each
 // side; the sides flare out as they come toward us; two creases run back to the ornament, where the lines meet.
-const HOOD = { crest: 172, flat: 60, half: 166, drop: 28, spread: 1.3, ornament: 172 }; // owner's red line
+const HOOD = { crest: 172, flat: 60, half: 166, drop: 28, spread: 1.3, ornament: 172 }; // from the sketch's red line
 const hoodTop = (x) => { const a = Math.abs(x - CX), t = Math.max(0, a - HOOD.flat) / (HOOD.half - HOOD.flat); return HOOD.crest + t * t * HOOD.drop; };
 const hoodHalf = (y) => HOOD.half + Math.max(0, y - HOOD.crest - HOOD.drop) * HOOD.spread;
 const inHood = (x, y) => y >= hoodTop(x) && Math.abs(x - CX) <= hoodHalf(y);
 function hood() {
   B = blank(); seed = 101;
   part(() => {
-    // Shaded as one rounded form, like a '50s hood (owner's reference): it bulges across, highest along a soft
+    // Shaded as one rounded form, like a '50s hood (after a period reference): it bulges across, highest along a soft
     // centre spine, and turns down toward the fenders at each side; its far end rolls away out of sight. Lit from
     // the top left: a long highlight runs along the crown left of the spine, the right side falls into shadow, and
     // the sides that turn away mirror dark space.
@@ -608,7 +608,7 @@ function fenders() {
 
 // ---------- the side mirrors: round chrome mirrors on stalks, out on each door, seen through the door glass ----------
 // Like the '51's: a round head on a bent stalk standing off the door top. Outside the glass, so the frame draws over it.
-const SIDE_MIRROR = { x: 29, y: 187, r: 11, foot: [45, 213] }; // owner: the glass bigger and lower, the foot where it was // owner: smaller, shorter, and a shape with something to it
+const SIDE_MIRROR = { x: 29, y: 187, r: 11, foot: [45, 213] }; // the glass big and low, a short shaped foot
 function mirrors() {
   B = blank(); seed = 121;
   for (const flip of [false, true]) {
@@ -640,7 +640,7 @@ function mirrors() {
 // ---------- the wipers: two chrome arms parked along the foot of the windshield, outside the glass ----------
 // Both lie the same way (tandem, as the era's did). The driver's is mostly behind the dial and the wheel.
 const WIPERS = [{ x: 160, y: 203 }, { x: 287, y: 203 }]; // the pivots, on the cowl
-function wipers() { // sized to the glass (owner: the first ones were too small): a long blade on a stout arm
+function wipers() { // sized to the glass : a long blade on a stout arm
   B = blank(); seed = 131;
   for (const w of WIPERS) part(() => {
     const th = STATE.wipe, keep = set; // running, each arm swings up about its pivot
@@ -660,7 +660,7 @@ function wiper(w) {
 }
 
 // ---------- the small controls: toggle switches for power and the wipers, the lamp's pull knob, the key in its switch ----------
-// Owner: a spaceship car needs a power toggle, the wipers a toggle too; no heat or air, no clock.
+// A spaceship car needs a power toggle, the wipers a toggle too; no heat or air, no clock.
 const SWITCHES = [["POWER", 225, "on"], ["WIPE", 246, "off"], ["LAMP", 265, "knob"], ["PAUSE", 296, "off", "a"], ["REFIT", 319, "off", "b"], ["REPAIR", 344, "off", "g"]]; // label, x, kind, lamp; one row along the foot of the panel
 const KNOB_Y = 282, KEY = { x: 280, y: 282 };
 function controls() {
@@ -721,7 +721,7 @@ function shifter() {
   return B;
 }
 
-// ================= the kit's own functions, in the car's dress (owner: what the other cockpits have, fitted to this car) =================
+// ================= the kit's own functions, in the car's dress (what the other cockpits have, fitted to this car) =================
 // a small toggle: a chrome nut and a bat lever, up for on, down for off
 function toggle(kx, ky, on) {
   fill([kx - 3, ky - 2, kx + 3, ky + 2], disc(kx, ky, 2.4), (x, y) => (y < ky ? CHROME[4] : CHROME[2]));
@@ -741,9 +741,9 @@ function plate(x0, y0, x1, y1, r) {
   fill([x0, y0, x1, y1], (x, y) => sd(x, y) <= 0, (x, y) => { const e = -sd(x + 0.5, y + 0.5); return e < 1.5 ? (y < (y0 + y1) / 2 ? CHROME[5] : CHROME[2]) : y < y0 + 4 ? STEEL[5] : STEEL[4]; });
 }
 
-// ---------- the tell-tales: the kit's eight cautions in an overhead bar on the roof, between the visors (owner's pick) ----------
+// ---------- the tell-tales: the kit's eight cautions in an overhead bar on the roof, between the visors  ----------
 const CAUTIONS = [["FIRE", "BREACH", "HULL", "AIR"], ["ENGINE", "WEAPONS", "POLICE", "LOCK"]]; // the kit's own words and order
-const CAUTION = { x: 181, y: 3, cols: [24, 28, 24, 16], pad: 8 }; // its ends run on under the visors (owner); the words stay clear of them
+const CAUTION = { x: 181, y: 3, cols: [24, 28, 24, 16], pad: 8 }; // its ends run on under the visors; the words stay clear of them
 const TILE = [[[42, 38, 34], [30, 26, 21], [22, 19, 15], [118, 106, 90]], [[255, 206, 110], [240, 164, 48], [214, 132, 28], [70, 36, 6]], [[255, 140, 120], [222, 58, 44], [176, 30, 24], [60, 8, 6]]]; // unlit, amber, red: top row, upper, lower, the word
 function caution() {
   B = blank(); seed = 171;
@@ -761,7 +761,7 @@ function caution() {
 }
 
 // ---------- the pillar scopes: two round tubes clamped to the A-pillars, as a gauge pod is: target on the left, the car herself on the right ----------
-const SCOPE = { x: 57, y: 158, r: 14 }; // owner: further down the pillar, and no name plates
+const SCOPE = { x: 57, y: 158, r: 14 }; // low on the pillar, no name plates
 function scopes() {
   B = blank(); seed = 191;
   for (const flip of [false, true]) {

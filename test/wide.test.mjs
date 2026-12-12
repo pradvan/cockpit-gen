@@ -106,7 +106,7 @@ test("saves move between widths: what is off the view is dropped, the box keeps 
   assert.throws(() => old.load({ ...v1, v: 9 }), /unknown save version/);
 });
 
-// ---------- phase 2: the wide art and its glass map ----------
+// ---------- the wide art and its glass map ----------
 const SHIPS = ["cockpit1", "cockpit6", "cockpit4", "cockpit5"];
 const { SHIP_DATA, ART } = await import("../src/assets.js");
 const decode = (rle, n) => { const m = new Int8Array(n); let i = 0; for (const r of rle.split(",")) { const [v, k] = r.split(":").map(Number); m.fill(v, i, i + k); i += k; } return m; };

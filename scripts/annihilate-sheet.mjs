@@ -17,4 +17,5 @@ for (const [r, kind] of kinds.entries()) {
   const cnt = {}; for (const e of ev) cnt[e] = (cnt[e] || 0) + 1;
   console.log(kind, JSON.stringify(c.annihilation), "worst ms", worst.toFixed(1), JSON.stringify(cnt));
 }
-fs.writeFileSync(process.argv[3] || "C:/Users/pradv/AppData/Local/Temp/claude/s/801210264962/scratchpad/an.png", sheet.toBuffer("image/png"));
+fs.mkdirSync("out", { recursive: true });
+fs.writeFileSync(process.argv[3] || "out/annihilate.png", sheet.toBuffer("image/png"));
