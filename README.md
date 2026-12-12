@@ -348,8 +348,8 @@ frames and their fingerprints must match the ones on record, with the kept pictu
 ## One list with the other kits
 
 The four ships are not only this kit's: [ship-gen](https://github.com/pradvan/ship-gen) draws the same four from
-outside, and both take what each ship is from [universe-gen](https://github.com/pradvan/universe-gen), one small file
-every kit of the family carries a copy of (`src/universe.mjs`, stamped in `src/UNIVERSE-VERSION`). A test holds the
+outside, and both take what each ship is from the MultiPirates universe: one small list, kept
+in a private repo, that every kit of the family carries a copy of (`src/universe.mjs`, stamped in `src/UNIVERSE-VERSION`). A test holds the
 tables here to it, so the PC-17 is the same 17.7 m patrol craft with a plug door in every kit and every game.
 
 `SHIPS[k]` carries what the list says of her: `name`, `type`, `trim`, `hull` (her id in ship-gen), `len`,
