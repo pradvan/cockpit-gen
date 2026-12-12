@@ -34,6 +34,14 @@ game drawing its own world behind the glass.
 | [![Making progress on my pixel chaos engine](docs/video/chaos-engine.jpg)](https://youtu.be/xzgldsycZOQ) | [![Glass blowouts](docs/video/blowouts.jpg)](https://youtu.be/0D6kLAgERrs) | [![Rapid unscheduled disassembly](docs/video/deaths.jpg)](https://youtu.be/bB0wBfx56lo) |
 | The chaos engine | Glass blowouts | Rapid unscheduled disassembly |
 
+**Five seconds in each.** The same engine in Canopy Down, in Hardstep (a mech arena), and in the retro space car
+coming apart.
+
+| | | |
+|---|---|---|
+| ![Canopy Down: chasing a ship down from the cockpit](docs/clip-canopy-down.gif) | ![Hardstep: a mech cockpit, the glass cracked, under laser fire](docs/clip-hardstep.gif) | ![The retro space car cockpit coming apart](docs/clip-space-car.gif) |
+| Canopy Down | Hardstep | The space car |
+
 
 **Four ships, four cockpits.** Each one is drawn from its ship's own palette and frame style: the copper PC-17 patrol
 craft, the blue DE-32 destroyer escort with its hex panes, the FF-37 frigate, and the brass PG-27 patrol gunboat.
