@@ -7,7 +7,7 @@ and a repair rig that welds it all back together. One file, no dependencies, dro
 
 **[Try it in your browser](https://multipirates.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)**: the cockpit-gen lab, no install. Pick a ship, shoot her glass, set her on fire, blow her up.
 
-[![Watch the demo: four cockpits power up, take hits, burn, blow out and come apart](docs/video/launch.jpg)](https://youtu.be/noyu6SRIAts)
+[![Watch the demo: four cockpits power up, take hits, burn, blow out and come apart](docs/video/launch.jpg)](https://youtu.be/noyu6SRlAts)
 
 ![The DE-32 in a fight](docs/fight.gif)
 
@@ -83,6 +83,12 @@ the scanner with its LONG and SHORT keys, sun visors, rear-view mirror, a column
 ![The space car](docs/car.png)
 
 ![From graph paper to pixels](docs/car-stages.png)
+
+[![Pencil to pixels: how I draw a game cockpit](docs/video/pencil-to-pixels.jpg)](https://youtu.be/up4gjG9H3jw)
+
+**Pencil to pixels.** The whole run for the space car, from the blank page to the engine, is a
+[video](https://youtu.be/up4gjG9H3jw), and every one of its 60 steps (my photos of the paper, then each version in
+code) is in [the news post](https://multipirates.com/news/pencil-to-pixels-retro-space-car?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
 
 `node car.cjs --mask` draws the windows; `python prep.py out && node car.cjs out` draws the pieces, the finished
 cockpit and the six paper-to-pixel stages into `out/car/` (4x copies in `out/car/4x/`).
