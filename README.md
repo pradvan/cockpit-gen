@@ -5,12 +5,16 @@ code: glass that cracks, crazes and blows out, fires that char the frame, oil on
 ceiling wires that drop, smoke that fills the cabin, a console of real switches and screens that boots from cold,
 and a repair rig that welds it all back together. One file, no dependencies, drop it over any 2D game.
 
+**[Try it in your browser](https://multipirates.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)**: the cockpit-gen lab, no install. Pick a ship, shoot her glass, set her on fire, blow her up.
+
+[![Watch the demo: four cockpits power up, take hits, burn, blow out and come apart](docs/video/launch.jpg)](https://youtu.be/noyu6SRIAts)
+
 ![The DE-32 in a fight](docs/fight.gif)
 
 ## Why this exists
 
-I have been building these cockpits for years. They started life as the view out of a space game I have been
-working on for a long time, and every time I came back to them I made them a little better: proper window
+I have been building these cockpits for about two years. They started life as the view out of the space games I
+make at [MultiPirates](https://multipirates.com/tools/cockpit-gen?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme), and they still are, and every time I came back to them I made them a little better: proper window
 shapes, then damage you can see the instant it lands, then fire and smoke and oil, instruments that break one by
 one, a full kit of switches, screens and lamps, power that boots up from cold and dark, a crew that mends what
 breaks. Slowly it grew into an engine of its own.
@@ -19,6 +23,16 @@ Now I want other people to have it. Use it in your game, take it apart, tell me 
 improving it. Issues, ideas and pull requests are all welcome (see [Contributing](#contributing)).
 
 ## See it
+
+**In a game.** This is the engine behind the cockpits in my MultiPirates games. Here it is in Canopy Down, a
+cockpit dogfight still in closed beta: the same glass, fires, blowouts and ship's end you get from this repo, with the
+game drawing its own world behind the glass.
+
+| | | |
+|---|---|---|
+| [![Making progress on my pixel chaos engine](docs/video/chaos-engine.jpg)](https://youtu.be/xzgldsycZOQ) | [![Glass blowouts](docs/video/blowouts.jpg)](https://youtu.be/0D6kLAgERrs) | [![Rapid unscheduled disassembly](docs/video/deaths.jpg)](https://youtu.be/bB0wBfx56lo) |
+| The chaos engine | Glass blowouts | Rapid unscheduled disassembly |
+
 
 **Four ships, four cockpits.** Each one is drawn from its ship's own palette and frame style: the copper PC-17 patrol
 craft, the blue DE-32 destroyer escort with its hex panes, the FF-37 frigate, and the brass PG-27 patrol gunboat.
@@ -104,8 +118,7 @@ npm install
 npm run bundle
 ```
 
-Then open `playground.html` (the cockpit-gen lab) straight from disk, or try it online at
-https://pradvan.github.io/cockpit-gen/. Pick a cockpit on the left, pick a weapon under the view and click her glass or
+Then open `playground.html` (the cockpit-gen lab) straight from disk, or [try it online](https://multipirates.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme). Pick a cockpit on the left, pick a weapon under the view and click her glass or
 frame to fire there; a click on a switch throws it. The tabs on the right do the rest: **Damage** (hit looks, blowouts,
 module bursts, fires, hull, her end), **Systems** (power, energy, what is fitted and how each module stands, save and
 load), **Crew** (guns, the cutter, the repair rig) and **Panel** (every switch and caution lamp). The strip over the view
