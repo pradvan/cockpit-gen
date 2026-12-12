@@ -29,6 +29,7 @@ const ctl = (o) => c.setControls(o);
 c.set({ energy: 0.8, power: false, hull: 1 }); // cold: the key brings her up
 ctl({ master: 0, masterGuard: 1, throttle: 0, selector: 0, stick: 0, wipe: 0, lamp: 0, visorL: 1, visorR: 1, arm: 0, armGuard: 0 });
 c.setReadings({ ...R, weapon: 0, caution });
+for (let k = 0; k < 60; k++) c.step(); // let her settle dark before the first frame (power off fades)
 at(1.2, "key", () => { ctl({ master: 1 }); c.set({ power: true }); });                  // the key turns: she boots
 at(3.6, "lever S", () => { ctl({ throttle: 1 }); engineTo = 0.45; });
 at(4.4, "lever C", () => { ctl({ throttle: 2 }); engineTo = 0.65; });
