@@ -1,17 +1,17 @@
 // The space car's demo reel: her controls first (key, lever, wheel, wipers, lamps, visors), then the damage, then her end.
 // Car only, no lab: the engine itself, stepped one frame at a time at 60 fps over her own sky, so every frame is exact.
-//   node scripts/car-demo.mjs <out dir> [--sheet]      writes <out>/raw/f000000.png ... (480x300) and timeline.json
+//   node scripts/car-demo.mjs <out dir> [a|b]      writes <out>/raw/f000000.png ... (480x300) and timeline.json
 // Encode with the ffmpeg line printed at the end (4x nearest neighbour, 1920x1200, 60 fps, silent track).
 import fs from "node:fs";
 import path from "node:path";
 import { createCanvas, ImageData, loadImage } from "canvas";
 import { createCockpit } from "../src/index.js";
 
-const out = process.argv[2] || "out/car-demo", raw = path.join(out, "raw");
+const out = process.argv[2] || "out/car-demo", raw = path.join(out, "raw"), TAKE = process.argv[3] || "a";
 fs.rmSync(raw, { recursive: true, force: true }); fs.mkdirSync(raw, { recursive: true });
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
 const W = 480, H = 300, FPS = 60, X = -40; // box x = car x - 40
-const c = createCockpit({ env, seed: 7, ship: "car", width: W });
+const c = createCockpit({ env, seed: TAKE === "b" ? 19 : 7, ship: "car", width: W });
 await c.ready;
 const sky = await loadImage("art/car/sky.png");
 const frame = createCanvas(W, H), fx = frame.getContext("2d");
@@ -49,8 +49,32 @@ at(17.3, "gun selector", () => ctl({ selector: 1 }));
 at(17.8, "arm guard", () => ctl({ armGuard: 1 }));
 at(18.3, "arm", () => { ctl({ arm: 1 }); caution.WEAPONS = 1; });
 
-// ---- 2. BOOM ----
+// ---- 2. BOOM ---- (take a: missiles, a blown windshield, a chain of blasts; take b: a ram, raking fire, a shear)
 const B = 19.6;
+if (TAKE === "b") {
+  at(B, "BOOM ram", () => { c.hit("collision", 230, 150); c.shake(1.4); c.hurt(0.6); hull = 0.75; caution.HULL = 1; });
+  at(B + 0.4, "scrape", () => c.hit("scrape", 330, 90));
+  for (let k = 0; k < 7; k++) at(B + 0.8 + k * 0.09, "rake " + k, () => c.hit("laser", 70 + k * 45, 80 + k * 12)); // a laser rakes across
+  at(B + 1.7, "left door blows", () => { c.blowout(1, { now: true }); caution.BREACH = 1; caution.AIR = 1; });
+  at(B + 2.1, "chips", () => { for (let k = 0; k < 8; k++) c.hitFrom("chip", (k * 47) % 360); hull = 0.6; });
+  at(B + 2.6, "wires", () => { c.dropWires(120); c.dropWires(300); });
+  at(B + 2.9, "leak", () => c.moduleHit("leak"));
+  at(B + 3.2, "electric fire", () => { c.fire(330, 235, 0.9, "electric"); caution.FIRE = 1; });
+  at(B + 3.5, "power flickers", () => c.set({ power: false }));
+  at(B + 3.65, "power back", () => c.set({ power: true }));
+  at(B + 3.9, "power flickers 2", () => c.set({ power: false }));
+  at(B + 4.0, "power back 2", () => { c.set({ power: true }); engineTo = 0.2; caution.ENGINE = 1; });
+  at(B + 4.3, "instruments", () => { for (const i of c.instruments().slice(0, 2)) c.hitInstrument(i.module); });
+  at(B + 4.7, "missile", () => { c.hit("missile", 150, 110); hull = 0.4; });
+  at(B + 5.2, "chemical fire", () => c.fire(120, 240, 0.8, "chemical"));
+  at(B + 5.5, "engine oil", () => c.moduleHit("engine"));
+  at(B + 5.9, "windshield cracks", () => c.blowout(0));
+  at(B + 6.6, "scrape 2", () => { c.hit("scrape", 100, 70); c.shake(0.8); hull = 0.2; });
+  at(B + 7.0, "right door", () => c.blowout(2));
+  at(B + 7.3, "instruments 2", () => { for (const i of c.instruments().slice(2, 5)) c.hitInstrument(i.module); });
+  at(B + 7.7, "ram 2", () => { c.hit("collision", 200, 180); c.shake(1.5); hull = 0.05; });
+  at(B + 8.6, "annihilate", () => { hull = 0; c.annihilate({ kind: "shear" }); });
+} else {
 at(B, "BOOM missile", () => { c.hit("missile", 200, 120); hull = 0.8; caution.LOCK = 0; });
 at(B + 0.5, "bullets", () => { for (const [x, y] of [[120, 90], [270, 110], [150, 140]]) c.hit("bullet", x, y); });
 at(B + 0.9, "bullets 2", () => { for (const [x, y] of [[300, 80], [90, 160], [240, 60]]) c.hit("bullet", x, y); hull = 0.7; caution.HULL = 1; });
@@ -69,6 +93,7 @@ at(B + 6.6, "other door", () => c.blowout(2));
 at(B + 7.0, "instrument 2", () => { for (const i of c.instruments().slice(1, 3)) c.hitInstrument(i.module); });
 at(B + 7.6, "pepper", () => { for (let k = 0; k < 6; k++) c.hit("bullet", 60 + k * 55, 70 + (k % 3) * 40); hull = 0.1; });
 at(B + 8.6, "annihilate", () => { hull = 0; c.annihilate({ kind: "chain" }); });
+}
 const END = B + 8.6 + 8.0; // her end runs to black; a beat of black after
 
 T.sort((a, b) => a[0] - b[0]);
