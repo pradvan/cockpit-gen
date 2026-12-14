@@ -1,7 +1,7 @@
 # cockpit-gen
 
-**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Four cockpits,
-hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, sparking instruments,
+**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Four ship cockpits
+and a retro space car, hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, sparking instruments,
 ceiling wires that drop, smoke that fills the cabin, a console of real switches and screens that boots from cold,
 and a repair rig that welds it all back together. One file, no dependencies, drop it over any 2D game.
 
@@ -127,13 +127,12 @@ Every picture here is rendered by the engine itself: `node scripts/showcase.mjs`
 ## Try it
 
 ```
-git clone <this repo>
+git clone https://github.com/pradvan/cockpit-gen.git
 cd cockpit-gen
-npm install
-npm run bundle
 ```
 
-Then open `playground.html` (the cockpit-gen lab) straight from disk, or [try it online](https://multipirates.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme). Pick a cockpit on the left, pick a weapon under the view and click her glass or
+Then open `playground.html` (the cockpit-gen lab) straight from disk: the bundle is in the repo, so there is nothing to
+install. (`npm install` and `npm run bundle` are for changing `src/`: see [Contributing](#contributing).) Or [try it online](https://multipirates.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme). Pick a cockpit on the left, pick a weapon under the view and click her glass or
 frame to fire there; a click on a switch throws it. The tabs on the right do the rest: **Damage** (hit looks, blowouts,
 module bursts, fires, hull, her end), **Systems** (power, energy, what is fitted and how each module stands, save and
 load), **Crew** (guns, the cutter, the repair rig) and **Panel** (every switch and caution lamp). The strip over the view
@@ -335,10 +334,11 @@ door and glass each ship has, so a game's scene can match her.
 
 ### Performance
 
-The cockpit is 400x300 and is meant to stay that size. What a host does with it decides most of the cost on a phone:
+The cockpit is 300 tall (400 wide at 4:3, up to 720 on a wide screen) and is meant to stay that size. What a host does
+with it decides most of the cost on a phone:
 
 - **Stretch it with CSS, do not scale it with `drawImage`.** Put `cockpit.canvas` in the page (or draw it 1:1 onto your
-  own 400x300 game canvas) and size that canvas with CSS and `image-rendering: pixelated`. The browser scales it off the
+  own game canvas of the same size) and size that canvas with CSS and `image-rendering: pixelated`. The browser scales it off the
   main thread for nothing. Scaling it yourself onto a canvas of the screen's device pixels costs the frame about 6 ms on
   a mid-range phone, more than the cockpit itself.
 - **Draw only when a frame ran.** `update(dt)` returns how many 60 Hz frames it ran. On a 120 Hz screen every other
@@ -388,7 +388,9 @@ npm test           # a fresh build must reproduce art/ pixel for pixel, then the
 ```
 
 The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the instruments), `extras.js` (guns, crew, rig),
-`annihilate.js` and `palette.js` (the ship's end), `popout.js`, `data.js` (every table: ships, palettes, slots, weapons). `src/assets.js` is generated.
+`annihilate.js` and `palette.js` (the ship's end), `blast.js` (the explosion kit), `popout.js` (the monitors),
+`data.js` (every table: ships, palettes, slots, weapons) and `util.js`. `src/assets.js` is generated, and
+`src/universe.mjs` is a copy of the shared list: neither is edited here. `car.cjs` and `car-live.cjs` draw the space car.
 
 ## Roadmap
 
