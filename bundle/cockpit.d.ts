@@ -331,10 +331,10 @@ export const MODULE_LABELS: Record<ModuleType, string>;
 export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
 /**
  * The cockpits (the four ships of the shared list, and the car). craft: "ship" or "car". name: a navy-style designation, type letters and her length in metres
- * (PC-17 a patrol craft, 17.7 m); type spells it out; trim: this cockpit's fit; hull: her hull's id in ship-gen (null for the car);
+ * (PC-17 a patrol craft, 17.7 m); type spells it out; trim: this cockpit's fit; hull: her hull's id in ship-gen (the car's is "hardtop");
  * family, glass, door: her lines, canopy and airlock; ink: her instruments' colour; maker: whose lines she has.
  */
-export const SHIPS: Record<ShipKey, { craft: "ship" | "car"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string | null; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double" | "hinged"; ink: string; maker: FactionId }>;
+export const SHIPS: Record<ShipKey, { craft: "ship" | "car"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double" | "hinged"; ink: string; maker: FactionId }>;
 
 // ---- the shared list (universe-gen), as every kit of the family exports it ----
 export type FactionId = "settlers" | "corp" | "pirates" | "cult" | "nomads" | "independent";
@@ -350,7 +350,7 @@ export const UNIVERSE: Record<string, any>;
 export const FACTIONS: Record<FactionId, Faction>;
 export const FACTION_ALIAS: Record<string, FactionId>;
 /** The list's own cockpit records (sentence-case type, role, field); SHIPS is the same five in this kit's words. */
-export const COCKPITS: Record<ShipKey, { craft: "ship" | "car"; name: string; type: string; trim: string; hull: string | null; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; role: RoleId; maker: FactionId; field: FactionId[] }>;
+export const COCKPITS: Record<ShipKey, { craft: "ship" | "car"; name: string; type: string; trim: string; hull: string; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; role: RoleId; maker: FactionId; field: FactionId[] }>;
 export const PLACES: Record<string, Place>;
 export const SHIP_TYPES: Record<string, ListedShip>;
 /** What each cockpit is painted in, dark to light (seven shades; accent three): the cabin, the frame (her plating from outside), the fittings, the trim, the dials. */

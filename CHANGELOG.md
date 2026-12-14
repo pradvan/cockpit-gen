@@ -3,6 +3,14 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.3.3 (2026-12-14)
+
+- Each cockpit's paint comes from the shared list: the art builder and the instruments read the hull, frame, steel and
+  hazard ramps and the dial face from `COCKPIT_PAINT` (exported), the colours ship-gen and avatar-gen paint the same
+  ships in. The art rebuilds pixel for pixel.
+- The shared list at version 6: the space car's `hull` is `"hardtop"`, her hull in ship-gen, which draws her from outside now.
+- Building the art from source needs Node 20.19 or later.
+
 ## 0.3.2 (2026-12-14)
 
 - The shared list at version 4: each cockpit says its `craft`, `"ship"` or `"car"` (also on `SHIPS`), and
