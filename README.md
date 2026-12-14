@@ -394,7 +394,7 @@ The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the instruments), 
 
 ## Roadmap
 
-- **New window shapes** drawn entirely in code.
+- **New window shapes**, hand-crafted like the rest.
 - More ships, and a way to define your own.
 
 Ideas beyond these are welcome: open an issue.
