@@ -24,6 +24,7 @@ var CockpitGen = (() => {
     ANNIHILATIONS: () => ANNIHILATIONS,
     CAUTIONS: () => CAUTIONS,
     COCKPITS: () => COCKPITS,
+    COCKPIT_PAINT: () => COCKPIT_PAINT,
     CONDITIONS: () => CONDITIONS,
     FACTIONS: () => FACTIONS,
     FACTION_ALIAS: () => FACTION_ALIAS,
@@ -93,7 +94,7 @@ var CockpitGen = (() => {
   };
 
   // src/universe.mjs
-  var VERSION = 4;
+  var VERSION = 5;
   var FACTIONS = {
     settlers: { name: "Settlers", short: "SET", colour: "#6ecf7a", emblem: "shield and sprout", mark: "leaf", motto: "WE CAME TO BUILD. WE STAY TO KEEP IT.", home: "Settlers Home", family: "round", glass: "bubble", door: "plug" },
     corp: { name: "Corp", short: "CORP", colour: "#3d8fd4", emblem: "hexagon and chevrons", mark: "rank", motto: "EVERY SECTOR IS AN ASSET.", home: "Corp Home", family: "straight", glass: "raked", door: "blast" },
@@ -143,6 +144,43 @@ var CockpitGen = (() => {
     bulker: { name: "Bulker", len: 33, role: "trade", maker: "settlers", field: ["settlers", "nomads"] },
     frigate: { name: "Frigate", len: 35, role: "war", maker: "corp", field: ["corp", "cult"] },
     cruiser: { name: "Cruiser", len: 42, role: "war", maker: "cult", field: ["cult", "corp"] }
+  };
+  var COCKPIT_PAINT = {
+    cockpit1: {
+      hull: ["#0a0706", "#140e0c", "#1e1512", "#2a1d19", "#382722", "#48332c", "#5e443a"],
+      frame: ["#13080d", "#2e1510", "#47221a", "#79463b", "#9f5f4d", "#c49186", "#ecc8b8"],
+      steel: ["#120f10", "#221d1f", "#3a3336", "#5b5256", "#7a7173", "#9c9596", "#d4cfd0"],
+      accent: ["#1a0e08", "#c8782c", "#f0b070"],
+      face: "#0c0a0b"
+    },
+    cockpit6: {
+      hull: ["#06070b", "#0d0f15", "#14171f", "#1c202b", "#262b38", "#323848", "#434a5e"],
+      frame: ["#0b0d14", "#1e2638", "#34405a", "#4a5a7c", "#5c6d91", "#8494b6", "#c4cfe6"],
+      steel: ["#0c0c0c", "#1c1c1c", "#2e2e2e", "#434343", "#5b5b5b", "#737373", "#9c9596"],
+      accent: ["#1a1206", "#d89a1c", "#f2c040"],
+      face: "#0a0c0a"
+    },
+    cockpit4: {
+      hull: ["#050506", "#0b090a", "#111112", "#191a1b", "#212121", "#2c2a29", "#3a3634"],
+      frame: ["#0b090a", "#2a201c", "#56443b", "#6f5951", "#816962", "#98857b", "#c9b9ad"],
+      steel: ["#0d0d0d", "#1e1e1e", "#2f2f2f", "#444444", "#585858", "#716865", "#9a9290"],
+      accent: ["#140606", "#b8281c", "#e85040"],
+      face: "#080606"
+    },
+    cockpit5: {
+      hull: ["#05060a", "#0a0c13", "#10131c", "#171b26", "#1f2532", "#2a3140", "#384154"],
+      frame: ["#0a0c10", "#1c2228", "#2e3842", "#46525e", "#5e6c78", "#8a98a4", "#cfd8de"],
+      steel: ["#140f06", "#2c210c", "#4e3a14", "#7a5a1e", "#a8822c", "#d4ac48", "#f4dc90"],
+      accent: ["#140f06", "#a8822c", "#f4dc90"],
+      face: "#d8ccaa"
+    },
+    car: {
+      hull: ["#071615", "#0d2624", "#163a37", "#20524c", "#2e6c63", "#44897d", "#68aa9b"],
+      frame: ["#121418", "#2a2e36", "#4c535e", "#7a828e", "#a6aeb8", "#d2d8de", "#f4f6f8"],
+      steel: ["#24272c", "#3a3e44", "#52575e", "#6c7178", "#868b92", "#a2a6ac", "#c0c3c7"],
+      accent: ["#2a0808", "#c02428", "#ff9480"],
+      face: "#050c06"
+    }
   };
   var SHIP_COCKPITS = Object.keys(COCKPITS).filter((id) => COCKPITS[id].craft === "ship");
   var SHIP_IDS = [...Object.keys(SHIP_TYPES), ...SHIP_COCKPITS];
@@ -204,7 +242,7 @@ var CockpitGen = (() => {
     const id = whereIs(place).find((p) => PLACES[p].kind === "region");
     return id || null;
   }
-  var UNIVERSE = { VERSION, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, PLACE_KINDS, PLACES };
+  var UNIVERSE = { VERSION, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, PLACE_KINDS, PLACES };
 
   // src/data.js
   var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
@@ -268,76 +306,67 @@ var CockpitGen = (() => {
   var HYD = { core: [104, 10, 10, 240], body: [150, 22, 20, 228], rim: [196, 48, 36, 215], hi: [240, 140, 124, 235], mist: [176, 34, 28] };
   var STEEL = [[22, 22, 26, 255], [48, 48, 54, 255], [92, 92, 100, 255], [150, 150, 160, 255], [205, 205, 214, 255]];
   var WIRE = ["#d23a2a", "#e8c030", "#3a7ad8", "#3aa856", "#e8e8e8"];
+  var paintOf = (id) => {
+    const p = COCKPIT_PAINT[id];
+    return { H: p.hull, FR: p.frame, S: p.steel, haz: p.accent, face: p.face };
+  };
   var KIT_STYLE = {
     cockpit1: {
+      ...paintOf("cockpit1"),
       name: "civilian",
-      haz: ["#1a0e08", "#c8782c", "#f0b070"],
       bolt: "rivet",
       paint: "#ffc070",
       ph: "amber",
-      face: "#0c0a0b",
       tick: "#ffd8a0",
       red: "#ff4a3a",
       needle: "#ffffff",
       guard: ["#f0b828", "#201810"],
       arm: ["#5a0c08", "#c0281c", "#ff7058"],
       lamp: "a",
-      H: ["#0a0706", "#140e0c", "#1e1512", "#2a1d19", "#382722", "#48332c", "#5e443a"],
-      FR: ["#13080d", "#2e1510", "#47221a", "#79463b", "#9f5f4d", "#c49186", "#ecc8b8"],
-      S: ["#120f10", "#221d1f", "#3a3336", "#5b5256", "#7a7173", "#9c9596", "#d4cfd0"],
       body: "S",
       bez: "S",
       knob: "H"
     },
     cockpit6: {
+      ...paintOf("cockpit6"),
       name: "utility",
-      haz: ["#1a1206", "#d89a1c", "#f2c040"],
       bolt: "hex",
       rivets: true,
       paint: "#d8f0dc",
       ph: "green",
-      face: "#0a0c0a",
       tick: "#c8f0d0",
       red: "#ff4a3a",
       needle: "#ffe8a0",
       guard: ["#e8b020", "#14161c"],
       arm: ["#5a0c08", "#c0281c", "#ff7058"],
       lamp: "g",
-      H: ["#06070b", "#0d0f15", "#14171f", "#1c202b", "#262b38", "#323848", "#434a5e"],
-      FR: ["#0b0d14", "#1e2638", "#34405a", "#4a5a7c", "#5c6d91", "#8494b6", "#c4cfe6"],
-      S: ["#0c0c0c", "#1c1c1c", "#2e2e2e", "#434343", "#5b5b5b", "#737373", "#9c9596"],
       body: "S",
       bez: "FR",
       knob: "H"
     },
     cockpit4: {
+      ...paintOf("cockpit4"),
       name: "military",
-      haz: ["#140606", "#b8281c", "#e85040"],
       bolt: "hex",
       hood: true,
       paint: "#e8dcd0",
       ph: "red",
-      face: "#080606",
       tick: "#ff8070",
       red: "#ffd0a0",
       needle: "#ff9070",
       guard: ["#e89a20", "#0b090a"],
       arm: ["#5a0c08", "#c0281c", "#ff7058"],
       lamp: "r",
-      H: ["#050506", "#0b090a", "#111112", "#191a1b", "#212121", "#2c2a29", "#3a3634"],
-      FR: ["#0b090a", "#2a201c", "#56443b", "#6f5951", "#816962", "#98857b", "#c9b9ad"],
-      S: ["#0d0d0d", "#1e1e1e", "#2f2f2f", "#444444", "#585858", "#716865", "#9a9290"],
       body: "M",
       bez: "FR",
       knob: "H"
     },
     cockpit5: {
+      ...paintOf("cockpit5"),
       name: "luxury",
-      haz: ["#140f06", "#a8822c", "#f4dc90"],
       bolt: "hex",
       paint: "#f4dc90",
       ph: "warm",
-      face: "#d8ccaa",
       printed: true,
       tick: "#1a1410",
       red: "#b02010",
@@ -345,29 +374,22 @@ var CockpitGen = (() => {
       guard: ["#f4dc90", "#1a1410"],
       arm: ["#5a0c08", "#a82218", "#e86048"],
       lamp: "a",
-      H: ["#05060a", "#0a0c13", "#10131c", "#171b26", "#1f2532", "#2a3140", "#384154"],
-      FR: ["#0a0c10", "#1c2228", "#2e3842", "#46525e", "#5e6c78", "#8a98a4", "#cfd8de"],
-      S: ["#140f06", "#2c210c", "#4e3a14", "#7a5a1e", "#a8822c", "#d4ac48", "#f4dc90"],
       body: "FR",
       bez: "S",
       knob: "FR"
     },
     car: {
+      ...paintOf("car"),
       name: "civilian",
-      haz: ["#2a0808", "#c02428", "#ff9480"],
       bolt: "rivet",
       paint: "#f8f2e2",
       ph: "green",
-      face: "#050c06",
       tick: "#e8dec4",
       red: "#e2503e",
       needle: "#c02428",
       guard: ["#c02428", "#2a0808"],
       arm: ["#5c1012", "#c02428", "#e2503e"],
       lamp: "g",
-      H: ["#071615", "#0d2624", "#163a37", "#20524c", "#2e6c63", "#44897d", "#68aa9b"],
-      FR: ["#121418", "#2a2e36", "#4c535e", "#7a828e", "#a6aeb8", "#d2d8de", "#f4f6f8"],
-      S: ["#24272c", "#3a3e44", "#52575e", "#6c7178", "#868b92", "#a2a6ac", "#c0c3c7"],
       body: "S",
       bez: "FR",
       knob: "FR"

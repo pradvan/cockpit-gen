@@ -35,6 +35,14 @@ test("what is painted agrees with the list: each cockpit's trim, and her hazard 
   assert.deepEqual([...new Set(Object.values(KIT_STYLE).map((s) => s.name))].sort(), [...U.TRIMS].sort());
 });
 
+test("each cockpit is painted in the list's colours: hull, frame, steel, hazard stripes and dial face", () => {
+  for (const [k, p] of Object.entries(U.COCKPIT_PAINT)) {
+    const s = KIT_STYLE[k];
+    assert.deepEqual([s.H, s.FR, s.S, s.haz, s.face], [p.hull, p.frame, p.steel, p.accent, p.face], k);
+  }
+  assert.equal(K.COCKPIT_PAINT, U.COCKPIT_PAINT);
+});
+
 test("the list rides along", () => {
   assert.equal(K.PLACES, U.PLACES); assert.equal(K.FACTIONS, U.FACTIONS); assert.equal(K.COCKPITS, U.COCKPITS); assert.deepEqual(K.SHIP_IDS, U.SHIP_IDS); assert.deepEqual(K.SHIP_COCKPITS, U.SHIP_COCKPITS); assert.ok(!K.SHIP_IDS.includes("car"));
   assert.equal(K.factionId("merc"), "independent"); assert.equal(K.shipOf("civix").id, "cockpit1"); assert.deepEqual(K.whereIs("hangar"), ["hangar", "freeport", "lane"]);

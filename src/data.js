@@ -1,6 +1,6 @@
 // Pure tables: what a cockpit is made of. A game that copies the engine may change these.
 
-import { COCKPITS as LIST, upper } from "./universe.mjs";
+import { COCKPITS as LIST, COCKPIT_PAINT, upper } from "./universe.mjs";
 
 /** Module types a ship can fit, in the order the CPU status screen lists them. */
 export const MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
@@ -93,28 +93,25 @@ export const WIRE = ["#d23a2a", "#e8c030", "#3a7ad8", "#3aa856", "#e8e8e8"];
 // ---------- the instruments: modules in slots round the cockpit ----------
 
 /**
- * Each ship's own colour ramps (dark to light), the same ones cockpits.cjs paints the frame with: hull H, frame FR,
- * steel S. The kit housings are painted from these so they match the frame. body / bez / bolt name the ramp used for
+ * Each ship's own colour ramps (dark to light), from the shared list's COCKPIT_PAINT as cockpits.cjs paints the frame:
+ * hull H, frame FR, steel S. The kit housings are painted from these so they match the frame. body / bez / bolt name the ramp used for
  * housing faces, bezels and fasteners; paint is the label paint; face / tick / needle the dial; guard the power guard's
  * stripes; arm the master arm guard [dark, mid, light]; ph the screen phosphor; hood: screens wear a sun hood; haz the
  * hazard stripes [dark, mid, light] (debris when she dies).
  */
+/** The shared list's paint for a cockpit in this kit's keys: H hull, FR frame, S steel, haz the hazard stripes, face the dials. */
+const paintOf = (id) => { const p = COCKPIT_PAINT[id]; return { H: p.hull, FR: p.frame, S: p.steel, haz: p.accent, face: p.face }; };
 export const KIT_STYLE = {
-  cockpit1: { name: "civilian", haz: ["#1a0e08", "#c8782c", "#f0b070"], bolt: "rivet", paint: "#ffc070", ph: "amber", face: "#0c0a0b", tick: "#ffd8a0", red: "#ff4a3a", needle: "#ffffff", guard: ["#f0b828", "#201810"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "a",
-    H: ["#0a0706", "#140e0c", "#1e1512", "#2a1d19", "#382722", "#48332c", "#5e443a"], FR: ["#13080d", "#2e1510", "#47221a", "#79463b", "#9f5f4d", "#c49186", "#ecc8b8"],
-    S: ["#120f10", "#221d1f", "#3a3336", "#5b5256", "#7a7173", "#9c9596", "#d4cfd0"], body: "S", bez: "S", knob: "H" },
-  cockpit6: { name: "utility", haz: ["#1a1206", "#d89a1c", "#f2c040"], bolt: "hex", rivets: true, paint: "#d8f0dc", ph: "green", face: "#0a0c0a", tick: "#c8f0d0", red: "#ff4a3a", needle: "#ffe8a0", guard: ["#e8b020", "#14161c"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "g",
-    H: ["#06070b", "#0d0f15", "#14171f", "#1c202b", "#262b38", "#323848", "#434a5e"], FR: ["#0b0d14", "#1e2638", "#34405a", "#4a5a7c", "#5c6d91", "#8494b6", "#c4cfe6"],
-    S: ["#0c0c0c", "#1c1c1c", "#2e2e2e", "#434343", "#5b5b5b", "#737373", "#9c9596"], body: "S", bez: "FR", knob: "H" },
-  cockpit4: { name: "military", haz: ["#140606", "#b8281c", "#e85040"], bolt: "hex", hood: true, paint: "#e8dcd0", ph: "red", face: "#080606", tick: "#ff8070", red: "#ffd0a0", needle: "#ff9070", guard: ["#e89a20", "#0b090a"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "r",
-    H: ["#050506", "#0b090a", "#111112", "#191a1b", "#212121", "#2c2a29", "#3a3634"], FR: ["#0b090a", "#2a201c", "#56443b", "#6f5951", "#816962", "#98857b", "#c9b9ad"],
-    S: ["#0d0d0d", "#1e1e1e", "#2f2f2f", "#444444", "#585858", "#716865", "#9a9290"], body: "M", bez: "FR", knob: "H" },
-  cockpit5: { name: "luxury", haz: ["#140f06", "#a8822c", "#f4dc90"], bolt: "hex", paint: "#f4dc90", ph: "warm", face: "#d8ccaa", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a",
-    H: ["#05060a", "#0a0c13", "#10131c", "#171b26", "#1f2532", "#2a3140", "#384154"], FR: ["#0a0c10", "#1c2228", "#2e3842", "#46525e", "#5e6c78", "#8a98a4", "#cfd8de"],
-    S: ["#140f06", "#2c210c", "#4e3a14", "#7a5a1e", "#a8822c", "#d4ac48", "#f4dc90"], body: "FR", bez: "S", knob: "FR" },
-  car: { name: "civilian", haz: ["#2a0808", "#c02428", "#ff9480"], bolt: "rivet", paint: "#f8f2e2", ph: "green", face: "#050c06", tick: "#e8dec4", red: "#e2503e", needle: "#c02428", guard: ["#c02428", "#2a0808"], arm: ["#5c1012", "#c02428", "#e2503e"], lamp: "g",
-    H: ["#071615", "#0d2624", "#163a37", "#20524c", "#2e6c63", "#44897d", "#68aa9b"], FR: ["#121418", "#2a2e36", "#4c535e", "#7a828e", "#a6aeb8", "#d2d8de", "#f4f6f8"],
-    S: ["#24272c", "#3a3e44", "#52575e", "#6c7178", "#868b92", "#a2a6ac", "#c0c3c7"], body: "S", bez: "FR", knob: "FR" },
+  cockpit1: { ...paintOf("cockpit1"), name: "civilian", bolt: "rivet", paint: "#ffc070", ph: "amber", tick: "#ffd8a0", red: "#ff4a3a", needle: "#ffffff", guard: ["#f0b828", "#201810"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "a",
+    body: "S", bez: "S", knob: "H" },
+  cockpit6: { ...paintOf("cockpit6"), name: "utility", bolt: "hex", rivets: true, paint: "#d8f0dc", ph: "green", tick: "#c8f0d0", red: "#ff4a3a", needle: "#ffe8a0", guard: ["#e8b020", "#14161c"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "g",
+    body: "S", bez: "FR", knob: "H" },
+  cockpit4: { ...paintOf("cockpit4"), name: "military", bolt: "hex", hood: true, paint: "#e8dcd0", ph: "red", tick: "#ff8070", red: "#ffd0a0", needle: "#ff9070", guard: ["#e89a20", "#0b090a"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "r",
+    body: "M", bez: "FR", knob: "H" },
+  cockpit5: { ...paintOf("cockpit5"), name: "luxury", bolt: "hex", paint: "#f4dc90", ph: "warm", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a",
+    body: "FR", bez: "S", knob: "FR" },
+  car: { ...paintOf("car"), name: "civilian", bolt: "rivet", paint: "#f8f2e2", ph: "green", tick: "#e8dec4", red: "#e2503e", needle: "#c02428", guard: ["#c02428", "#2a0808"], arm: ["#5c1012", "#c02428", "#e2503e"], lamp: "g",
+    body: "S", bez: "FR", knob: "FR" },
 };
 
 /** The caution panel's lamps, in grid order (two rows of four). */

@@ -20,7 +20,7 @@
     "url": "git+https://github.com/pradvan/cockpit-gen.git"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "private": true,
   "type": "module",

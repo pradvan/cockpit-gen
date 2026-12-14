@@ -9,6 +9,10 @@
 //   python prep.py <outdir> && node cockpits.cjs <outdir> [cockpit1|cockpit6|cockpit4|cockpit5]
 const { createCanvas } = require("canvas");
 const fs = require("fs"), path = require("path");
+// Each ship's hull, frame and steel ramps are the shared list's (COCKPIT_PAINT), so the art, the instruments, the ship
+// seen from outside (ship-gen) and a portrait's backdrop (avatar-gen) are the same colours.
+const { COCKPIT_PAINT } = require("./src/universe.mjs");
+const paintOf = (id) => ({ H: COCKPIT_PAINT[id].hull, FR: COCKPIT_PAINT[id].frame, S: COCKPIT_PAINT[id].steel });
 const OUT = process.argv[2], ONLY = process.argv[3];
 const MAIN = require.main === module; // run as a script: build the four ships; required: lend the frame painter
 const WIDE = 720, BOX = 400, OX = 160, H = 300, SCALE = 4;
@@ -225,26 +229,20 @@ const SHIPS = [
           if (f && f.d > 3.9 && f.d < f.pane.R - 1.5) set(x, y, V[(rnd() * 3) | 0]); }
       }
     }, seed: 1968, mainR: 9, sideR: 7,
-    H: ["#0a0706", "#140e0c", "#1e1512", "#2a1d19", "#382722", "#48332c", "#5e443a"],
-    FR: ["#13080d", "#2e1510", "#47221a", "#79463b", "#9f5f4d", "#c49186", "#ecc8b8"],
-    S: ["#120f10", "#221d1f", "#3a3336", "#5b5256", "#7a7173", "#9c9596", "#d4cfd0"],
+    ...paintOf("cockpit1"),
     wear(x, y) { if (rnd() < 0.3) { set(x, y, FR[2]); set(x + 1, y, FR[1]); } else set(x, y, FR[3]); },
     fasten: rivet,
   },
   { // TAIYOTA TAKOMA (t1_02): slate blue, grey engine blocks
     file: "cockpit6", dashY: 272, dashBolts: true,
     dashTop: ["#0c0c0c", "#1c1c1c", "#2e2e2e", "#434343", "#5b5b5b", "#737373", "#9c9596"], seed: 2207, mainR: 8, sideR: 7,
-    H: ["#06070b", "#0d0f15", "#14171f", "#1c202b", "#262b38", "#323848", "#434a5e"],
-    FR: ["#0b0d14", "#1e2638", "#34405a", "#4a5a7c", "#5c6d91", "#8494b6", "#c4cfe6"],
-    S: ["#0c0c0c", "#1c1c1c", "#2e2e2e", "#434343", "#5b5b5b", "#737373", "#9c9596"],
+    ...paintOf("cockpit6"),
     wear(x, y) { if (rnd() < 0.5) set(x, y, FR[5]); else { set(x, y, FR[2]); set(x + 1, y, FR[2]); } },
     fasten: hexBolt,
   },
   { // CHEVRON SILVRADO (t1_03): taupe armour, black plating; one window, so panel seams run out from it
     file: "cockpit4", dashY: 266, glassBow: 0.55, smallPanes: true, stripe: "#ff9a20", seed: 4404, mainR: 11, sideR: 6,
-    H: ["#050506", "#0b090a", "#111112", "#191a1b", "#212121", "#2c2a29", "#3a3634"],
-    FR: ["#0b090a", "#2a201c", "#56443b", "#6f5951", "#816962", "#98857b", "#c9b9ad"],
-    S: ["#0d0d0d", "#1e1e1e", "#2f2f2f", "#444444", "#585858", "#716865", "#9a9290"],
+    ...paintOf("cockpit4"),
     wear(x, y) { set(x, y, ST[4]); if (rnd() < 0.4) set(x + 1, y, ST[5]); },
     fasten: hexBolt,
     decorate: () => seams([364, 140], [[0, 0], [150, 0], [270, 0], [450, 0], [570, 0], [720, 0], [720, 150], [0, 150], [0, 300], [140, 300], [280, 300], [440, 300], [580, 300], [720, 300]]),
@@ -252,9 +250,7 @@ const SHIPS = [
   { // cockpit5 Aurum: gunmetal frame, brass bolts; a windshield, two leaning side wings and a skylight over each wing
     file: "cockpit5", dashY: 258, smallPanes: true,
     dashTop: ["#140f06", "#1a1f2a", "#2a3140", "#3a4456", "#4a566a", "#d4ac48", "#f4dc90"], seed: 5150, mainR: 10, sideR: 6,
-    H: ["#05060a", "#0a0c13", "#10131c", "#171b26", "#1f2532", "#2a3140", "#384154"],
-    FR: ["#0a0c10", "#1c2228", "#2e3842", "#46525e", "#5e6c78", "#8a98a4", "#cfd8de"],
-    S: ["#140f06", "#2c210c", "#4e3a14", "#7a5a1e", "#a8822c", "#d4ac48", "#f4dc90"],
+    ...paintOf("cockpit5"),
     wear(x, y) { if (rnd() < 0.4) set(x, y, FR[5]); else { set(x, y, FR[2]); set(x + 1, y, FR[1]); } },
     fasten: hexBolt,
     decorate: () => seams([360, 120], [[0, 0], [130, 0], [300, 0], [420, 0], [590, 0], [720, 0], [0, 300], [120, 300], [260, 300], [460, 300], [600, 300], [720, 300]]),
