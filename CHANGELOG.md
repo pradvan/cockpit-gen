@@ -12,7 +12,7 @@ the version you copy before you swap it in.
 
 Tougher and faster: nothing a game sends can break the cockpit, long fights cost no more per hit, pop-out monitors
 fit wide screens, and her end throws both guns. Nothing in a game's normal use looks different, except the end of
-the ship (see Changed).
+the ship.
 
 ### Nothing a game sends can break the cockpit
 - `blowout(p)` and a save that names a pane the view does not have are ignored.
