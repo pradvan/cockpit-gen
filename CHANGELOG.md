@@ -3,6 +3,12 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.3.2 (2026-12-14)
+
+- The shared list at version 4: each cockpit says its `craft`, `"ship"` or `"car"` (also on `SHIPS`), and
+  `SHIP_COCKPITS` lists the four ships. `SHIP_IDS` is the fifteen types and those four: the space car is not a ship,
+  so a game that builds a ship for every id no longer meets it. The car's `hull` is `null`. Nothing is drawn differently.
+
 ## 0.3.1 (2026-12-14)
 
 - Hits on a pane that is giving way now draw only their own mark, so a hundred hits cost the same at 750 marks as at

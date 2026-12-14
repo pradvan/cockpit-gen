@@ -1,5 +1,5 @@
-// The kit against the shared list (src/universe.mjs, a copy of universe-gen's bundle): the same four cockpit ships by
-// id, designation, type, trim and door. Change one here and this fails.
+// The kit against the shared list (src/universe.mjs, a copy of universe-gen's bundle): the same cockpits (four ships and
+// the car) by id, craft, designation, type, trim and door. Change one here and this fails.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -18,7 +18,7 @@ test("the copy is the one its stamp names", () => {
 test("the cockpits: the list's ids in its order, each with the list's designation, type, hull, lines, glass, door and ink", () => {
   assert.deepEqual(Object.keys(K.SHIPS), Object.keys(U.COCKPITS));
   for (const [k, c] of Object.entries(U.COCKPITS)) {
-    assert.deepEqual(K.SHIPS[k], { name: c.name, type: U.upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker });
+    assert.deepEqual(K.SHIPS[k], { craft: c.craft, name: c.name, type: U.upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker });
   }
 });
 
@@ -36,6 +36,6 @@ test("what is painted agrees with the list: each cockpit's trim, and her hazard 
 });
 
 test("the list rides along", () => {
-  assert.equal(K.PLACES, U.PLACES); assert.equal(K.FACTIONS, U.FACTIONS); assert.equal(K.COCKPITS, U.COCKPITS); assert.deepEqual(K.SHIP_IDS, U.SHIP_IDS);
+  assert.equal(K.PLACES, U.PLACES); assert.equal(K.FACTIONS, U.FACTIONS); assert.equal(K.COCKPITS, U.COCKPITS); assert.deepEqual(K.SHIP_IDS, U.SHIP_IDS); assert.deepEqual(K.SHIP_COCKPITS, U.SHIP_COCKPITS); assert.ok(!K.SHIP_IDS.includes("car"));
   assert.equal(K.factionId("merc"), "independent"); assert.equal(K.shipOf("civix").id, "cockpit1"); assert.deepEqual(K.whereIs("hangar"), ["hangar", "freeport", "lane"]);
 });

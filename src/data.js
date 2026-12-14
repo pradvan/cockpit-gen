@@ -10,12 +10,13 @@ export const MODULE_LABELS = { scanner: "Scanner", cpu: "CPU", power_core: "Powe
 export const CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed: 2 };
 
 /**
- * The cockpits that have art: the four cockpit ships of the shared list (src/universe.mjs, a copy of universe-gen's
- * bundle, which the ship and avatar kits carry too). name: her designation (the type's letters and her length in
- * metres); type spells it out; trim: this cockpit's fit; hull: her hull's id in ship-gen; len: metres; family, glass,
+ * The cockpits that have art: the shared list's cockpits, four ships and the space car (src/universe.mjs, a copy of
+ * universe-gen's bundle, which the ship and avatar kits carry too). craft: "ship" or "car". name: her designation (the
+ * type's letters and her length in metres); type spells it out; trim: this cockpit's fit; hull: her hull's id in
+ * ship-gen (null for the car); len: metres; family, glass,
  * door: her lines, canopy and airlock; ink: the colour of her instruments; maker: whose lines she has.
  */
-export const SHIPS = Object.fromEntries(Object.entries(LIST).map(([k, c]) => [k, { name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker }]));
+export const SHIPS = Object.fromEntries(Object.entries(LIST).map(([k, c]) => [k, { craft: c.craft, name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker }]));
 
 /** Screen phosphors (5 steps, dark to light). */
 export const PHOS = {
