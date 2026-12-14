@@ -205,7 +205,7 @@ export function createAnnihilation(K) {
       at(P.breakup, () => breakup());
       if (P.after) spread(P.after, () => after());
     }
-    at(P.dark, () => { A.stage = "dark"; A.darkAt = A.f; K.emit("dark", {}); });
+    at(P.dark, () => { if (A.darkAt != null) return; A.stage = "dark"; A.darkAt = A.f; K.emit("dark", {}); }); // reduced motion went dark at the breakup
     A.plan.sort((a, b) => a[0] - b[0]);
   }
 
@@ -395,7 +395,7 @@ export function createAnnihilation(K) {
     }
   }
   function breakup() {
-    if (K.calm()) { A.stage = "dark"; A.darkAt = A.f; A.skipBreak = true; K.emit("breakup", { pieces: 0 }); return; }
+    if (K.calm()) { A.stage = "dark"; A.darkAt = A.f; A.skipBreak = true; K.emit("breakup", { pieces: 0 }); K.emit("dark", {}); return; }
     cutRows(H); // a quick death may not have finished the cuts
     const snap = A.snap || K.canvasOf(VW, H), sxc = snap.getContext("2d"); if (!A.snap) sxc.drawImage(K.canvas, 0, 0); // the cockpit before the fire was drawn over it
     const src = sxc.getImageData(0, 0, VW, H).data, { own, N } = A.cut, r = A.sr; // src and own run row by row from X0; box[] holds box x

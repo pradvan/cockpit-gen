@@ -152,7 +152,10 @@ export function createExtras(K) {
     emitter(on) { X.cut = !!on; },
     mounts() { const M = mounts(); return { guns: M.guns.map((g) => ({ ...g })), nose: { ...M.nose } }; },
     setWork(list, o) { X.work = (list || []).map((w) => ({ ...w })); if (o && o.brackets != null) X.brackets = !!o.brackets; if (o && o.empty != null) X.empty = !!o.empty; },
-    rig(r) { if (r) { X.rig = { x: +r.x, y: +r.y, spark: +r.spark || 0, stowed: !!r.stowed }; X.rigSeen = true; } else X.rig = null; },
+    rig(r) { // the torch goes where it is sent, on the view: a point off it (or not a number) would draw an arm without end
+      if (!r) { X.rig = null; return; }
+      const x = +r.x, y = +r.y; if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      X.rig = { x: Math.max(X0, Math.min(X1 - 1, x)), y: Math.max(0, Math.min(H - 1, y)), spark: Number.isFinite(+r.spark) ? +r.spark : 0, stowed: !!r.stowed }; X.rigSeen = true; },
     get rigState() { return X.rig ? { ...X.rig } : null; },
     railY(x) { const r = rail(); return r.y[Math.max(0, Math.min(W - 1, Math.round(x)))]; },
   };

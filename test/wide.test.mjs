@@ -1,5 +1,6 @@
 // Wide cockpits: the view is wider than the 4:3 box, the box keeps its coordinates, the wings are x < 0 and x >= 400.
 // At 400 everything is as it was (test/picture.test.mjs holds that pixel for pixel); here: the wide views themselves.
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas, ImageData, loadImage } from "canvas";
@@ -114,7 +115,7 @@ const maskOf = async (f) => { const im = await loadImage(f), c = createCanvas(im
 
 test("every ship has a wide mask whose middle is its 400 mask, and wide art 720 x 300", async () => {
   for (const k of SHIPS) {
-    const wide = await maskOf(new URL(`../masks/${k}_wide.png`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), box = await maskOf(new URL(`../masks/${k}_glass.png`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+    const wide = await maskOf(fileURLToPath(new URL(`../masks/${k}_wide.png`, import.meta.url))), box = await maskOf(fileURLToPath(new URL(`../masks/${k}_glass.png`, import.meta.url)));
     assert.equal(wide.w, 720, k); assert.equal(box.w, 400, k);
     for (let y = 0; y < 300; y++) for (let x = 0; x < 400; x++) if (wide.m[y * 720 + 160 + x] !== box.m[y * 400 + x]) assert.fail(`${k}: the wide mask's middle differs from the 400 mask at ${x},${y}`);
     for (const f of ["on", "off"]) { const im = await loadImage(ART[k].wide[f]); assert.deepEqual([im.width, im.height], [720, 300], k + " " + f); }

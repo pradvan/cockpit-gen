@@ -239,7 +239,9 @@ function mods() { const box = $("mods"); box.innerHTML = "";
 $("save").onclick = () => { try { localStorage.setItem("cockpit-save", JSON.stringify(cp.save())); toast("Saved in this browser"); } catch (e) { toast("Could not save: " + e.message); } };
 $("load").onclick = () => { let s = null; try { s = JSON.parse(localStorage.getItem("cockpit-save")); } catch (e) { /* nothing kept */ }
   if (!s) { toast("Nothing saved yet"); return; }
-  cp.load(s).then(() => { fitted = new Set(s.fitted); $("energy").value = Math.round(s.energy * 100); $("energyV").textContent = $("energy").value + "%"; tog("power", s.power); $("power").textContent = s.power ? "Power on" : "Power off"; title(); cards(); mods(); toast("Loaded"); }); };
+  Promise.resolve().then(() => cp.load(s)).then(() => { const st = cp.state; fitted = new Set(st.fitted); $("energy").value = Math.round((Number.isFinite(+s.energy) ? +s.energy : 1) * 100); $("energyV").textContent = $("energy").value + "%";
+    const on = s.power !== false; tog("power", on); $("power").textContent = on ? "Power on" : "Power off"; Object.assign(ctl, cp.getControls()); title(); cards(); mods(); switches(); toast("Loaded"); },
+    (e) => toast("Could not load: " + e.message)); }; // a save it cannot read changes nothing
 
 // ---------- crew ----------
 $("cutter").onclick = () => { cutOn = !cutOn; cp.emitter(cutOn); tog("cutter", cutOn); };
@@ -297,10 +299,12 @@ let lastAt = 0;
 const listen = (c) => { for (const ev of Object.keys(EVENT_TEXT)) c.on(ev, (d) => { const what = d && d.module ? MODULE_LABELS[d.module] + " " + d.condition : ""; $("last").innerHTML = `Last: <b>${EVENT_TEXT[ev]}</b>${what ? " (" + what + ")" : ""}`; lastAt = performance.now(); }); };
 listen(cp);
 /** A new shape is a new cockpit: she is saved, made again that wide and loaded, so every mark, fire and pane comes along. */
+let aspectSeq = 0; // the last shape clicked wins, however the loads finish
 async function setAspect(w) {
   if (w === cp.width) return;
-  const s = cp.save(), next = createCockpit({ background: "space", ownHull: true, width: w });
-  listen(next); await next.ready; await next.load(s);
+  const seq = ++aspectSeq, next = createCockpit({ background: "space", ownHull: true, width: w });
+  listen(next); await next.ready; if (seq !== aspectSeq) return;
+  await next.load(cp.save()); if (seq !== aspectSeq) return; // saved as she is now, after the art came: nothing done meanwhile is lost
   next.setControls(ctl); next.setReadings({ caution }); if (cutOn) next.emitter(true);
   cp = next; window.cockpit = cp; view.width = cp.width; view.style.setProperty("--ar", cp.width / 300); aspects();
   try { localStorage.setItem("cockpit-aspect", String(w)); } catch (e) { /* a private window */ }

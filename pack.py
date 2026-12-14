@@ -21,3 +21,13 @@ for name in names:
 data = os.path.join(src, "cockpit-data.js")
 if os.path.exists(data) and not sys.argv[2:]:
     open(os.path.join(HERE, "cockpit-data.js"), "wb").write(open(data, "rb").read()); print("cockpit-data.js")
+# the space car (car.cjs writes into <outdir>/car): the pieces and the engine's art kept in art/car, refreshed as they are
+# (only the files art/car already holds; the 4x copies, the stage sheets and sky.png are not the build's to replace)
+if not sys.argv[2:]:
+    for sub in ("", "engine"):
+        have, made = os.path.join(DEST, "car", sub), os.path.join(src, "car", sub)
+        if not (os.path.isdir(have) and os.path.isdir(made)): continue
+        for f in sorted(os.listdir(have)):
+            if f == "sky.png" or not os.path.isfile(os.path.join(have, f)) or not os.path.isfile(os.path.join(made, f)): continue
+            open(os.path.join(have, f), "wb").write(open(os.path.join(made, f), "rb").read())
+        print("art/car/" + sub, "refreshed")

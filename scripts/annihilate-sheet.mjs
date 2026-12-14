@@ -18,4 +18,4 @@ for (const [r, kind] of kinds.entries()) {
   console.log(kind, JSON.stringify(c.annihilation), "worst ms", worst.toFixed(1), JSON.stringify(cnt));
 }
 fs.mkdirSync("out", { recursive: true });
-fs.writeFileSync(process.argv[3] || "out/annihilate.png", sheet.toBuffer("image/png"));
+fs.mkdirSync("out", { recursive: true }); fs.writeFileSync(process.argv[3] || "out/annihilate.png", sheet.toBuffer("image/png"));

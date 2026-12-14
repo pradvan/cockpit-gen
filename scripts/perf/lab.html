@@ -17,7 +17,8 @@
 </style>
 <body>
 <script>window.__t = { nav: performance.now() };</script>
-<script>document.write('<script src="' + (new URLSearchParams(location.search).get("bundle") || "../../bundle/cockpit.js") + '"><\/script>'); // bundle=: another build, to compare</script>
+<script>{ const b = new URLSearchParams(location.search).get("bundle"); // bundle=: another build of this server's, to compare (a relative .js path, nothing else)
+  document.write('<script src="' + (b && /^(?!\/\/)[\w.\/-]+\.js$/.test(b) ? b : "../../bundle/cockpit.js") + '"><\/script>'); }</script>
 <script>
 (() => {
   const T = window.__t; T.script = performance.now();

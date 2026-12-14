@@ -3,9 +3,11 @@
 // painted the way the kit housings are: the ship's own ramps, a darkest-tone outline, a bevel lit from the top left,
 // a gasket round the glass, that ship's bolts, a dithered cast shadow, a glare streak on the glass and a power lamp.
 // The game paints what is on the screen; this draws the casing, the arms and the motion. Opaque pixels only.
-import { W, H, BAYER } from "./util.js";
+import { W, H, MAX_W, BAYER } from "./util.js";
 import { KIT_STYLE } from "./data.js";
 
+const CACHE_MAX = 24; // casings kept (a host that tweens a monitor's size makes a new one each size)
+const own = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
 const LV = [-0.55, -0.83], INSET = 4, OUT = 4, SHADOW = 3; // the glass sits INSET inside the monitor's rect; the casing reaches OUT beyond it
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const dz = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
@@ -14,12 +16,14 @@ const pick = (r, t, x, y) => { t = Math.max(0, Math.min(1, t)) * (r.length - 1);
 /** @param {object} o { env: { createCanvas }, ship } */
 export function createPopout(o = {}) {
   const env = o.env || { createCanvas: (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; } };
-  let ship = KIT_STYLE[o.ship] ? o.ship : "cockpit6", n = 0;
+  let ship = own(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
   const cache = new Map(), scratch = env.createCanvas(W, H), sx = scratch.getContext("2d");
   const pal = () => { const K = KIT_STYLE[ship], Hh = K.H.map(hex), M = [Hh[0], Hh[2], Hh[3], Hh[4], Hh[5], Hh[6], hex(K.FR[3])]; return { K, H: Hh, B: K.body === "M" ? M : K[K.body].map(hex), S: K.S.map(hex) }; }; // the body ramp the kit housings use
   /** The casing for a monitor whose rect is iw x ih (it reaches OUT beyond it), with room for its shadow: painted once per ship and size. */
   function casing(iw, ih) {
-    const w = iw + OUT * 2, h = ih + OUT * 2, key = ship + ":" + w + "x" + h; if (cache.has(key)) return cache.get(key);
+    iw = Math.max(1, Math.min(MAX_W, Math.round(iw))); ih = Math.max(1, Math.min(H, Math.round(ih))); // whole pixels: the rows below are indexed by the width
+    const w = iw + OUT * 2, h = ih + OUT * 2, key = ship + ":" + w + "x" + h; if (cache.has(key)) { const hit = cache.get(key); cache.delete(key); cache.set(key, hit); return hit; }
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value); // the one used longest ago
     const P = pal(), cw = w + SHADOW, ch = h + SHADOW, c = env.createCanvas(cw, ch), x = c.getContext("2d"), im = x.getImageData(0, 0, cw, ch), d = im.data;
     const set = (px, py, col) => { if (px < 0 || py < 0 || px >= cw || py >= ch) return; const k = (py * cw + px) * 4; d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = 255; };
     const r = 4, sd = (px, py) => { const qx = Math.abs(px + 0.5 - w / 2) - w / 2 + r, qy = Math.abs(py + 0.5 - h / 2) - h / 2 + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
@@ -42,7 +46,7 @@ export function createPopout(o = {}) {
   }
   const A = {
     get ship() { return ship; },
-    setShip(k) { if (KIT_STYLE[k]) ship = k; },
+    setShip(k) { if (own(KIT_STYLE, k)) ship = k; },
     /** The glass of a monitor placed at { x, y, w, h }: where the game paints its picture. */
     screen(r) { return { x: r.x + INSET, y: r.y + INSET, w: r.w - INSET * 2, h: r.h - INSET * 2 }; },
     /**
@@ -50,10 +54,10 @@ export function createPopout(o = {}) {
      * canvas holding the picture at the screen's own place (screen(m)); open 0 = stowed, 1 = facing us.
      */
     draw(ctx, m) {
-      n++; const u = Math.max(0, Math.min(1, m.open)); if (u <= 0) return;
+      n++; const u = Math.max(0, Math.min(1, m.open)); if (!(u > 0) || !(m.w >= 1) || !(m.h >= 1)) return; // shut, or no size: nothing to draw
       const e = 1 - (1 - u) ** 3, P = pal(), cs = casing(m.w, m.h), s = A.screen(m), was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
       // the monitor flat, as it will look facing us, then shown turning in
-      const X0 = m.x - OUT, Y0 = m.y - OUT, MW = m.w + OUT * 2 + SHADOW, MH = m.h + OUT * 2 + SHADOW;
+      const X0 = m.x - OUT, Y0 = m.y - OUT, MW = cs.w + SHADOW, MH = cs.h + SHADOW; // the casing's own whole size
       sx.clearRect(0, 0, W, H); sx.drawImage(cs.c, X0, Y0);
       if (m.content) sx.drawImage(m.content, s.x, s.y, s.w, s.h, s.x, s.y, s.w, s.h);
       if (o.glare !== false) sx.fillStyle = "#cfe0f0"; if (o.glare !== false) for (let k = 0; k < s.h * 0.6; k++) for (let j = 0; j < 4; j++) { const gx = s.x + s.w - 18 - k + j, gy = s.y + k; if (gx > s.x && dz(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1); } // a faint glare band across the glass

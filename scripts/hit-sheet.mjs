@@ -4,8 +4,9 @@
 import { createCanvas, ImageData, loadImage } from "canvas";
 import { createCockpit } from "../src/index.js";
 import fs from "node:fs";
+import path from "node:path";
 
-const out = process.argv[2] || "hit-sheet.png", ship = process.argv[3] || "cockpit6", times = (process.argv[4] || "1,4,8,14,22,34,50").split(",").map(Number);
+const out = process.argv[2] || "out/hit-sheet.png", ship = process.argv[3] || "cockpit6", times = (process.argv[4] || "1,4,8,14,22,34,50").split(",").map(Number);
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
 const HITS = [
   ["missile on the console", (c) => c.hit("missile", 120, 270, -1.2), [120, 250]],
@@ -34,4 +35,4 @@ for (const [name, fn, at] of HITS) for (const on of [false, true]) {
   row++;
 }
 sx.fillStyle = "#ddd"; for (const [col, t] of times.entries()) sx.fillText("+" + t, LW + col * CW + 4, 12);
-fs.writeFileSync(out, sheet.toBuffer("image/png")); console.log("wrote", out);
+fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, sheet.toBuffer("image/png")); console.log("wrote", out);

@@ -2018,10 +2018,14 @@ function createExtras(K) {
       if (o && o.empty != null) X.empty = !!o.empty;
     },
     rig(r) {
-      if (r) {
-        X.rig = { x: +r.x, y: +r.y, spark: +r.spark || 0, stowed: !!r.stowed };
-        X.rigSeen = true;
-      } else X.rig = null;
+      if (!r) {
+        X.rig = null;
+        return;
+      }
+      const x = +r.x, y = +r.y;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      X.rig = { x: Math.max(X0, Math.min(X1 - 1, x)), y: Math.max(0, Math.min(H - 1, y)), spark: Number.isFinite(+r.spark) ? +r.spark : 0, stowed: !!r.stowed };
+      X.rigSeen = true;
     },
     get rigState() {
       return X.rig ? { ...X.rig } : null;
@@ -2864,6 +2868,7 @@ function createAnnihilation(K) {
       if (P.after) spread(P.after, () => after());
     }
     at(P.dark, () => {
+      if (A2.darkAt != null) return;
       A2.stage = "dark";
       A2.darkAt = A2.f;
       K.emit("dark", {});
@@ -3219,7 +3224,7 @@ function createAnnihilation(K) {
   function cutRows(n) {
     const C2 = A.cut;
     if (!C2 || C2.y >= H) return;
-    const { cols, rows, cw, ch, sx, sy, own, clear, WX, WY, J } = C2;
+    const { cols, rows, cw, ch, sx, sy, own: own3, clear, WX, WY, J } = C2;
     for (const y1 = Math.min(H, C2.y + n); C2.y < y1; C2.y++) {
       const y = C2.y;
       for (let x = X0, j = y * VW; x < X1; x++, j++) {
@@ -3234,7 +3239,7 @@ function createAnnihilation(K) {
             best = k;
           }
         }
-        own[j] = best;
+        own3[j] = best;
       }
     }
   }
@@ -3244,12 +3249,13 @@ function createAnnihilation(K) {
       A.darkAt = A.f;
       A.skipBreak = true;
       K.emit("breakup", { pieces: 0 });
+      K.emit("dark", {});
       return;
     }
     cutRows(H);
     const snap = A.snap || K.canvasOf(VW, H), sxc = snap.getContext("2d");
     if (!A.snap) sxc.drawImage(K.canvas, 0, 0);
-    const src = sxc.getImageData(0, 0, VW, H).data, { own, N } = A.cut, r = A.sr;
+    const src = sxc.getImageData(0, 0, VW, H).data, { own: own3, N } = A.cut, r = A.sr;
     const box = new Int16Array(N * 4);
     for (let k = 0; k < N; k++) {
       box[k * 4] = X1;
@@ -3258,7 +3264,7 @@ function createAnnihilation(K) {
       box[k * 4 + 3] = -1;
     }
     for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) {
-      const k = own[j];
+      const k = own3[j];
       if (k < 0 || src[j * 4 + 3] < 8) continue;
       const b = k * 4;
       if (x < box[b]) box[b] = x;
@@ -3274,12 +3280,12 @@ function createAnnihilation(K) {
       made[k] = { c, cx, im, d: im.data, g, gx, gm, gd: gm.data, n: 0 };
     }
     for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) {
-      const k = own[j];
+      const k = own3[j];
       if (k < 0 || src[j * 4 + 3] < 8) continue;
       const m = made[k], d = m.d;
       m.n++;
-      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own[j - 1] !== k || own[j + 1] !== k || own[j - VW] !== k || own[j + VW] !== k;
-      const t = edge ? 0.75 : own[j - 2] !== k || own[j + 2] !== k || own[j - 2 * VW] !== k || own[j + 2 * VW] !== k ? 0.25 : 0;
+      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own3[j - 1] !== k || own3[j + 1] !== k || own3[j - VW] !== k || own3[j + VW] !== k;
+      const t = edge ? 0.75 : own3[j - 2] !== k || own3[j + 2] !== k || own3[j - 2 * VW] !== k || own3[j + 2 * VW] !== k ? 0.25 : 0;
       d[o] = src[j * 4] + (60 - src[j * 4]) * t;
       d[o + 1] = src[j * 4 + 1] + (22 - src[j * 4 + 1]) * t;
       d[o + 2] = src[j * 4 + 2] + (14 - src[j * 4 + 2]) * t;
@@ -3572,6 +3578,10 @@ var HB_GAP = 8;
 var HIT_BLAST = { missile: { recipe: "burst", R: 24, out: ["burst", 32] }, collision: { recipe: "crackle", R: 16, out: ["pop", 16] } };
 var MODULE_BLAST = { engine: "oil", reactor: "reactor", hydraulics: "chemical" };
 var MAX_DROPS = 6;
+var MAX_AGAIN = 48;
+var CONFX_PACK = 6e3;
+var own = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
+var num = (v, d = 0) => v !== null && v !== "" && typeof v !== "boolean" && Number.isFinite(+v) ? +v : d;
 function browserEnv() {
   return {
     createCanvas: (w, h) => {
@@ -3631,7 +3641,7 @@ function createCockpit(o = {}) {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
-  const listeners = {};
+  const listeners = /* @__PURE__ */ Object.create(null);
   const emit = (ev, d) => {
     for (const f of listeners[ev] || []) f(d);
   };
@@ -3752,7 +3762,7 @@ function createCockpit(o = {}) {
   };
   let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
-    if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
+    if (!own(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
     const was = ck;
     ck = k;
     const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
@@ -4823,6 +4833,7 @@ function createCockpit(o = {}) {
         }
       }
     }
+    if (S.drips.some((d) => d.cur >= d.len)) S.drips = S.drips.filter((d) => d.cur < d.len);
   }
   const FW = 20, FH = 34;
   function addFire(x, y, i, mod = null, fuel = null) {
@@ -4836,13 +4847,13 @@ function createCockpit(o = {}) {
       heat: new Uint8Array(FW * FH),
       ph: rnd() * 6.28,
       air: 1,
-      fuel: FUELS[fuel] ? fuel : mod && MODULE_FUEL[mod] || "plain",
+      fuel: own(FUELS, fuel) ? fuel : own(MODULE_FUEL, mod) && MODULE_FUEL[mod] || "plain",
       w: 0.65 + rnd() * 0.35,
       flare: 0
     });
     return id;
   }
-  const fuelOf = (f) => FUELS[f.fuel] || FUELS.plain;
+  const fuelOf = (f) => own(FUELS, f.fuel) ? FUELS[f.fuel] : FUELS.plain;
   function fireSpot(mod) {
     const i = INST.find((q) => q.mod === mod && q.t !== "switches");
     if (i) return [i.cx, Math.min(H - 4, i.cy + Math.min(10, (i.rad || 8) * 0.5))];
@@ -5034,8 +5045,9 @@ function createCockpit(o = {}) {
     emit("wires", { x: x0, y: y0 });
   }
   function setHull(v) {
+    if (num(v, NaN) !== num(v, 0)) return;
     const before = S.hull;
-    S.hull = clamp01(v);
+    S.hull = clamp01(+v);
     if (S.hull < before) {
       for (const th of [0.5, 0.25]) if (before >= th && S.hull < th) {
         dropWires();
@@ -5046,9 +5058,12 @@ function createCockpit(o = {}) {
   }
   const SPARK_OF = { bullet: "hot", laser: "melt", missile: "hot", collision: "grind" };
   function hit(type = "bullet", x, y, angle, opts) {
-    if (!WEAPONS[type]) type = "bullet";
-    const aimed = x != null;
-    if (!aimed) [x, y] = aimFromDirection(angle);
+    if (!own(WEAPONS, type)) type = "bullet";
+    const aimed = num(x, NaN) === num(x, 0) && num(y, NaN) === num(y, 0);
+    if (aimed) {
+      x = +x;
+      y = +y;
+    } else [x, y] = aimFromDirection(angle);
     const w = WEAPONS[type], p = paneAt(x, y), light = type === "chip" || type === "scrape";
     if (ownHull) setHull(S.hull - w.dmg);
     if (light) {
@@ -5079,7 +5094,10 @@ function createCockpit(o = {}) {
     kickFrom(x, y, w.shake * 1.6, type === "missile" ? 26 : type === "collision" ? 20 : 12);
     const sk = SPARK_OF[type];
     if (consoleAt(x, y)) {
-      if (!breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 20 : 3)) metalHoleFx(S.conFx, x | 0, y | 0, type === "missile");
+      if (!breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 20 : 3)) {
+        metalHoleFx(S.conFx, x | 0, y | 0, type === "missile");
+        if (S.conFx.length > CONFX_PACK) S.conFx = packFx(S.conFx);
+      }
       sparks(x, y, 14, true, sk);
       return;
     }
@@ -5114,6 +5132,7 @@ function createCockpit(o = {}) {
     markAdded(was);
   }
   const failing = (p) => S.failing.some((f) => f.p === p);
+  const okPane = (p) => Number.isInteger(p) && p >= 0 && p < paneList.length;
   const biggestPane = () => {
     let p = -1, n = -1;
     for (let q = 0; q < paneList.length; q++) if (!S.blown.has(q) && !failing(q) && paneList[q].length > n) {
@@ -5174,7 +5193,7 @@ function createCockpit(o = {}) {
   };
   function fail(p, x, y) {
     if (p == null) p = biggestPane();
-    if (p < 0 || S.blown.has(p) || failing(p)) return;
+    if (!okPane(p) || S.blown.has(p) || failing(p)) return;
     if (x == null || paneAt(x, y) !== p) {
       const m = S.marks.filter((q) => q.p === p && !q.onFrame).pop(), j = paneList[p][rnd() * paneList[p].length | 0];
       [x, y] = m ? [m.x, m.y] : [xOf(j), yOf(j)];
@@ -5198,7 +5217,7 @@ function createCockpit(o = {}) {
   }
   function blowout(p, now) {
     if (p == null) p = biggestPane();
-    if (p < 0 || S.blown.has(p)) return;
+    if (!okPane(p) || S.blown.has(p)) return;
     if (!now) return fail(p);
     S.failing = S.failing.filter((f) => f.p !== p);
     const force = Math.max(0.08, S.air);
@@ -5235,7 +5254,7 @@ function createCockpit(o = {}) {
     emit("blowout", { pane: p, force, x: Math.round(paneInfo[p].cx), y: Math.round(paneInfo[p].cy) });
   }
   function moduleHit(kind, opts) {
-    if (!FLUIDS[kind]) return;
+    if (!own(FLUIDS, kind)) return;
     wantV = opts && opts.variant || null;
     FLUIDS[kind]();
     wantV = null;
@@ -5880,6 +5899,15 @@ function createCockpit(o = {}) {
       else if (d < 1.35) out.push([X, Y, x + y & 1 ? "#a8b6cc" : "#56647c"]);
     }
   }
+  function packFx(fx) {
+    const last = /* @__PURE__ */ new Map();
+    for (const e of fx) {
+      const k = (e[0] + 1024) * 4096 + e[1];
+      last.delete(k);
+      last.set(k, e);
+    }
+    return [...last.values()];
+  }
   function metalHoleFx(out, cx, cy, big) {
     const Rr = big ? 2.2 : 1.4;
     for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
@@ -5933,8 +5961,10 @@ function createCockpit(o = {}) {
   }
   function hitAgain(i, at2, big) {
     const [x, y] = at2.map((v) => v | 0), a = [x, y, big ? 1 : 0, rnd() * 1e9 | 0];
-    (i.again || (i.again = [])).push(a);
-    i.fx = (i.fx || []).concat(againFx(i, a));
+    if (!i.again || i.again.length < MAX_AGAIN) {
+      (i.again || (i.again = [])).push(a);
+      i.fx = (i.fx || []).concat(againFx(i, a));
+    }
     sparks(x, y, big ? 18 : 8, true);
     if (big) i.smokeT = Math.max(i.smokeT || 0, 240);
   }
@@ -6043,7 +6073,8 @@ function createCockpit(o = {}) {
       if (c == null || c === false) want.delete(m);
       else {
         want.add(m);
-        levels[m] = CONDITIONS[c] ?? 0;
+        if (c === true) levels[m] = 0;
+        else if (own(CONDITIONS, c)) levels[m] = CONDITIONS[c];
       }
     }
     const changed = want.size !== FITTED.size || [...want].some((m) => !FITTED.has(m));
@@ -6311,12 +6342,13 @@ function createCockpit(o = {}) {
   };
   function setControls(p) {
     for (const [k, v] of Object.entries(p || {})) {
+      if (!own(CT_RANGE, k)) continue;
       const r = CT_RANGE[k];
-      if (!r) continue;
       if (v == null) {
         if (k.endsWith("Lamp")) CT[k] = null;
         continue;
       }
+      if (num(v, NaN) !== num(v, 0)) continue;
       CT[k] = k === "stick" ? Math.max(-1, Math.min(1, +v)) : Math.max(r[0], Math.min(r[1], Math.round(+v)));
     }
   }
@@ -6434,13 +6466,123 @@ function createCockpit(o = {}) {
       layers: { fluid: packLayer(L.fluid), screen: packLayer(L.screen), burn: packLayer(L.burn) }
     };
   }
+  const SAVE_CAP = { marks: 5e3, drips: 600, fires: 48, conFx: 3e4, failing: 32, again: MAX_AGAIN, hist: 8, pal: 4096, runs: 4e6 };
+  function cleanSave(d) {
+    if (!d || typeof d !== "object" || d.v !== 1 && d.v !== SAVE_VERSION) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
+    if (!own(SHIP_DATA, d.ship)) throw new Error("cockpit-gen: unknown ship " + d.ship);
+    const list = (a, max) => Array.isArray(a) ? a.length > max ? a.slice(-max) : a : [], obj = (o2) => o2 && typeof o2 === "object" && !Array.isArray(o2) ? o2 : {};
+    const fin = (v2) => num(v2, NaN) === num(v2, 0), int = (v2, dv = 0) => Math.trunc(num(v2, dv)), rgba = (c) => Array.isArray(c) && c.length === 4 && c.every(fin) ? c.map((v2) => +v2 & 255) : null;
+    const hits = {};
+    for (const [q, v2] of Object.entries(obj(d.hits))) if (Number.isInteger(+q) && +q >= 0 && fin(v2)) hits[+q] = +v2;
+    const damaged2 = {};
+    for (const [k, v2] of Object.entries(obj(d.damaged))) if (own(FLUIDS, k) && fin(v2)) damaged2[k] = int(v2);
+    const marks = list(d.marks, SAVE_CAP.marks).filter((m) => m && fin(m.x) && fin(m.y) && (m.onFrame ? own(FRAME_MARKS, m.type) : own(MARKS, m.type))).map((m) => ({ type: m.type, x: +m.x, y: +m.y, p: m.p == null ? null : int(m.p, -1), seed: int(m.seed), onFrame: !!m.onFrame, ...fin(m.a) && { a: +m.a }, ...typeof m.v === "string" && { v: m.v } }));
+    const drips = list(d.drips, SAVE_CAP.drips).filter((q) => q && fin(q.x) && fin(q.y) && (q.k === "oil" || rgba(q.c))).map((q) => {
+      const len = Math.max(0, Math.min(H, num(q.len))), k = q.k === "oil" || q.k === "thin" ? q.k : null, hi = rgba(q.hi);
+      return { x: +q.x, y: +q.y, len, cur: Math.max(0, Math.min(len, num(q.cur))), speed: Math.max(0, Math.min(4, num(q.speed))), c: rgba(q.c), wide: !!q.wide, scr: !!q.scr, ...k && { k }, ...hi && { hi } };
+    });
+    const drops = list(d.drops, MAX_DROPS).filter((q) => q && fin(q.x) && fin(q.y0)).map((q) => ({
+      x: +q.x,
+      y0: +q.y0,
+      cur: num(q.cur),
+      swing: Math.max(0, Math.min(20, num(q.swing))),
+      wires: list(q.wires, 8).filter((w) => w && typeof w === "object").map((w) => ({ len: Math.max(0, Math.min(H, num(w.len, 30))), col: typeof w.col === "string" ? w.col : WIRE[0], dx: Math.max(-20, Math.min(20, num(w.dx))), ph: num(w.ph), sway: Math.max(0, Math.min(5, num(w.sway, 1))), live: !!w.live, thick: !!w.thick }))
+    }));
+    const fires = list(d.fires, SAVE_CAP.fires).filter((f) => f && fin(f.x) && fin(f.y)).map((f) => ({
+      ...f.id != null && { id: int(f.id) },
+      mod: typeof f.mod === "string" ? f.mod : null,
+      x: +f.x,
+      y: +f.y,
+      i: clamp01(num(f.i, 0.5)),
+      ph: num(f.ph),
+      air: clamp01(num(f.air, 1)),
+      ...own(FUELS, f.fuel) && { fuel: f.fuel },
+      ...f.fuel === "classic" && { fuel: "classic" },
+      ...fin(f.w) && { w: Math.max(0.1, Math.min(2, +f.w)) }
+    }));
+    let conFx = list(d.conFx, SAVE_CAP.conFx).filter((e) => Array.isArray(e) && fin(e[0]) && fin(e[1]) && typeof e[2] === "string").map((e) => [int(e[0]), int(e[1]), e[2]]);
+    if (conFx.length > CONFX_PACK) conFx = packFx(conFx);
+    const failing2 = list(d.failing, SAVE_CAP.failing).filter((f) => f && Number.isInteger(f.p) && fin(f.x) && fin(f.y)).map((f) => ({ p: f.p, x: +f.x, y: +f.y, seed: int(f.seed), t: Math.max(0, Math.min(FAIL_FRAMES - 1, int(f.t))) }));
+    const v = d.vent && typeof d.vent === "object" && fin(d.vent.x) && fin(d.vent.y) ? { x: +d.vent.x, y: +d.vent.y, t: Math.max(0, Math.min(600, int(d.vent.t))), force: clamp01(num(d.vent.force, 0.5)) } : null;
+    const at2 = (a) => Array.isArray(a) && fin(a[0]) && fin(a[1]) ? [+a[0], +a[1]] : null;
+    const inst = {};
+    for (const [k, q] of Object.entries(obj(d.inst))) {
+      if (!q || typeof q !== "object") continue;
+      const dmg = int(q.dmg);
+      if (dmg < 1 || dmg > 2) continue;
+      const hist = list(q.hist, SAVE_CAP.hist).filter((h) => Array.isArray(h) && (h[2] === 1 || h[2] === 2)).map((h) => [fin(h[0]) ? +h[0] : null, fin(h[1]) ? +h[1] : null, h[2]]);
+      inst[k] = {
+        dmg,
+        at: at2(q.at),
+        ph: num(q.ph),
+        stuck: fin(q.stuck) ? +q.stuck : null,
+        v: fin(q.v) ? +q.v : q.v == null || typeof q.v === "string" ? q.v ?? null : null,
+        again: Array.isArray(q.again) ? list(q.again, SAVE_CAP.again).filter((g) => Array.isArray(g) && fin(g[0]) && fin(g[1])).map((g) => [int(g[0]), int(g[1]), g[2] ? 1 : 0, int(g[3])]) : null,
+        ...hist.length && { hist }
+      };
+    }
+    const layers = {};
+    for (const k of ["fluid", "screen", "burn"]) {
+      const l = obj(d.layers)[k];
+      if (l == null) {
+        layers[k] = null;
+        continue;
+      }
+      if (!Array.isArray(l.pal) || l.pal.length > SAVE_CAP.pal || !l.pal.every(fin) || typeof l.runs !== "string" || l.runs.length > SAVE_CAP.runs) throw new Error("cockpit-gen: a save layer that cannot be read (" + k + ")");
+      try {
+        atob(l.runs);
+      } catch {
+        throw new Error("cockpit-gen: a save layer that cannot be read (" + k + ")");
+      }
+      layers[k] = { pal: l.pal.map((c) => +c >>> 0), runs: l.runs };
+    }
+    return {
+      v: d.v,
+      width: d.width,
+      shut: !!d.shut,
+      ship: d.ship,
+      fitted: Array.isArray(d.fitted) ? d.fitted.filter((m) => MODULES.includes(m)) : [...MODULES],
+      frame: Math.max(0, int(d.frame)),
+      rng: int(d.rng),
+      energy: num(d.energy, 1),
+      power: d.power == null ? true : !!d.power,
+      hull: clamp01(num(d.hull, 1)),
+      air: clamp01(num(d.air, 1)),
+      smoke: clamp01(num(d.smoke)),
+      hits,
+      crazed: (Array.isArray(d.crazed) ? d.crazed : []).filter(Number.isInteger),
+      blown: (Array.isArray(d.blown) ? d.blown : []).filter(Number.isInteger),
+      damaged: damaged2,
+      vent: v,
+      ...failing2.length && { failing: failing2 },
+      marks,
+      fireSeq: d.fireSeq == null ? null : Math.max(0, int(d.fireSeq)),
+      fires,
+      drips,
+      drops,
+      conFx,
+      inst,
+      layers
+    };
+  }
   function load(d) {
-    if (!d || d.v !== 1 && d.v !== SAVE_VERSION) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
+    const c = cleanSave(d), was = save();
+    try {
+      return applySave(c);
+    } catch (e) {
+      applySave(cleanSave(was));
+      throw e;
+    }
+  }
+  function applySave(d) {
     const sw = d.v === 1 ? W : snapWidth(d.width);
-    FITTED = new Set(d.fitted.filter((m) => MODULES.includes(m)));
+    FITTED = new Set(d.fitted);
     const p = loadShip(d.ship);
-    const from = sw === VW && !!d.shut === SHUTTERS ? null : idsAt(d.ship, sw, d.shut), mp = (q) => from ? from[q] == null ? -1 : viewIds.indexOf(from[q]) : q;
-    const seen = (x) => sw === VW || x >= X0 && x < X1, ps = (a) => a.map(mp).filter((q) => q >= 0);
+    const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(d.ship, sw, d.shut), mp = (q) => {
+      const r = from ? from[q] == null ? -1 : viewIds.indexOf(from[q]) : q;
+      return okPane(r) ? r : -1;
+    };
+    const seen = (x) => sw === VW || x >= X0 && x < X1, ps = (a) => [...new Set(a.map(mp).filter((q) => q >= 0))];
     const hits = {};
     for (const [q, v] of Object.entries(d.hits)) if (mp(+q) >= 0) hits[mp(+q)] = v;
     const blown = ps(d.blown);
@@ -6458,8 +6600,8 @@ function createCockpit(o = {}) {
       drops: d.drops.filter((x) => seen(x.x)).map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })),
       conFx: d.conFx.slice(),
       fireSeq: d.fireSeq ?? d.fires.length,
-      fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: f.mod && MODULE_FUEL[f.mod] || "plain", w: 1, ...f, ...f.fuel === "classic" && { fuel: "plain" }, flare: 0, heat: new Uint8Array(FW * FH) })),
-      failing: (d.failing || []).filter((f) => mp(f.p) >= 0).map((f) => {
+      fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: own(MODULE_FUEL, f.mod) && MODULE_FUEL[f.mod] || "plain", w: 1, ...f, ...f.fuel === "classic" && { fuel: "plain" }, flare: 0, heat: new Uint8Array(FW * FH) })),
+      failing: (d.failing || []).filter((f) => mp(f.p) >= 0 && !blown.includes(mp(f.p))).map((f) => {
         const g = web({ ...f, p: mp(f.p) });
         g.drawn = failTarget(g);
         return g;
@@ -6595,6 +6737,8 @@ function createCockpit(o = {}) {
     },
     /** Advance by dtMs of real time: runs whole 60 Hz frames (at most 4 per call) and draws the last one. Returns frames run. */
     update(dtMs = FRAME_MS) {
+      dtMs = num(dtMs);
+      if (!(dtMs > 0)) return 0;
       acc = Math.min(acc + dtMs, FRAME_MS * 4);
       let n = 0;
       while (acc >= FRAME_MS - 1e-6) {
@@ -6641,12 +6785,13 @@ function createCockpit(o = {}) {
     /** Start a fire at (x, y) (default: a random spot by the console), intensity 0..1; fuel a FUELS key ("plain", "oil", "electric", "chemical").
      *  The object form { module, x, y, intensity, fuel }: at that module's instrument, burning its own fuel unless one is given. */
     fire(x, y, intensity = 0.5, fuel) {
+      const pt = (a, b) => num(a, NaN) === num(a, 0) && num(b, NaN) === num(b, 0), heat = (v) => clamp01(num(v, 0.5));
       if (x && typeof x === "object") {
-        const [fx, fy] = x.x != null ? [x.x, x.y] : fireSpot(x.module);
-        return addFire(fx, fy, x.intensity ?? 0.5, x.module ?? null, x.fuel);
+        const [fx, fy] = pt(x.x, x.y) ? [+x.x, +x.y] : fireSpot(x.module);
+        return addFire(fx, fy, heat(x.intensity), x.module ?? null, x.fuel);
       }
-      if (x == null) [x, y] = MODULE_SPOTS()[rnd() * 3 | 0];
-      return addFire(x, y, intensity, null, fuel);
+      if (!pt(x, y)) [x, y] = MODULE_SPOTS()[rnd() * 3 | 0];
+      return addFire(+x, +y, heat(intensity), null, fuel);
     },
     /** Put fires out with a foam puff: all of them, the one with that id, or those at that module. Returns how many. */
     extinguish(which) {
@@ -6673,7 +6818,7 @@ function createCockpit(o = {}) {
     },
     /** Shake the cockpit (docking, a blast nearby): about amount/2 pixels, easing off over amount frames. Ignored in reduced motion. */
     shake(amount = 8) {
-      if (!calm) S.shake = Math.max(S.shake, Math.round(amount));
+      if (!calm) S.shake = Math.max(S.shake, Math.round(num(amount)));
     },
     /** Our own guns jolt the seat: a short shudder that dies away (amount in pixels, about 1 to 7). Off in reduced motion. */
     recoil(amount = 3) {
@@ -6720,7 +6865,7 @@ function createCockpit(o = {}) {
     },
     /** Blow out a pane (index), or the largest intact one. */
     blowout(p, o2) {
-      blowout(p, !!(o2 && o2.now));
+      blowout(p == null ? null : num(p, -1), !!(o2 && o2.now));
     },
     /** Which way is down in the cabin: [x, y] in screen pixels (any length; nothing, or [0, 1], is upright). A walker on
      *  her side passes where the ground is: wires hang that way, sparks, debris and foam fall that way, drips run that
@@ -6790,7 +6935,8 @@ function createCockpit(o = {}) {
     },
     /** Hull, energy (0..1) and power (bool). Hull drops past 50% and 25% bring the ceiling down. */
     set(st) {
-      if (st.energy != null) ext.energy = st.energy;
+      if (!st) return;
+      if (st.energy != null) ext.energy = num(st.energy, ext.energy);
       if (st.power != null) {
         QUICK = !!st.quick;
         ext.power = !!st.power;
@@ -6799,7 +6945,13 @@ function createCockpit(o = {}) {
     },
     /** Instrument readings from the game (0..1 unless noted): engine, weapon, cooling, beam, cargo (array per bay), heading (degrees), roll (radians), pitch (pixels). Missing ones run the demo motion. */
     setReadings(r) {
+      if (!r) return;
       const c = R.caution, l = R.lamps;
+      r = { ...r };
+      for (const [k, v] of Object.entries(r)) {
+        if (typeof v === "number" && !Number.isFinite(v)) delete r[k];
+        else if (Array.isArray(v)) r[k] = v.map((q) => typeof q === "number" && !Number.isFinite(q) ? 0 : q);
+      }
       R = { ...R, ...r };
       if (r.caution) R.caution = { ...c, ...r.caution };
       if (r.lamps) R.lamps = { ...l, ...r.lamps };
@@ -6848,6 +7000,7 @@ function createCockpit(o = {}) {
     },
     /** Listen for "crack" {pane, x, y, seconds}, "blowout" {pane, force, x, y}, "instrument" {module, level, condition}, "wires" {x, y}. Returns an unsubscribe function. */
     on(ev, fn) {
+      if (typeof fn !== "function") throw new TypeError("cockpit-gen: on() takes a function");
       (listeners[ev] || (listeners[ev] = [])).push(fn);
       return () => {
         listeners[ev] = listeners[ev].filter((f) => f !== fn);
@@ -6884,6 +7037,8 @@ function createCockpit(o = {}) {
 }
 
 // src/popout.js
+var CACHE_MAX = 24;
+var own2 = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
 var LV2 = [-0.55, -0.83];
 var INSET = 4;
 var OUT = 4;
@@ -6902,15 +7057,23 @@ function createPopout(o = {}) {
     c.height = h;
     return c;
   } };
-  let ship = KIT_STYLE[o.ship] ? o.ship : "cockpit6", n = 0;
+  let ship = own2(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
   const cache = /* @__PURE__ */ new Map(), scratch = env.createCanvas(W, H), sx = scratch.getContext("2d");
   const pal = () => {
     const K = KIT_STYLE[ship], Hh = K.H.map(hex2), M = [Hh[0], Hh[2], Hh[3], Hh[4], Hh[5], Hh[6], hex2(K.FR[3])];
     return { K, H: Hh, B: K.body === "M" ? M : K[K.body].map(hex2), S: K.S.map(hex2) };
   };
   function casing(iw, ih) {
+    iw = Math.max(1, Math.min(MAX_W, Math.round(iw)));
+    ih = Math.max(1, Math.min(H, Math.round(ih)));
     const w = iw + OUT * 2, h = ih + OUT * 2, key = ship + ":" + w + "x" + h;
-    if (cache.has(key)) return cache.get(key);
+    if (cache.has(key)) {
+      const hit = cache.get(key);
+      cache.delete(key);
+      cache.set(key, hit);
+      return hit;
+    }
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
     const P = pal(), cw = w + SHADOW, ch = h + SHADOW, c = env.createCanvas(cw, ch), x = c.getContext("2d"), im = x.getImageData(0, 0, cw, ch), d = im.data;
     const set = (px, py, col) => {
       if (px < 0 || py < 0 || px >= cw || py >= ch) return;
@@ -6969,7 +7132,7 @@ function createPopout(o = {}) {
       return ship;
     },
     setShip(k) {
-      if (KIT_STYLE[k]) ship = k;
+      if (own2(KIT_STYLE, k)) ship = k;
     },
     /** The glass of a monitor placed at { x, y, w, h }: where the game paints its picture. */
     screen(r) {
@@ -6982,10 +7145,10 @@ function createPopout(o = {}) {
     draw(ctx, m) {
       n++;
       const u = Math.max(0, Math.min(1, m.open));
-      if (u <= 0) return;
+      if (!(u > 0) || !(m.w >= 1) || !(m.h >= 1)) return;
       const e = 1 - (1 - u) ** 3, P = pal(), cs = casing(m.w, m.h), s = A.screen(m), was = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
-      const X0 = m.x - OUT, Y0 = m.y - OUT, MW = m.w + OUT * 2 + SHADOW, MH = m.h + OUT * 2 + SHADOW;
+      const X0 = m.x - OUT, Y0 = m.y - OUT, MW = cs.w + SHADOW, MH = cs.h + SHADOW;
       sx.clearRect(0, 0, W, H);
       sx.drawImage(cs.c, X0, Y0);
       if (m.content) sx.drawImage(m.content, s.x, s.y, s.w, s.h, s.x, s.y, s.w, s.h);

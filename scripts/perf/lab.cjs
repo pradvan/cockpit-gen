@@ -30,8 +30,9 @@ const NET = { "4g": { latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput
 function serve() { // the repo over http, gzipped as a real host would send it
   const zipped = new Map();
   const srv = http.createServer((req, res) => {
-    const file = path.join(ROOT, decodeURIComponent(req.url.split("?")[0]));
-    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+    let file; try { file = path.join(ROOT, decodeURIComponent(req.url.split("?")[0])); } catch { res.writeHead(400); return res.end(); }
+    const rel = path.relative(ROOT, file); // inside the repo only (a sibling folder that starts with the same name is not)
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
     const head = { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" };
     if (/gzip/.test(req.headers["accept-encoding"] || "") && /\.(js|mjs|html)$/.test(file)) {
       if (!zipped.has(file)) zipped.set(file, zlib.gzipSync(fs.readFileSync(file)));

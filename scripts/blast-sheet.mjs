@@ -3,8 +3,9 @@
 import { createCanvas } from "canvas";
 import { createBlasts } from "../src/blast.js";
 import fs from "node:fs";
+import path from "node:path";
 
-const out = process.argv[2] || "blast-sheet.png", times = (process.argv[3] || "2,6,12,20,30,44,60,80").split(",").map(Number), sc = +(process.argv[4] || 1);
+const out = process.argv[2] || "out/blast-sheet.png", times = (process.argv[3] || "2,6,12,20,30,44,60,80").split(",").map(Number), sc = +(process.argv[4] || 1);
 const ROWS = [["pop", "fuel", 16], ["burst", "fuel", 24], ["burst", "chemical", 24], ["fuel", "fuel", 32], ["fuel", "oil", 48], ["string", "oil", 16],
   ["reactor", "reactor", 48], ["reactor", "reactor", 64], ["crackle", "electric", 16], ["rupture", "fuel", 32], ["rupture", "oil", 48], ["burst", "fuel", 64]];
 const CW = 220, CH = 180, LW = 110;
@@ -25,4 +26,4 @@ for (const [row, [recipe, flav, R]] of ROWS.entries()) {
   sx.fillStyle = "#ddd"; sx.font = `${12 * sc}px sans-serif`; sx.fillText(`${recipe} ${flav} R${R}`, 6 * sc, (row * CH + 20) * sc);
 }
 sx.fillStyle = "#888"; times.forEach((t, i) => sx.fillText(`t ${t}`, (LW + i * CW + 4) * sc, 12 * sc));
-fs.writeFileSync(out, sheet.toBuffer("image/png")); console.log("wrote", out);
+fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, sheet.toBuffer("image/png")); console.log("wrote", out);

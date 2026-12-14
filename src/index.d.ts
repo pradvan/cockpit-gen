@@ -298,7 +298,8 @@ export interface Cockpit {
   readonly annihilation: null | { kind: Annihilation; outside: boolean; stage: "meltdown" | "breakup" | "dark" | "gone"; seconds: number; parts: number; pieces: number; blasts: number; smoke: number; fade: number };
   /** The lasting damage as plain JSON; in-flight sparks, rings and shake are not kept. */
   save(): CockpitSave;
-  /** Restore a save (switches to its ship). Throws on an unknown version. */
+  /** Restore a save (switches to its ship). Throws at once, and changes nothing, on an unknown version or ship or a save it
+   *  cannot read; what it does not know (a newer mark, a pane this view lacks) is dropped. Resolves when the art is ready. */
   load(save: CockpitSave): Promise<void>;
   /** power going on runs the boot sequence (kit: about 3 s, or 1 s with quick: true). */
   set(s: { hull?: number; energy?: number; power?: boolean; quick?: boolean }): void;
@@ -329,11 +330,11 @@ export const MODULES: ModuleType[];
 export const MODULE_LABELS: Record<ModuleType, string>;
 export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
 /**
- * The four cockpit ships, from the shared list. name: a navy-style designation, type letters and her length in metres
+ * The cockpit ships (the four of the shared list, and the car). name: a navy-style designation, type letters and her length in metres
  * (PC-17 a patrol craft, 17.7 m); type spells it out; trim: this cockpit's fit; hull: her hull's id in ship-gen;
  * family, glass, door: her lines, canopy and airlock; ink: her instruments' colour; maker: whose lines she has.
  */
-export const SHIPS: Record<ShipKey, { name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double"; ink: string; maker: FactionId }>;
+export const SHIPS: Record<ShipKey, { name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double" | "hinged"; ink: string; maker: FactionId }>;
 
 // ---- the shared list (universe-gen), as every kit of the family exports it ----
 export type FactionId = "settlers" | "corp" | "pirates" | "cult" | "nomads" | "independent";
@@ -352,7 +353,7 @@ export const FACTION_ALIAS: Record<string, FactionId>;
 export const COCKPITS: Record<ShipKey, { name: string; type: string; trim: string; hull: string; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; role: RoleId; maker: FactionId; field: FactionId[] }>;
 export const PLACES: Record<string, Place>;
 export const SHIP_TYPES: Record<string, ListedShip>;
-/** Every ship: the fifteen types, then the four cockpit ships by cockpit id. */
+/** Every ship: the fifteen types, then the cockpit ships by cockpit id (the four, and the car). */
 export const SHIP_IDS: string[];
 export const ROLES: Record<RoleId, string>;
 /** Any faction id or alias ("merc") to the faction id; null when there is none. */

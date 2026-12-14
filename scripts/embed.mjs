@@ -2,9 +2,10 @@
 // so the bundle carries the whole cockpit; and the space car's, from art/car/engine/ (car.cjs). Run after `npm run build` changes the art: `npm run embed`.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const box = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, "cockpit-data.js"), "utf8"), box);
 const data = box.window.COCKPIT_DATA, art = {};

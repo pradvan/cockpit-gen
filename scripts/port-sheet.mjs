@@ -2,10 +2,11 @@
 // cutter lit, scuffs on the glass, a broken and a wrecked instrument under repair, the rig welding, the low-hull edge.
 // node scripts/port-sheet.mjs out.png
 import fs from "node:fs";
+import path from "node:path";
 import { createCanvas, ImageData, loadImage } from "canvas";
 import { createCockpit, SHIPS } from "../src/index.js";
 
-const out = process.argv[2] || "port-sheet.png";
+const out = process.argv[2] || "out/port-sheet.png";
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage };
 const ships = Object.keys(SHIPS), sheet = createCanvas(800, 300 * ships.length), sx = sheet.getContext("2d");
 sx.imageSmoothingEnabled = false;
@@ -23,5 +24,5 @@ for (const [k, ship] of ships.entries()) {
   sx.drawImage(c.canvas, 400, 300 * k);
   console.log(ship, "guns", JSON.stringify(m.guns), "nose", JSON.stringify(m.nose), "rail@200", c.state ? "" : "", eng ? "engine at " + eng.x + "," + eng.y : "no engine");
 }
-fs.writeFileSync(out, sheet.toBuffer("image/png"));
+fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, sheet.toBuffer("image/png"));
 console.log("wrote", out);

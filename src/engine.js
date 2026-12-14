@@ -19,6 +19,14 @@ const HB_MAX = 6, HB_GAP = 8;
 const HIT_BLAST = { missile: { recipe: "burst", R: 24, out: ["burst", 32] }, collision: { recipe: "crackle", R: 16, out: ["pop", 16] } };
 const MODULE_BLAST = { engine: "oil", reactor: "reactor", hydraulics: "chemical" };
 const MAX_DROPS = 6; // hanging wire bundles at once
+/** A destroyed instrument keeps the holes of this many later hits; past that a hit only sparks (its housing is full of them). */
+const MAX_AGAIN = 48;
+/** The console's own hole pixels are packed (one per pixel, its last colour) once there are more than this. */
+const CONFX_PACK = 6000;
+/** Is k a key of that table itself (not "constructor", "__proto__" or another name every object inherits)? */
+const own = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
+/** v as a finite number, or d. */
+const num = (v, d = 0) => (v !== null && v !== "" && typeof v !== "boolean" && Number.isFinite(+v) ? +v : d);
 
 /** The browser's canvases and images. Node hosts pass their own (node-canvas has the same shape). */
 function browserEnv() {
@@ -74,7 +82,7 @@ export function createCockpit(o = {}) {
   const base = (x = 0, y = 0) => vx.setTransform(1, 0, 0, 1, x + OX, y); // the box's origin on the canvas, plus a shake
   let rs = (o.seed ?? Math.random() * 2 ** 31) | 0; // the same generator as mulberry, its state kept where save() can read it
   const rnd = () => { rs = (rs + 0x6d2b79f5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const listeners = {}; const emit = (ev, d) => { for (const f of listeners[ev] || []) f(d); };
+  const listeners = Object.create(null); const emit = (ev, d) => { for (const f of listeners[ev] || []) f(d); };
   const ownHull = !!o.ownHull, background = o.background || "transparent";
   const ownFires = o.ownFires !== false; // false: the host owns fires (fire() / extinguish()); the engine never starts one itself
   let calm = o.motion === "reduced"; // reduced motion: no kick, no edge flash, no shake
@@ -130,7 +138,7 @@ export function createCockpit(o = {}) {
   const outArt = (c, x) => { if (PF.cache || VW !== W) c.drawImage(artOut, x, 0); else c.drawImage(imgOut, 0, 0, W, H); };
   let frame = 0, onA = 1, flick = 0, acc = 0;
   function loadShip(k) {
-    if (!SHIP_DATA[k]) throw new Error("cockpit-gen: unknown ship " + k);
+    if (!own(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
     const was = ck; ck = k; const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
     pane = new Int8Array(VW * H);
     if (wide) { // the wide map cut to the view; the panes in view numbered in order, so the box's keep theirs
@@ -662,13 +670,14 @@ export function createCockpit(o = {}) {
         if (done) { wr(d.x, end + 1, d.c); wr(d.x + 1, end + 1, d.c); wr(d.x, end - 1, d.hi || OILC[2]); }
       }
     }
+    if (S.drips.some((d) => d.cur >= d.len)) S.drips = S.drips.filter((d) => d.cur < d.len); // a run that has stopped is all in its layer now
   }
   // ---------- fire: pixel flames that rise (cabin gravity), a fireball in zero-G, out when a pane blows ----------
   const FW = 20, FH = 34;
   /** fuel: a FUELS key (its flame colours and smoke); by default the module's own (MODULE_FUEL), else "plain". w: how wide its base spreads. */
   function addFire(x, y, i, mod = null, fuel = null) { const id = ++S.fireSeq; S.fires.push({ id, mod, x: Math.round(x), y: Math.round(y), i, heat: new Uint8Array(FW * FH), ph: rnd() * 6.28, air: 1,
-    fuel: FUELS[fuel] ? fuel : (mod && MODULE_FUEL[mod]) || "plain", w: 0.65 + rnd() * 0.35, flare: 0 }); return id; }
-  const fuelOf = (f) => FUELS[f.fuel] || FUELS.plain;
+    fuel: own(FUELS, fuel) ? fuel : (own(MODULE_FUEL, mod) && MODULE_FUEL[mod]) || "plain", w: 0.65 + rnd() * 0.35, flare: 0 }); return id; }
+  const fuelOf = (f) => (own(FUELS, f.fuel) ? FUELS[f.fuel] : FUELS.plain);
   function fireSpot(mod) { // the base of a fire at that module's instrument, or by the console when it has none
     const i = INST.find((q) => q.mod === mod && q.t !== "switches");
     if (i) return [i.cx, Math.min(H - 4, i.cy + Math.min(10, (i.rad || 8) * 0.5))];
@@ -791,13 +800,15 @@ export function createCockpit(o = {}) {
     emit("wires", { x: x0, y: y0 });
   }
   function setHull(v) { // crossing half and a quarter brings the ceiling down and knocks out an instrument
-    const before = S.hull; S.hull = clamp01(v);
+    if (num(v, NaN) !== num(v, 0)) return; // not a number: the hull stays as it is
+    const before = S.hull; S.hull = clamp01(+v);
     if (S.hull < before) for (const th of [0.5, 0.25]) if (before >= th && S.hull < th) { dropWires(); const l = liveInst(); breakInstrument(l[(rnd() * l.length) | 0], 1); }
   }
   const SPARK_OF = { bullet: "hot", laser: "melt", missile: "hot", collision: "grind" };
   function hit(type = "bullet", x, y, angle, opts) {
-    if (!WEAPONS[type]) type = "bullet";
-    const aimed = x != null; if (!aimed) [x, y] = aimFromDirection(angle);
+    if (!own(WEAPONS, type)) type = "bullet";
+    const aimed = num(x, NaN) === num(x, 0) && num(y, NaN) === num(y, 0); // a point needs both numbers; without them it comes from the angle
+    if (aimed) { x = +x; y = +y; } else [x, y] = aimFromDirection(angle);
     const w = WEAPONS[type], p = paneAt(x, y), light = type === "chip" || type === "scrape";
     if (ownHull) setHull(S.hull - w.dmg);
     if (light) { // a light knock: a nudge, a few sparks, a pit or a scratch; it never drops wires or breaks an instrument
@@ -816,7 +827,7 @@ export function createCockpit(o = {}) {
     if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3 }[type]) dropWires();
     hitBlast(type, x, y, angle); S.rings.push({ x, y, t: 0, big: type === "missile" }); kickFrom(x, y, w.shake * 1.6, type === "missile" ? 26 : type === "collision" ? 20 : 12);
     const sk = SPARK_OF[type];
-    if (consoleAt(x, y)) { if (!breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 20 : 3)) metalHoleFx(S.conFx, x | 0, y | 0, type === "missile"); sparks(x, y, 14, true, sk); return; }
+    if (consoleAt(x, y)) { if (!breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 20 : 3)) { metalHoleFx(S.conFx, x | 0, y | 0, type === "missile"); if (S.conFx.length > CONFX_PACK) S.conFx = packFx(S.conFx); } sparks(x, y, 14, true, sk); return; }
     const m = { type, x, y, p, seed: (rnd() * 1e9) | 0, t0: frame };
     if (typeof angle === "number") m.a = angle; // the way it came in: a glancing round runs along it, a collision breaks from that side
     if (opts && opts.variant) m.v = opts.variant; // ask for one look (MARK_VARIANTS)
@@ -838,6 +849,7 @@ export function createCockpit(o = {}) {
   }
   // ---------- a pane giving way: cracks race across it from where it broke, it holds a moment, then it goes ----------
   const failing = (p) => S.failing.some((f) => f.p === p);
+  const okPane = (p) => Number.isInteger(p) && p >= 0 && p < paneList.length; // a pane this view has
   const biggestPane = () => { let p = -1, n = -1; for (let q = 0; q < paneList.length; q++) if (!S.blown.has(q) && !failing(q) && paneList[q].length > n) { n = paneList[q].length; p = q; } return p; };
   function web(f) { // the cracks of a failing pane, as pixels sorted by how far the break has to run to reach them
     const r = mulberry(f.seed), pts = [], on = (x, y) => paneAt(x, y) === f.p, n = 9 + ((r() * 6) | 0), ang = [];
@@ -863,7 +875,7 @@ export function createCockpit(o = {}) {
   const webPx = ([x, y, , k]) => { if (k === 0) { G(x, y, CR); G(x + 1, y + 1, CS); } else if (k === 1) G(x, y, CR); else { G(x, y, [228, 236, 255, 220]); G(x, y + 1, CS); } };
   function fail(p, x, y) { // a pane past what it can take: it starts to go, and blows out FAIL_FRAMES later
     if (p == null) p = biggestPane();
-    if (p < 0 || S.blown.has(p) || failing(p)) return;
+    if (!okPane(p) || S.blown.has(p) || failing(p)) return;
     if (x == null || paneAt(x, y) !== p) { const m = S.marks.filter((q) => q.p === p && !q.onFrame).pop(), j = paneList[p][(rnd() * paneList[p].length) | 0]; [x, y] = m ? [m.x, m.y] : [xOf(j), yOf(j)]; }
     const f = web({ p, x: Math.round(x), y: Math.round(y), seed: (rnd() * 1e9) | 0, t: 0 });
     S.failing.push(f); S.shake = Math.max(S.shake, 3);
@@ -878,7 +890,7 @@ export function createCockpit(o = {}) {
   }
   function blowout(p, now) {
     if (p == null) p = biggestPane();
-    if (p < 0 || S.blown.has(p)) return;
+    if (!okPane(p) || S.blown.has(p)) return;
     if (!now) return fail(p);
     S.failing = S.failing.filter((f) => f.p !== p);
     const force = Math.max(0.08, S.air); // already decompressed? then the pane just pops and drifts out
@@ -900,7 +912,7 @@ export function createCockpit(o = {}) {
     emit("blowout", { pane: p, force, x: Math.round(paneInfo[p].cx), y: Math.round(paneInfo[p].cy) });
   }
   function moduleHit(kind, opts) { // something burst below the console: engine oil, reactor coolant, hydraulic fluid, or a slow leak
-    if (!FLUIDS[kind]) return; wantV = (opts && opts.variant) || null; FLUIDS[kind](); wantV = null;
+    if (!own(FLUIDS, kind)) return; wantV = (opts && opts.variant) || null; FLUIDS[kind](); wantV = null;
     if (kind !== "leak") { S.damaged[kind] = (S.damaged[kind] || 0) + 1; if (ownHull) setHull(S.hull - 0.05); kickFrom(200, 300, 6, 0); breakModule({ engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind], 1, true); const [sx, sy] = MODULE_SPOTS()[kind === "engine" ? 0 : kind === "reactor" ? 2 : 1]; sparks(sx, sy, 18, true); heavyBlast("pop", sx, sy - 6, 16, MODULE_BLAST[kind] || "fuel", "in"); if (ownFires && rnd() < 0.35) addFire(sx, sy, 0.4 + rnd() * 0.4, { engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind]); }
   }
   function repair() { // in stages: fires out, fluids cleaned, panes reglazed, crazing, then marks
@@ -1197,6 +1209,8 @@ export function createCockpit(o = {}) {
       else if (d < 1.35) out.push([X, Y, (x + y) & 1 ? "#a8b6cc" : "#56647c"]);
     }
   }
+  /** The same picture with one entry a pixel: each pixel's last colour, in the order they were last drawn. */
+  function packFx(fx) { const last = new Map(); for (const e of fx) { const k = (e[0] + 1024) * 4096 + e[1]; last.delete(k); last.set(k, e); } return [...last.values()]; }
   function metalHoleFx(out, cx, cy, big) { // a shot through console metal: dark hole, bent lit petals, soot
     const Rr = big ? 2.2 : 1.4;
     for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
@@ -1228,7 +1242,7 @@ export function createCockpit(o = {}) {
   }
   function hitAgain(i, at, big) { // a destroyed instrument still takes punishment: every hit leaves its own mark
     const [x, y] = at.map((v) => v | 0), a = [x, y, big ? 1 : 0, (rnd() * 1e9) | 0];
-    (i.again ||= []).push(a); i.fx = (i.fx || []).concat(againFx(i, a)); sparks(x, y, big ? 18 : 8, true); if (big) i.smokeT = Math.max(i.smokeT || 0, 240);
+    if (!i.again || i.again.length < MAX_AGAIN) { (i.again ||= []).push(a); i.fx = (i.fx || []).concat(againFx(i, a)); } sparks(x, y, big ? 18 : 8, true); if (big) i.smokeT = Math.max(i.smokeT || 0, 240);
   }
   function againFx(i, [x, y, big]) { const out = []; metalHoleFx(out, x, y, big); return out; } // the pixels of one later hit: straight into the housing
   const fullFx = (i) => (i.dmg ? (i.again || []).reduce((fx, a) => fx.concat(againFx(i, a)), makeFx(i)) : null); // all of an instrument's damage, from seeds
@@ -1276,7 +1290,7 @@ export function createCockpit(o = {}) {
   }
   function setModules(map, replace) { // map: type -> condition ("new" | "refurbished" | "malfunctioning" | "destroyed"), null/false = not fitted
     const want = new Set(replace ? [] : FITTED), levels = {};
-    for (const [m, c] of Object.entries(map)) { if (!MODULES.includes(m)) continue; if (c == null || c === false) want.delete(m); else { want.add(m); levels[m] = CONDITIONS[c] ?? 0; } }
+    for (const [m, c] of Object.entries(map)) { if (!MODULES.includes(m)) continue; if (c == null || c === false) want.delete(m); else { want.add(m); if (c === true) levels[m] = 0; else if (own(CONDITIONS, c)) levels[m] = CONDITIONS[c]; } } // an unknown condition fits it as it is
     const changed = want.size !== FITTED.size || [...want].some((m) => !FITTED.has(m));
     if (changed) { FITTED = want; rebuildKeep(false); }
     for (const [m, lvl] of Object.entries(levels)) for (const i of INST) if (i.mod === m) setLevel(i, lvl);
@@ -1384,8 +1398,9 @@ export function createCockpit(o = {}) {
   const CT_RANGE = { master: [0, 1], masterGuard: [0, 1], arm: [0, 1], armGuard: [0, 1], selector: [0, 3], range: [0, 1], throttle: [0, 3], stick: [-1, 1], pause: [0, 1], refit: [0, 1], repair: [0, 1], refitLamp: [0, 2], repairLamp: [0, 2],
     wipe: [0, 1], lamp: [0, 1], visorL: [0, 1], visorR: [0, 1] };
   function setControls(p) {
-    for (const [k, v] of Object.entries(p || {})) { const r = CT_RANGE[k]; if (!r) continue;
+    for (const [k, v] of Object.entries(p || {})) { if (!own(CT_RANGE, k)) continue; const r = CT_RANGE[k];
       if (v == null) { if (k.endsWith("Lamp")) CT[k] = null; continue; }
+      if (num(v, NaN) !== num(v, 0)) continue; // not a number: the control stays where it was
       CT[k] = k === "stick" ? Math.max(-1, Math.min(1, +v)) : Math.max(r[0], Math.min(r[1], Math.round(+v))); }
   }
 
@@ -1427,20 +1442,63 @@ export function createCockpit(o = {}) {
       layers: { fluid: packLayer(L.fluid), screen: packLayer(L.screen), burn: packLayer(L.burn) },
     };
   }
+  /** A save as the engine takes it, checked before anything changes: a save may come from anywhere (an older version,
+   *  a newer one, a hand edit, a stranger). What cannot be read throws; what is not known is dropped; numbers are made
+   *  numbers and every list is capped, so no save can hang the page or leave the cockpit half loaded. */
+  const SAVE_CAP = { marks: 5000, drips: 600, fires: 48, conFx: 30000, failing: 32, again: MAX_AGAIN, hist: 8, pal: 4096, runs: 4e6 };
+  function cleanSave(d) {
+    if (!d || typeof d !== "object" || (d.v !== 1 && d.v !== SAVE_VERSION)) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
+    if (!own(SHIP_DATA, d.ship)) throw new Error("cockpit-gen: unknown ship " + d.ship);
+    const list = (a, max) => (Array.isArray(a) ? (a.length > max ? a.slice(-max) : a) : []), obj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
+    const fin = (v) => num(v, NaN) === num(v, 0), int = (v, dv = 0) => Math.trunc(num(v, dv)), rgba = (c) => Array.isArray(c) && c.length === 4 && c.every(fin) ? c.map((v) => +v & 255) : null;
+    const hits = {}; for (const [q, v] of Object.entries(obj(d.hits))) if (Number.isInteger(+q) && +q >= 0 && fin(v)) hits[+q] = +v;
+    const damaged = {}; for (const [k, v] of Object.entries(obj(d.damaged))) if (own(FLUIDS, k) && fin(v)) damaged[k] = int(v);
+    const marks = list(d.marks, SAVE_CAP.marks).filter((m) => m && fin(m.x) && fin(m.y) && (m.onFrame ? own(FRAME_MARKS, m.type) : own(MARKS, m.type)))
+      .map((m) => ({ type: m.type, x: +m.x, y: +m.y, p: m.p == null ? null : int(m.p, -1), seed: int(m.seed), onFrame: !!m.onFrame, ...(fin(m.a) && { a: +m.a }), ...(typeof m.v === "string" && { v: m.v }) }));
+    const drips = list(d.drips, SAVE_CAP.drips).filter((q) => q && fin(q.x) && fin(q.y) && (q.k === "oil" || rgba(q.c))).map((q) => {
+      const len = Math.max(0, Math.min(H, num(q.len))), k = q.k === "oil" || q.k === "thin" ? q.k : null, hi = rgba(q.hi);
+      return { x: +q.x, y: +q.y, len, cur: Math.max(0, Math.min(len, num(q.cur))), speed: Math.max(0, Math.min(4, num(q.speed))), c: rgba(q.c), wide: !!q.wide, scr: !!q.scr, ...(k && { k }), ...(hi && { hi }) }; });
+    const drops = list(d.drops, MAX_DROPS).filter((q) => q && fin(q.x) && fin(q.y0)).map((q) => ({ x: +q.x, y0: +q.y0, cur: num(q.cur), swing: Math.max(0, Math.min(20, num(q.swing))),
+      wires: list(q.wires, 8).filter((w) => w && typeof w === "object").map((w) => ({ len: Math.max(0, Math.min(H, num(w.len, 30))), col: typeof w.col === "string" ? w.col : WIRE[0], dx: Math.max(-20, Math.min(20, num(w.dx))), ph: num(w.ph), sway: Math.max(0, Math.min(5, num(w.sway, 1))), live: !!w.live, thick: !!w.thick })) }));
+    const fires = list(d.fires, SAVE_CAP.fires).filter((f) => f && fin(f.x) && fin(f.y)).map((f) => ({ ...(f.id != null && { id: int(f.id) }), mod: typeof f.mod === "string" ? f.mod : null, x: +f.x, y: +f.y, i: clamp01(num(f.i, 0.5)), ph: num(f.ph), air: clamp01(num(f.air, 1)),
+      ...(own(FUELS, f.fuel) && { fuel: f.fuel }), ...(f.fuel === "classic" && { fuel: "classic" }), ...(fin(f.w) && { w: Math.max(0.1, Math.min(2, +f.w)) }) }));
+    let conFx = list(d.conFx, SAVE_CAP.conFx).filter((e) => Array.isArray(e) && fin(e[0]) && fin(e[1]) && typeof e[2] === "string").map((e) => [int(e[0]), int(e[1]), e[2]]);
+    if (conFx.length > CONFX_PACK) conFx = packFx(conFx);
+    const failing = list(d.failing, SAVE_CAP.failing).filter((f) => f && Number.isInteger(f.p) && fin(f.x) && fin(f.y)).map((f) => ({ p: f.p, x: +f.x, y: +f.y, seed: int(f.seed), t: Math.max(0, Math.min(FAIL_FRAMES - 1, int(f.t))) }));
+    const v = d.vent && typeof d.vent === "object" && fin(d.vent.x) && fin(d.vent.y) ? { x: +d.vent.x, y: +d.vent.y, t: Math.max(0, Math.min(600, int(d.vent.t))), force: clamp01(num(d.vent.force, 0.5)) } : null;
+    const at2 = (a) => (Array.isArray(a) && fin(a[0]) && fin(a[1]) ? [+a[0], +a[1]] : null);
+    const inst = {}; for (const [k, q] of Object.entries(obj(d.inst))) { if (!q || typeof q !== "object") continue; const dmg = int(q.dmg); if (dmg < 1 || dmg > 2) continue;
+      const hist = list(q.hist, SAVE_CAP.hist).filter((h) => Array.isArray(h) && (h[2] === 1 || h[2] === 2)).map((h) => [fin(h[0]) ? +h[0] : null, fin(h[1]) ? +h[1] : null, h[2]]);
+      inst[k] = { dmg, at: at2(q.at), ph: num(q.ph), stuck: fin(q.stuck) ? +q.stuck : null, v: fin(q.v) ? +q.v : q.v == null || typeof q.v === "string" ? q.v ?? null : null,
+        again: Array.isArray(q.again) ? list(q.again, SAVE_CAP.again).filter((g) => Array.isArray(g) && fin(g[0]) && fin(g[1])).map((g) => [int(g[0]), int(g[1]), g[2] ? 1 : 0, int(g[3])]) : null, ...(hist.length && { hist }) }; }
+    const layers = {}; for (const k of ["fluid", "screen", "burn"]) { const l = obj(d.layers)[k];
+      if (l == null) { layers[k] = null; continue; }
+      if (!Array.isArray(l.pal) || l.pal.length > SAVE_CAP.pal || !l.pal.every(fin) || typeof l.runs !== "string" || l.runs.length > SAVE_CAP.runs) throw new Error("cockpit-gen: a save layer that cannot be read (" + k + ")");
+      try { atob(l.runs); } catch { throw new Error("cockpit-gen: a save layer that cannot be read (" + k + ")"); }
+      layers[k] = { pal: l.pal.map((c) => +c >>> 0), runs: l.runs }; }
+    return { v: d.v, width: d.width, shut: !!d.shut, ship: d.ship, fitted: Array.isArray(d.fitted) ? d.fitted.filter((m) => MODULES.includes(m)) : [...MODULES],
+      frame: Math.max(0, int(d.frame)), rng: int(d.rng), energy: num(d.energy, 1), power: d.power == null ? true : !!d.power,
+      hull: clamp01(num(d.hull, 1)), air: clamp01(num(d.air, 1)), smoke: clamp01(num(d.smoke)), hits, crazed: (Array.isArray(d.crazed) ? d.crazed : []).filter(Number.isInteger), blown: (Array.isArray(d.blown) ? d.blown : []).filter(Number.isInteger),
+      damaged, vent: v, ...(failing.length && { failing }), marks, fireSeq: d.fireSeq == null ? null : Math.max(0, int(d.fireSeq)), fires, drips, drops, conFx, inst, layers };
+  }
+  /** Throws (and changes nothing) on a save it cannot read; otherwise the save's ship and its damage. */
   function load(d) {
-    if (!d || (d.v !== 1 && d.v !== SAVE_VERSION)) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
+    const c = cleanSave(d), was = save();
+    try { return applySave(c); } catch (e) { applySave(cleanSave(was)); throw e; } // something in it still failed: the cockpit as it was
+  }
+  function applySave(d) {
     const sw = d.v === 1 ? W : snapWidth(d.width); // a save from another width: what is off this view is dropped, new wings start clean
-    FITTED = new Set(d.fitted.filter((m) => MODULES.includes(m)));
+    FITTED = new Set(d.fitted);
     const p = loadShip(d.ship); // a fresh cockpit for that ship, then the damage on top
-    // a pane's number in the save's view, to its number in this one (-1: not in this view)
-    const from = sw === VW && !!d.shut === SHUTTERS ? null : idsAt(d.ship, sw, d.shut), mp = (q) => (from ? (from[q] == null ? -1 : viewIds.indexOf(from[q])) : q);
-    const seen = (x) => sw === VW || (x >= X0 && x < X1), ps = (a) => a.map(mp).filter((q) => q >= 0);
+    // a pane's number in the save's view, to its number in this one (-1: not in this view, or not a pane at all)
+    const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(d.ship, sw, d.shut), mp = (q) => { const r = from ? (from[q] == null ? -1 : viewIds.indexOf(from[q])) : q; return okPane(r) ? r : -1; };
+    const seen = (x) => sw === VW || (x >= X0 && x < X1), ps = (a) => [...new Set(a.map(mp).filter((q) => q >= 0))];
     const hits = {}; for (const [q, v] of Object.entries(d.hits)) if (mp(+q) >= 0) hits[mp(+q)] = v;
     const blown = ps(d.blown);
     Object.assign(S, { hull: d.hull, air: d.air, smoke: d.smoke, hits, crazed: new Set(ps(d.crazed)), blown: new Set(blown), damaged: { ...d.damaged }, vent: d.vent && (sw === VW || blown.length ? { ...d.vent } : null),
       marks: d.marks.filter((m) => seen(m.x) && (m.onFrame || m.p == null || mp(m.p) >= 0)).map((m) => ({ ...m, ...(!m.onFrame && m.p != null && { p: mp(m.p) }), t0: -1e9 })), drips: d.drips.filter((x) => seen(x.x)).map((x) => ({ ...x })), drops: d.drops.filter((x) => seen(x.x)).map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })), conFx: d.conFx.slice(),
-      fireSeq: d.fireSeq ?? d.fires.length, fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: (f.mod && MODULE_FUEL[f.mod]) || "plain", w: 1, ...f, ...(f.fuel === "classic" && { fuel: "plain" }), flare: 0, heat: new Uint8Array(FW * FH) })),
-      failing: (d.failing || []).filter((f) => mp(f.p) >= 0).map((f) => { const g = web({ ...f, p: mp(f.p) }); g.drawn = failTarget(g); return g; }) });
+      fireSeq: d.fireSeq ?? d.fires.length, fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: (own(MODULE_FUEL, f.mod) && MODULE_FUEL[f.mod]) || "plain", w: 1, ...f, ...(f.fuel === "classic" && { fuel: "plain" }), flare: 0, heat: new Uint8Array(FW * FH) })),
+      failing: (d.failing || []).filter((f) => mp(f.p) >= 0 && !blown.includes(mp(f.p))).map((f) => { const g = web({ ...f, p: mp(f.p) }); g.drawn = failTarget(g); return g; }) });
     for (const k of ["fluid", "screen", "burn"]) unpackLayer(L[k], d.layers[k], sw);
     redrawMarks();
     KEEP.clear(); for (const [k, v] of Object.entries(d.inst)) KEEP.set(k, { ...v, fx: null });
@@ -1495,6 +1553,7 @@ export function createCockpit(o = {}) {
     setShip(k) { return loadShip(k); },
     /** Advance by dtMs of real time: runs whole 60 Hz frames (at most 4 per call) and draws the last one. Returns frames run. */
     update(dtMs = FRAME_MS) {
+      dtMs = num(dtMs); if (!(dtMs > 0)) return 0; // 0, less or not a number: no time has passed (one bad dt must not stop the clock)
       acc = Math.min(acc + dtMs, FRAME_MS * 4); let n = 0;
       while (acc >= FRAME_MS - 1e-6) {
         acc -= FRAME_MS; n++;
@@ -1523,8 +1582,9 @@ export function createCockpit(o = {}) {
     /** Start a fire at (x, y) (default: a random spot by the console), intensity 0..1; fuel a FUELS key ("plain", "oil", "electric", "chemical").
      *  The object form { module, x, y, intensity, fuel }: at that module's instrument, burning its own fuel unless one is given. */
     fire(x, y, intensity = 0.5, fuel) {
-      if (x && typeof x === "object") { const [fx, fy] = x.x != null ? [x.x, x.y] : fireSpot(x.module); return addFire(fx, fy, x.intensity ?? 0.5, x.module ?? null, x.fuel); }
-      if (x == null) [x, y] = MODULE_SPOTS()[(rnd() * 3) | 0]; return addFire(x, y, intensity, null, fuel);
+      const pt = (a, b) => num(a, NaN) === num(a, 0) && num(b, NaN) === num(b, 0), heat = (v) => clamp01(num(v, 0.5));
+      if (x && typeof x === "object") { const [fx, fy] = pt(x.x, x.y) ? [+x.x, +x.y] : fireSpot(x.module); return addFire(fx, fy, heat(x.intensity), x.module ?? null, x.fuel); }
+      if (!pt(x, y)) [x, y] = MODULE_SPOTS()[(rnd() * 3) | 0]; return addFire(+x, +y, heat(intensity), null, fuel);
     },
     /** Put fires out with a foam puff: all of them, the one with that id, or those at that module. Returns how many. */
     extinguish(which) { return extinguish(which); },
@@ -1536,7 +1596,7 @@ export function createCockpit(o = {}) {
     setMotion(m) { calm = m === "reduced"; if (calm) { S.kick = null; S.flash = null; } },
     get motion() { return calm ? "reduced" : "full"; },
     /** Shake the cockpit (docking, a blast nearby): about amount/2 pixels, easing off over amount frames. Ignored in reduced motion. */
-    shake(amount = 8) { if (!calm) S.shake = Math.max(S.shake, Math.round(amount)); },
+    shake(amount = 8) { if (!calm) S.shake = Math.max(S.shake, Math.round(num(amount))); },
     /** Our own guns jolt the seat: a short shudder that dies away (amount in pixels, about 1 to 7). Off in reduced motion. */
     recoil(amount = 3) { XT.recoil(amount); },
     /** This frame's recoil offset [x, y]: the host may move what it draws outside by half of it, so the cockpit moves against the view. */
@@ -1559,7 +1619,7 @@ export function createCockpit(o = {}) {
     /** Run n repair stages (stops early when nothing is left). Returns how many ran. */
     repairStages(n = 1) { let k = 0; for (; k < n && damaged(); k++) repair(); return k; },
     /** Blow out a pane (index), or the largest intact one. */
-    blowout(p, o) { blowout(p, !!(o && o.now)); },
+    blowout(p, o) { blowout(p == null ? null : num(p, -1), !!(o && o.now)); },
     /** Which way is down in the cabin: [x, y] in screen pixels (any length; nothing, or [0, 1], is upright). A walker on
      *  her side passes where the ground is: wires hang that way, sparks, debris and foam fall that way, drips run that
      *  way, flames, embers and smoke lean away from it. Upright it changes nothing: the same pixels as before. */
@@ -1594,9 +1654,11 @@ export function createCockpit(o = {}) {
      *  A game drawing its own world behind the glass turns it by -roll about the middle of the view. 0 otherwise. */
     get roll() { return AN.roll; },
     /** Hull, energy (0..1) and power (bool). Hull drops past 50% and 25% bring the ceiling down. */
-    set(st) { if (st.energy != null) ext.energy = st.energy; if (st.power != null) { QUICK = !!st.quick; ext.power = !!st.power; } if (st.hull != null) setHull(st.hull); },
+    set(st) { if (!st) return; if (st.energy != null) ext.energy = num(st.energy, ext.energy); if (st.power != null) { QUICK = !!st.quick; ext.power = !!st.power; } if (st.hull != null) setHull(st.hull); },
     /** Instrument readings from the game (0..1 unless noted): engine, weapon, cooling, beam, cargo (array per bay), heading (degrees), roll (radians), pitch (pixels). Missing ones run the demo motion. */
-    setReadings(r) { const c = R.caution, l = R.lamps; R = { ...R, ...r }; if (r.caution) R.caution = { ...c, ...r.caution }; if (r.lamps) R.lamps = { ...l, ...r.lamps }; },
+    setReadings(r) { if (!r) return; const c = R.caution, l = R.lamps; r = { ...r };
+      for (const [k, v] of Object.entries(r)) { if (typeof v === "number" && !Number.isFinite(v)) delete r[k]; else if (Array.isArray(v)) r[k] = v.map((q) => (typeof q === "number" && !Number.isFinite(q) ? 0 : q)); } // a NaN would stick in the needle for good
+      R = { ...R, ...r }; if (r.caution) R.caution = { ...c, ...r.caution }; if (r.lamps) R.lamps = { ...l, ...r.lamps }; },
     /** Fit / unfit modules and set their conditions: { scanner: "new", weapon: "destroyed", cargo: null }. replace = the map is the whole fit. */
     setModules(map, replace = false) { setModules(map, replace); },
     /** Replace the screen pictures: { radar, target, ownship, weapons }(ctx, w, h, info), each at its screenRects() size. */
@@ -1618,7 +1680,7 @@ export function createCockpit(o = {}) {
     /** A read-only summary of the damage. */
     get state() { return { hull: S.hull, air: S.air, smoke: S.smoke, fires: S.fires.length, blown: [...S.blown], cracking: S.failing.map((f) => f.p), crazed: [...S.crazed], marks: S.marks.length, wires: S.drops.length, damaged: damaged(), fitted: [...FITTED], instruments: INST.filter((i) => i.mod && i.t !== "switches").map((i) => ({ module: i.mod, type: i.t, level: i.dmg })) }; },
     /** Listen for "crack" {pane, x, y, seconds}, "blowout" {pane, force, x, y}, "instrument" {module, level, condition}, "wires" {x, y}. Returns an unsubscribe function. */
-    on(ev, fn) { (listeners[ev] ||= []).push(fn); return () => { listeners[ev] = listeners[ev].filter((f) => f !== fn); }; },
+    on(ev, fn) { if (typeof fn !== "function") throw new TypeError("cockpit-gen: on() takes a function"); (listeners[ev] ||= []).push(fn); return () => { listeners[ev] = listeners[ev].filter((f) => f !== fn); }; },
     /** Where is (x, y)? "glass", "frame", "console" or "outside". */
     at(x, y) { return consoleAt(x, y) ? "console" : glassAt(x, y) ? "glass" : frameAt(x, y) ? "frame" : "outside"; },
     /** Lab and test access to the internals; not a stable API. */
