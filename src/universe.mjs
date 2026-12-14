@@ -8,7 +8,7 @@
 // game prints capitals. Ids never change: saves and code key on them.
 
 /** Bumped by one on every change to this file's data. A copy says which it is. */
-export const VERSION = 2;
+export const VERSION = 3;
 
 /**
  * The six factions. colour: the one colour a side is known by everywhere (flags, names, standings). emblem: its sign in
@@ -165,7 +165,8 @@ export const decksIn = (place) => Object.keys(PLACES).filter((id) => PLACES[id].
 /** Where a place is: its own id, then what it stands in, outward. whereIs("hangar") is ["hangar", "freeport", "lane"]. */
 export function whereIs(place) {
   const out = [];
-  for (let id = place; id && PLACES[id] && !out.includes(id); id = PLACES[id].in) out.push(id);
+  const has = (id) => typeof id === "string" && Object.prototype.hasOwnProperty.call(PLACES, id); // "toString" is not a place
+  for (let id = place; has(id) && !out.includes(id); id = PLACES[id].in) out.push(id);
   return out;
 }
 

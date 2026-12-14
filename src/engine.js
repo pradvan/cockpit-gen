@@ -498,19 +498,35 @@ export function createCockpit(o = {}) {
   /** The last mark was just added. The marks are drawn in order, so with no pane giving way, none blown and no pane newly
    *  crazed (was: how many were crazed before this hit) the new one goes on top of what is there; otherwise all of them again. */
   function markAdded(was) {
-    if (marksStale || !PF.cache || S.failing.length || S.blown.size || S.crazed.size !== was) return redrawMarks();
-    const m = S.marks[S.marks.length - 1], r = mulberry(m.seed);
-    if (m.onFrame) FRAME_MARKS[m.type](m, r); else MARKS[m.type](m, r);
+    if (marksStale || !PF.cache || S.crazed.size !== was) return redrawMarks();
+    const m = S.marks[S.marks.length - 1], r = mulberry(m.seed), open = S.failing.length || S.blown.size;
+    if (open) { // the webs and shards lie over the marks: start from the layers as the marks left them, not from every mark again
+      if (!markBase || markBase.n !== S.marks.length - 1) return redrawMarks();
+      L.glass.img.data.set(markBase.glass); L.frame.img.data.set(markBase.frame); L.glass.ink = markBase.ink[0]; L.frame.ink = markBase.ink[1];
+    }
+    if (m.onFrame) FRAME_MARKS[m.type](m, r); else if (!S.blown.has(m.p)) MARKS[m.type](m, r);
+    if (open) { keepBase(); overMarks(); L.glass.dirty = L.frame.dirty = true; } else markBase = null;
     flush();
   }
   let marksStale = false; // a pane blew out this frame: the marks are drawn again once, before they are next shown
+  /** While a pane is open or giving way: the glass and frame layers as crazing and the marks left them (n: how many marks),
+   *  so a new mark is one more on top of them, then the webs and shards again. The same writes in the same order: the same bytes. */
+  let markBase = null;
+  function keepBase() {
+    if (!PF.cache || !(S.failing.length || S.blown.size)) { markBase = null; return; }
+    const n = L.glass.img.data.length; if (!markBase) markBase = { glass: new Uint8ClampedArray(n), frame: new Uint8ClampedArray(n), ink: [false, false], n: 0 };
+    markBase.glass.set(L.glass.img.data); markBase.frame.set(L.frame.img.data); markBase.ink = [L.glass.ink, L.frame.ink]; markBase.n = S.marks.length;
+  }
+  function overMarks() { // what lies over the marks: the cracks running across a failing pane, the glass left in a blown one's frame
+    for (const f of S.failing) for (let i = 0; i < f.drawn; i++) webPx(f.pts[i]);
+    for (const p of S.blown) shards(p);
+  }
   function redrawMarks() {
     marksStale = false;
     for (const l of [L.glass, L.frame]) { l.img.data.fill(0); l.dirty = true; l.ink = false; }
     for (const p of S.crazed) if (!S.blown.has(p)) craze(p);
     for (const m of S.marks) { const r = mulberry(m.seed); if (m.onFrame) FRAME_MARKS[m.type](m, r); else if (!S.blown.has(m.p)) MARKS[m.type](m, r); }
-    for (const f of S.failing) for (let i = 0; i < f.drawn; i++) webPx(f.pts[i]);
-    for (const p of S.blown) shards(p);
+    keepBase(); overMarks();
     const hole = holeImg || (holeImg = imageData()); hole.data.fill(0); // the shape of the blown panes, to cut out of the art
     for (const p of S.blown) for (const j of paneList[p]) hole.data[j * 4 + 3] = 255;
     holeX.putImageData(hole, 0, 0);

@@ -32,7 +32,7 @@ var hyp = (x, y) => {
 };
 
 // src/universe.mjs
-var VERSION = 2;
+var VERSION = 3;
 var FACTIONS = {
   settlers: { name: "Settlers", short: "SET", colour: "#6ecf7a", emblem: "shield and sprout", mark: "leaf", motto: "WE CAME TO BUILD. WE STAY TO KEEP IT.", home: "Settlers Home", family: "round", glass: "bubble", door: "plug" },
   corp: { name: "Corp", short: "CORP", colour: "#3d8fd4", emblem: "hexagon and chevrons", mark: "rank", motto: "EVERY SECTOR IS AN ASSET.", home: "Corp Home", family: "straight", glass: "raked", door: "blast" },
@@ -134,7 +134,8 @@ var placesOf = (kind) => Object.keys(PLACES).filter((id) => PLACES[id].kind === 
 var decksIn = (place) => Object.keys(PLACES).filter((id) => PLACES[id].kind === "deck" && PLACES[id].in === place);
 function whereIs(place) {
   const out = [];
-  for (let id = place; id && PLACES[id] && !out.includes(id); id = PLACES[id].in) out.push(id);
+  const has = (id) => typeof id === "string" && Object.prototype.hasOwnProperty.call(PLACES, id);
+  for (let id = place; has(id) && !out.includes(id); id = PLACES[id].in) out.push(id);
   return out;
 }
 function regionOf(place) {
@@ -3026,15 +3027,13 @@ function createAnnihilation(K) {
     const types = how === "slab" ? ["slab", "slab", "plate", "girder"] : ["plate", "plate", "girder", "bit", "bit", "pod", "dish", "plate"];
     let type = types[rnd() * types.length | 0], X, Y, z = 1;
     const m = K.mounts();
-    if (!A.gunsGone && how !== "drift" && rnd() < 0.3 && m.guns.length) {
+    if ((A.gunsGone || 0) < m.guns.length && how !== "drift" && rnd() < 0.3) {
+      const order = m.guns.map((g2, k) => [g2, k]).sort((a, b) => (Math.sign(b[0].x - VPX) === A.sides) - (Math.sign(a[0].x - VPX) === A.sides) || a[1] - b[1]);
+      const g = order[A.gunsGone || 0][0];
       A.gunsGone = (A.gunsGone || 0) + 1;
-      if (A.gunsGone > m.guns.length) A.gunsGone = m.guns.length;
-      else {
-        const g = m.guns[A.gunsGone - 1];
-        type = "gun";
-        X = g.x - VPX;
-        Y = g.y - VPY + 8;
-      }
+      type = "gun";
+      X = g.x - VPX;
+      Y = g.y - VPY + 8;
     }
     if (!A.noseGone && type !== "gun" && how !== "drift" && rnd() < 0.2) {
       A.noseGone = true;
@@ -4494,13 +4493,42 @@ function createCockpit(o = {}) {
   const artC = canvasOf(), holeC = canvasOf(), artX = artC.getContext("2d"), holeX = holeC.getContext("2d");
   let holeImg = null;
   function markAdded(was) {
-    if (marksStale || !PF.cache || S.failing.length || S.blown.size || S.crazed.size !== was) return redrawMarks();
-    const m = S.marks[S.marks.length - 1], r = mulberry(m.seed);
+    if (marksStale || !PF.cache || S.crazed.size !== was) return redrawMarks();
+    const m = S.marks[S.marks.length - 1], r = mulberry(m.seed), open = S.failing.length || S.blown.size;
+    if (open) {
+      if (!markBase || markBase.n !== S.marks.length - 1) return redrawMarks();
+      L.glass.img.data.set(markBase.glass);
+      L.frame.img.data.set(markBase.frame);
+      L.glass.ink = markBase.ink[0];
+      L.frame.ink = markBase.ink[1];
+    }
     if (m.onFrame) FRAME_MARKS[m.type](m, r);
-    else MARKS[m.type](m, r);
+    else if (!S.blown.has(m.p)) MARKS[m.type](m, r);
+    if (open) {
+      keepBase();
+      overMarks();
+      L.glass.dirty = L.frame.dirty = true;
+    } else markBase = null;
     flush();
   }
   let marksStale = false;
+  let markBase = null;
+  function keepBase() {
+    if (!PF.cache || !(S.failing.length || S.blown.size)) {
+      markBase = null;
+      return;
+    }
+    const n = L.glass.img.data.length;
+    if (!markBase) markBase = { glass: new Uint8ClampedArray(n), frame: new Uint8ClampedArray(n), ink: [false, false], n: 0 };
+    markBase.glass.set(L.glass.img.data);
+    markBase.frame.set(L.frame.img.data);
+    markBase.ink = [L.glass.ink, L.frame.ink];
+    markBase.n = S.marks.length;
+  }
+  function overMarks() {
+    for (const f of S.failing) for (let i = 0; i < f.drawn; i++) webPx(f.pts[i]);
+    for (const p of S.blown) shards(p);
+  }
   function redrawMarks() {
     marksStale = false;
     for (const l of [L.glass, L.frame]) {
@@ -4514,8 +4542,8 @@ function createCockpit(o = {}) {
       if (m.onFrame) FRAME_MARKS[m.type](m, r);
       else if (!S.blown.has(m.p)) MARKS[m.type](m, r);
     }
-    for (const f of S.failing) for (let i = 0; i < f.drawn; i++) webPx(f.pts[i]);
-    for (const p of S.blown) shards(p);
+    keepBase();
+    overMarks();
     const hole2 = holeImg || (holeImg = imageData());
     hole2.data.fill(0);
     for (const p of S.blown) for (const j of paneList[p]) hole2.data[j * 4 + 3] = 255;
@@ -7058,7 +7086,8 @@ function createPopout(o = {}) {
     return c;
   } };
   let ship = own2(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
-  const cache = /* @__PURE__ */ new Map(), scratch = env.createCanvas(W, H), sx = scratch.getContext("2d");
+  const VW = Math.max(W, Math.min(MAX_W, Math.round(+o.width) || W));
+  const cache = /* @__PURE__ */ new Map(), scratch = env.createCanvas(VW, H), sx = scratch.getContext("2d");
   const pal = () => {
     const K = KIT_STYLE[ship], Hh = K.H.map(hex2), M = [Hh[0], Hh[2], Hh[3], Hh[4], Hh[5], Hh[6], hex2(K.FR[3])];
     return { K, H: Hh, B: K.body === "M" ? M : K[K.body].map(hex2), S: K.S.map(hex2) };
@@ -7139,8 +7168,10 @@ function createPopout(o = {}) {
       return { x: r.x + INSET, y: r.y + INSET, w: r.w - INSET * 2, h: r.h - INSET * 2 };
     },
     /**
-     * Draw a monitor. m: { x, y, w, h, from: "left" | "right" | "top", open: 0..1, content } where content is a 400x300
-     * canvas holding the picture at the screen's own place (screen(m)); open 0 = stowed, 1 = facing us.
+     * Draw a monitor. m: { x, y, w, h, from: "left" | "right" | "top", open: 0..1, content, frame } where content is a
+     * canvas the size of the view (400x300, or width x 300) holding the picture at the screen's own place (screen(m));
+     * open 0 = stowed, 1 = facing us. x, y in the canvas's pixels. frame: the host's frame count, which paces the power lamp
+     * (without it the lamp counts draw() calls, so two monitors blink twice as fast).
      */
     draw(ctx, m) {
       n++;
@@ -7149,7 +7180,7 @@ function createPopout(o = {}) {
       const e = 1 - (1 - u) ** 3, P = pal(), cs = casing(m.w, m.h), s = A.screen(m), was = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
       const X0 = m.x - OUT, Y0 = m.y - OUT, MW = cs.w + SHADOW, MH = cs.h + SHADOW;
-      sx.clearRect(0, 0, W, H);
+      sx.clearRect(0, 0, VW, H);
       sx.drawImage(cs.c, X0, Y0);
       if (m.content) sx.drawImage(m.content, s.x, s.y, s.w, s.h, s.x, s.y, s.w, s.h);
       if (o.glare !== false) sx.fillStyle = "#cfe0f0";
@@ -7157,7 +7188,8 @@ function createPopout(o = {}) {
         const gx = s.x + s.w - 18 - k + j, gy = s.y + k;
         if (gx > s.x && dz5(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1);
       }
-      sx.fillStyle = n >> 4 & 1 ? "#7dffa0" : "#1f5a34";
+      const t = Number.isFinite(m.frame) ? m.frame : n;
+      sx.fillStyle = t >> 4 & 1 ? "#7dffa0" : "#1f5a34";
       sx.fillRect(m.x + m.w - 10, m.y + m.h + 1, 3, 1);
       const arm = (x, y, w, h, upright) => {
         ctx.fillStyle = css3(P.H[0]);
@@ -7181,8 +7213,8 @@ function createPopout(o = {}) {
           arm(0, m.y + m.h - 24, X0 + 4, 7, false);
         } else {
           const ax = X0 + MW - SHADOW - 4;
-          arm(ax, m.y + 16, W - ax, 7, false);
-          arm(ax, m.y + m.h - 24, W - ax, 7, false);
+          arm(ax, m.y + 16, VW - ax, 7, false);
+          arm(ax, m.y + m.h - 24, VW - ax, 7, false);
         }
         ctx.drawImage(scratch, X0, Y0, MW, MH, dx, Y0, Math.max(1, Math.round(MW * e)), MH);
         dark(ctx, dx, Y0, dw, MH - SHADOW, e);

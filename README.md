@@ -145,7 +145,8 @@ reads her state as it changes. Keys: `1`-`6` weapon, `R` repair, `B` blow out, `
 
 Copy `bundle/cockpit.mjs` (an ES module) or `bundle/cockpit.js` (a plain script that sets `window.CockpitGen`)
 into your game, with `bundle/cockpit.d.ts` for types. That one file holds the engine, every ship's glass map and all
-its art. Your game does not need to depend on this repo.
+its art. Your game does not need to depend on this repo. When you swap in a newer copy, read
+[CHANGELOG.md](CHANGELOG.md) first: it says what changed for a game.
 
 ```js
 import { createCockpit } from "./cockpit.mjs";
@@ -319,8 +320,8 @@ each heavy hit before and after.
 ### Pop-out monitors
 
 ```js
-const pop = createPopout({ ship: "cockpit6" }); // a monitor that swings in on arms, in the ship's colours
-pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content });
+const pop = createPopout({ ship: "cockpit6", width: cockpit.width }); // a monitor that swings in on arms, in the ship's colours
+pop.draw(ctx, { x, y, w, h, from: "left", open: 0.7, content, frame }); // x, y in canvas pixels; frame paces its power lamp
 ```
 
 ![A monitor swung in from the side and one folded down from the frame](docs/monitors.png)

@@ -13,11 +13,12 @@ const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), pa
 const dz = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
 const pick = (r, t, x, y) => { t = Math.max(0, Math.min(1, t)) * (r.length - 1); const b = Math.floor(t); return r[Math.min(r.length - 1, b + (dz(x, y) < t - b ? 1 : 0))]; };
 
-/** @param {object} o { env: { createCanvas }, ship } */
+/** @param {object} o { env: { createCanvas }, ship, width (the canvas it draws on: cockpit.width; 400 by default), glare } */
 export function createPopout(o = {}) {
   const env = o.env || { createCanvas: (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; } };
   let ship = own(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
-  const cache = new Map(), scratch = env.createCanvas(W, H), sx = scratch.getContext("2d");
+  const VW = Math.max(W, Math.min(MAX_W, Math.round(+o.width) || W)); // a wide cockpit: the arms reach its edges, a monitor may sit in a wing
+  const cache = new Map(), scratch = env.createCanvas(VW, H), sx = scratch.getContext("2d");
   const pal = () => { const K = KIT_STYLE[ship], Hh = K.H.map(hex), M = [Hh[0], Hh[2], Hh[3], Hh[4], Hh[5], Hh[6], hex(K.FR[3])]; return { K, H: Hh, B: K.body === "M" ? M : K[K.body].map(hex), S: K.S.map(hex) }; }; // the body ramp the kit housings use
   /** The casing for a monitor whose rect is iw x ih (it reaches OUT beyond it), with room for its shadow: painted once per ship and size. */
   function casing(iw, ih) {
@@ -50,24 +51,26 @@ export function createPopout(o = {}) {
     /** The glass of a monitor placed at { x, y, w, h }: where the game paints its picture. */
     screen(r) { return { x: r.x + INSET, y: r.y + INSET, w: r.w - INSET * 2, h: r.h - INSET * 2 }; },
     /**
-     * Draw a monitor. m: { x, y, w, h, from: "left" | "right" | "top", open: 0..1, content } where content is a 400x300
-     * canvas holding the picture at the screen's own place (screen(m)); open 0 = stowed, 1 = facing us.
+     * Draw a monitor. m: { x, y, w, h, from: "left" | "right" | "top", open: 0..1, content, frame } where content is a
+     * canvas the size of the view (400x300, or width x 300) holding the picture at the screen's own place (screen(m));
+     * open 0 = stowed, 1 = facing us. x, y in the canvas's pixels. frame: the host's frame count, which paces the power lamp
+     * (without it the lamp counts draw() calls, so two monitors blink twice as fast).
      */
     draw(ctx, m) {
       n++; const u = Math.max(0, Math.min(1, m.open)); if (!(u > 0) || !(m.w >= 1) || !(m.h >= 1)) return; // shut, or no size: nothing to draw
       const e = 1 - (1 - u) ** 3, P = pal(), cs = casing(m.w, m.h), s = A.screen(m), was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
       // the monitor flat, as it will look facing us, then shown turning in
       const X0 = m.x - OUT, Y0 = m.y - OUT, MW = cs.w + SHADOW, MH = cs.h + SHADOW; // the casing's own whole size
-      sx.clearRect(0, 0, W, H); sx.drawImage(cs.c, X0, Y0);
+      sx.clearRect(0, 0, VW, H); sx.drawImage(cs.c, X0, Y0);
       if (m.content) sx.drawImage(m.content, s.x, s.y, s.w, s.h, s.x, s.y, s.w, s.h);
       if (o.glare !== false) sx.fillStyle = "#cfe0f0"; if (o.glare !== false) for (let k = 0; k < s.h * 0.6; k++) for (let j = 0; j < 4; j++) { const gx = s.x + s.w - 18 - k + j, gy = s.y + k; if (gx > s.x && dz(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1); } // a faint glare band across the glass
-      sx.fillStyle = (n >> 4) & 1 ? "#7dffa0" : "#1f5a34"; sx.fillRect(m.x + m.w - 10, m.y + m.h + 1, 3, 1); // its power lamp, on the lower rim
+      const t = Number.isFinite(m.frame) ? m.frame : n; sx.fillStyle = (t >> 4) & 1 ? "#7dffa0" : "#1f5a34"; sx.fillRect(m.x + m.w - 10, m.y + m.h + 1, 3, 1); // its power lamp, on the lower rim
       const arm = (x, y, w, h, upright) => { ctx.fillStyle = css(P.H[0]); ctx.fillRect(x, y, w, h);
         for (let j = 1; j < (upright ? w : h) - 1; j++) { ctx.fillStyle = css(P.S[j === 1 ? 6 : j === 2 ? 4 : 2]); if (upright) ctx.fillRect(x + j, y, 1, h - 1); else ctx.fillRect(x, y + j, w - 1, 1); } };
       if (m.from === "top") { const dh = Math.max(1, Math.round((MH - SHADOW) * e)); arm(m.x + 24, 0, 6, Y0 + 4, true); arm(m.x + m.w - 30, 0, 6, Y0 + 4, true);
         ctx.drawImage(scratch, X0, Y0, MW, MH, X0, Y0, MW, Math.max(1, Math.round(MH * e))); dark(ctx, X0, Y0, MW - SHADOW, dh, e); }
       else { const left = m.from !== "right", dw = Math.max(1, Math.round((MW - SHADOW) * e)), dx = left ? X0 : X0 + MW - SHADOW - dw;
-        if (left) { arm(0, m.y + 16, X0 + 4, 7, false); arm(0, m.y + m.h - 24, X0 + 4, 7, false); } else { const ax = X0 + MW - SHADOW - 4; arm(ax, m.y + 16, W - ax, 7, false); arm(ax, m.y + m.h - 24, W - ax, 7, false); }
+        if (left) { arm(0, m.y + 16, X0 + 4, 7, false); arm(0, m.y + m.h - 24, X0 + 4, 7, false); } else { const ax = X0 + MW - SHADOW - 4; arm(ax, m.y + 16, VW - ax, 7, false); arm(ax, m.y + m.h - 24, VW - ax, 7, false); }
         ctx.drawImage(scratch, X0, Y0, MW, MH, dx, Y0, Math.max(1, Math.round(MW * e)), MH); dark(ctx, dx, Y0, dw, MH - SHADOW, e); }
       ctx.imageSmoothingEnabled = was;
     },

@@ -1,6 +1,6 @@
 {
   "name": "cockpit-gen",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Pixel-art spaceship cockpits that take damage as you are hit: cracking glass, fire, smoke, broken instruments, a switch-and-screen console and a repair rig. One file, no dependencies.",
   "keywords": [
     "pixel-art",
@@ -36,6 +36,7 @@
   },
   "files": [
     "bundle/",
+    "CHANGELOG.md",
     "LICENSE",
     "README.md"
   ],
@@ -45,7 +46,7 @@
     "bundle": "node scripts/bundle.mjs",
     "test": "npm run test:unit && npm run test:perf",
     "showcase": "node scripts/showcase.mjs",
-    "test:unit": "npm run bundle && node --test test/art.test.mjs test/engine.test.mjs test/game-api.test.mjs test/kit.test.mjs test/extras.test.mjs test/port.test.mjs test/variety.test.mjs test/blowout.test.mjs test/annihilate.test.mjs test/hitblasts.test.mjs test/picture.test.mjs test/universe.test.mjs test/car.test.mjs test/car-cockpit.test.mjs test/wide.test.mjs test/hardening.test.mjs",
+    "test:unit": "npm run bundle && node --test test/art.test.mjs test/engine.test.mjs test/game-api.test.mjs test/kit.test.mjs test/extras.test.mjs test/port.test.mjs test/variety.test.mjs test/blowout.test.mjs test/annihilate.test.mjs test/hitblasts.test.mjs test/picture.test.mjs test/universe.test.mjs test/car.test.mjs test/car-cockpit.test.mjs test/wide.test.mjs test/hardening.test.mjs test/followups.test.mjs",
     "test:perf": "node --test test/perf.test.mjs"
   },
   "devDependencies": {

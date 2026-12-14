@@ -300,7 +300,9 @@ export function createAnnihilation(K) {
     const types = how === "slab" ? ["slab", "slab", "plate", "girder"] : ["plate", "plate", "girder", "bit", "bit", "pod", "dish", "plate"];
     let type = types[(rnd() * types.length) | 0], X, Y, z = 1;
     const m = K.mounts();
-    if (!A.gunsGone && how !== "drift" && rnd() < 0.3 && m.guns.length) { A.gunsGone = (A.gunsGone || 0) + 1; if (A.gunsGone > m.guns.length) A.gunsGone = m.guns.length; else { const g = m.guns[A.gunsGone - 1]; type = "gun"; X = g.x - VPX; Y = g.y - VPY + 8; } }
+    if ((A.gunsGone || 0) < m.guns.length && how !== "drift" && rnd() < 0.3) { // each gun goes once: the one on the side she broke first
+      const order = m.guns.map((g, k) => [g, k]).sort((a, b) => (Math.sign(b[0].x - VPX) === A.sides) - (Math.sign(a[0].x - VPX) === A.sides) || a[1] - b[1]);
+      const g = order[A.gunsGone || 0][0]; A.gunsGone = (A.gunsGone || 0) + 1; type = "gun"; X = g.x - VPX; Y = g.y - VPY + 8; }
     if (!A.noseGone && type !== "gun" && how !== "drift" && rnd() < 0.2) { A.noseGone = true; type = "nose"; X = m.nose.x - VPX; Y = m.nose.y - VPY + 20; z = 1.4; }
     if (X == null) {
       if (how === "ring") { const a = Math.PI * (0.1 + 0.8 * u); X = -Math.cos(a) * 260; Y = 170 + Math.sin(a) * 30; }

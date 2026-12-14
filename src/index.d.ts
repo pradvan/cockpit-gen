@@ -378,14 +378,17 @@ export const KIT: Record<ShipKey, KitSlot[]>;
 export const CAUTIONS: CautionName[];
 
 /** A monitor that swings in from a side on two arms or folds down from the frame overhead (src/popout.js). */
-export interface PopoutMonitor { x: number; y: number; w: number; h: number; from: "left" | "right" | "top"; open: number; content?: CanvasImageSource }
+/** x, y in the canvas's pixels (on a wide cockpit: box x + cockpit.box.x). frame: the host's frame count, which paces the
+ *  power lamp (without it the lamp counts draw() calls, so two monitors blink twice as fast). */
+export interface PopoutMonitor { x: number; y: number; w: number; h: number; from: "left" | "right" | "top"; open: number; content?: CanvasImageSource; frame?: number }
 export interface Popout {
   readonly ship: ShipKey;
   setShip(k: ShipKey): void;
-  /** Where the glass of a monitor at that rect is: paint the picture there on a 400x300 canvas and pass it as content. */
+  /** Where the glass of a monitor at that rect is: paint the picture there on a canvas the view's size (400x300, or width x 300) and pass it as content. */
   screen(r: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number };
   /** The casing (it reaches 4 px beyond the rect), its arms and the picture, turned in by open (0 stowed .. 1 facing us). */
   draw(ctx: CanvasRenderingContext2D, m: PopoutMonitor): void;
 }
-/** glare: false leaves out the glare streak across the glass (for a screen full of text). */
-export function createPopout(o?: { env?: Pick<CockpitEnv, "createCanvas">; ship?: ShipKey; glare?: boolean }): Popout;
+/** glare: false leaves out the glare streak across the glass (for a screen full of text). width: the canvas it draws on
+ *  (cockpit.width, 400 to 720; default 400): the arms run to its edges and a monitor may sit in a wing. */
+export function createPopout(o?: { env?: Pick<CockpitEnv, "createCanvas">; ship?: ShipKey; glare?: boolean; width?: number }): Popout;
