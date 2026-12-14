@@ -5169,10 +5169,7 @@ var CockpitGen = (() => {
         S.marks.push(m2);
         S.hits[p] = (S.hits[p] || 0) + w.w;
         const limit2 = 4 + paneList[p].length / 6e3, was2 = S.crazed.size;
-        if (S.hits[p] >= limit2 * 1.9) {
-          fail(p, x, y);
-          return redrawMarks();
-        }
+        if (S.hits[p] >= limit2 * 1.9) return fail(p, x, y) ? redrawMarks() : markAdded(was2);
         if (S.hits[p] >= limit2) S.crazed.add(p);
         return markAdded(was2);
       }
@@ -5212,10 +5209,7 @@ var CockpitGen = (() => {
       S.marks.push(m);
       S.hits[p] = (S.hits[p] || 0) + w.w;
       const limit = 4 + paneList[p].length / 6e3, was = S.crazed.size;
-      if (S.hits[p] >= limit * 1.9) {
-        fail(p, x, y);
-        return redrawMarks();
-      }
+      if (S.hits[p] >= limit * 1.9) return fail(p, x, y) ? redrawMarks() : markAdded(was);
       if (S.hits[p] >= limit) S.crazed.add(p);
       markAdded(was);
     }
@@ -5290,6 +5284,7 @@ var CockpitGen = (() => {
       S.failing.push(f);
       S.shake = Math.max(S.shake, 3);
       emit("crack", { pane: p, x: f.x, y: f.y, seconds: FAIL_FRAMES / 60 });
+      return true;
     }
     function stepFailing() {
       for (const f of S.failing.slice()) {

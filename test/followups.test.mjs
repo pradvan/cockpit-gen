@@ -24,12 +24,24 @@ test("with a pane open, a new mark gives the same picture as drawing every mark 
   }
 });
 
+test("hits on a pane that is already giving way: the same picture as drawing every mark again", async () => {
+  const run = async (cache) => {
+    const c = await make({ ship: "cockpit6" }); c.setPerf({ cache });
+    const r = mulberry(11); // no frame between the hits: the pane hit past its limit stays giving way, and each hit lands on it
+    for (let k = 0; k < 160; k++) c.hit("bullet", 150 + r() * 100, 90 + r() * 80);
+    const going = c.save().failing.length; for (let k = 0; k < 20; k++) c.step();
+    return [going, hash(pixels(c))];
+  };
+  const on = await run(true), off = await run(false);
+  assert.ok(on[0] > 0, "a pane is giving way"); assert.deepEqual(on, off);
+});
+
 test("with a pane open, a hit costs the same however many marks there are", async () => {
   const c = await make({ ship: "cockpit6" }); c.blowout(0, { now: true }); c.step();
   const r = mulberry(3), shoot = (n) => { const t = performance.now(); for (let k = 0; k < n; k++) c.hit("bullet", 40 + r() * 320, 20 + r() * 200); return performance.now() - t; };
   shoot(300); const early = shoot(100); shoot(900); const late = shoot(100);
   assert.ok(c.state.marks > 400, "marks: " + c.state.marks);
-  assert.ok(late < early * 3 + 30, `100 hits took ${early.toFixed(0)} ms early, ${late.toFixed(0)} ms with ${c.state.marks} marks`);
+  assert.ok(late < early * 1.5 + 20, `100 hits took ${early.toFixed(0)} ms early, ${late.toFixed(0)} ms with ${c.state.marks} marks`);
 });
 
 test("pop-out on a wide view: arms reach the view's edges; at 400 it draws as before", () => {

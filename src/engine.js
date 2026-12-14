@@ -836,7 +836,7 @@ export function createCockpit(o = {}) {
       if (p < 0 || S.blown.has(p)) return; // off the cockpit, or through an empty frame
       S.marks.push(m); S.hits[p] = (S.hits[p] || 0) + w.w;
       const limit = 4 + paneList[p].length / 6000, was = S.crazed.size;
-      if (S.hits[p] >= limit * 1.9) { fail(p, x, y); return redrawMarks(); }
+      if (S.hits[p] >= limit * 1.9) return fail(p, x, y) ? redrawMarks() : markAdded(was); // already going: only the new mark
       if (S.hits[p] >= limit) S.crazed.add(p);
       return markAdded(was);
     }
@@ -859,7 +859,7 @@ export function createCockpit(o = {}) {
     S.marks.push(m);
     S.hits[p] = (S.hits[p] || 0) + w.w;
     const limit = 4 + paneList[p].length / 6000, was = S.crazed.size; // bigger panes take more before they go
-    if (S.hits[p] >= limit * 1.9) { fail(p, x, y); return redrawMarks(); }
+    if (S.hits[p] >= limit * 1.9) return fail(p, x, y) ? redrawMarks() : markAdded(was); // already going: only the new mark
     if (S.hits[p] >= limit) S.crazed.add(p);
     markAdded(was);
   }
@@ -889,13 +889,14 @@ export function createCockpit(o = {}) {
   const FAIL_FRAMES = 26; // about 0.43 s from the first crack to the blowout
   const failTarget = (f) => { const u = Math.min(1, f.t / (FAIL_FRAMES * 0.62)), R = f.reach * (1 - (1 - u) ** 2.2); let i = f.drawn; while (i < f.pts.length && f.pts[i][2] <= R) i++; return i; };
   const webPx = ([x, y, , k]) => { if (k === 0) { G(x, y, CR); G(x + 1, y + 1, CS); } else if (k === 1) G(x, y, CR); else { G(x, y, [228, 236, 255, 220]); G(x, y + 1, CS); } };
-  function fail(p, x, y) { // a pane past what it can take: it starts to go, and blows out FAIL_FRAMES later
+  function fail(p, x, y) { // a pane past what it can take: it starts to go, and blows out FAIL_FRAMES later; true when it starts
     if (p == null) p = biggestPane();
     if (!okPane(p) || S.blown.has(p) || failing(p)) return;
     if (x == null || paneAt(x, y) !== p) { const m = S.marks.filter((q) => q.p === p && !q.onFrame).pop(), j = paneList[p][(rnd() * paneList[p].length) | 0]; [x, y] = m ? [m.x, m.y] : [xOf(j), yOf(j)]; }
     const f = web({ p, x: Math.round(x), y: Math.round(y), seed: (rnd() * 1e9) | 0, t: 0 });
     S.failing.push(f); S.shake = Math.max(S.shake, 3);
     emit("crack", { pane: p, x: f.x, y: f.y, seconds: FAIL_FRAMES / 60 });
+    return true;
   }
   function stepFailing() {
     for (const f of S.failing.slice()) {

@@ -3,6 +3,12 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.3.1 (2026-12-14)
+
+- A hit on a pane that is already giving way drew every mark again. Measuring 0.3.0 for its news post showed it: a
+  hundred hits still cost more the longer the fight. Now such a hit draws only its own mark, and a hundred hits cost
+  the same at 750 marks as at 40 (in Node: 293 ms before 0.3.0, 169 ms in 0.3.0, 18 ms now). The same pixels.
+
 ## 0.3.0 (2026-12-14)
 
 A code review of the whole kit, and what it found. Nothing in a game's normal use looks different, except the end of
