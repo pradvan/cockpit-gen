@@ -5,13 +5,13 @@ the version you copy before you swap it in.
 
 ## 0.3.1 (2026-12-14)
 
-- A hit on a pane that is already giving way drew every mark again. Measuring 0.3.0 for its news post showed it: a
-  hundred hits still cost more the longer the fight. Now such a hit draws only its own mark, and a hundred hits cost
-  the same at 750 marks as at 40 (in Node: 293 ms before 0.3.0, 169 ms in 0.3.0, 18 ms now). The same pixels.
+- Hits on a pane that is giving way now draw only their own mark, so a hundred hits cost the same at 750 marks as at
+  40 (in Node: 293 ms in 0.2.0, 169 ms in 0.3.0, 18 ms now). The same pixels.
 
 ## 0.3.0 (2026-12-14)
 
-A code review of the whole kit, and what it found. Nothing in a game's normal use looks different, except the end of
+Tougher and faster: nothing a game sends can break the cockpit, long fights cost no more per hit, pop-out monitors
+fit wide screens, and her end throws both guns. Nothing in a game's normal use looks different, except the end of
 the ship (see Changed).
 
 ### Fixed: bad input can no longer break the cockpit
