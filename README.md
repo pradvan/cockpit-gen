@@ -434,12 +434,20 @@ palettes, dither, no smoothing), and keep the engine free of clocks and randomne
 It is free, for any game or app, free or paid. If cockpit-gen ends up in yours, I would love a shout-out and a link back: in your credits, on your game's page or in its README. Any of these is perfect:
 
 ```
-Cockpit by cockpit-gen (https://github.com/pradvan/cockpit-gen), by Philip Radvan, MultiPirates (https://multipirates.com)
+Cockpit by cockpit-gen (https://github.com/pradvan/cockpit-gen), by Philip Radvan, Rad Van Games (https://multipirates.com)
 ```
 
 The licence does not make you do it (it only asks you to keep the copyright notice), but it helps other game makers find the kit, and it helps me keep working on it.
 
 And please show me what you make. Open an issue with a screenshot, or tag [@aiwithphil](https://x.com/aiwithphil) on X. Seeing these in other people's games is the best part of giving them away.
+
+## Who makes this
+
+<img src="docs/philip-radvan.jpg" width="96" height="96" alt="Philip Radvan" align="left">
+
+I'm Philip Radvan. Rad Van Games is my game studio, and [MultiPirates](https://multipirates.com/?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) is the universe most of my games share. I make cockpit-gen for my own games and give it away. More about me, and how to reach me: [multipirates.com/about](https://multipirates.com/about?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
+
+<br clear="left">
 
 ## Licence
 

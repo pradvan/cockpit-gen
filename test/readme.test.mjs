@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const readme = fs.readFileSync("README.md", "utf8");
-const named = [...readme.matchAll(/\]\((docs\/[^)\s]+)\)/g)].map((m) => m[1]);
+const named = [...readme.matchAll(/(?:\]\(|src=")(docs\/[^)\s"]+)[)"]/g)].map((m) => m[1]);
 
 test("every picture the README names is in docs/", () => {
   assert.ok(named.length > 20);
