@@ -39,7 +39,7 @@ npm test                          # art, engine, kit, crew and perf tests
   `test:unit` in `package.json`.
 - **Say what changed.** Add a line to [CHANGELOG.md](CHANGELOG.md) for anything a game would notice.
 - **Show it.** For anything visual, include a screenshot or a sheet in the pull request
-  (`node scripts/showcase.mjs out/` or `node scripts/kit-sheet.mjs out/` render one).
+  (`node scripts/showcase.mjs out/` or `node scripts/kit-sheet.mjs out/` render one; `node scripts/film.mjs out/` plays the moving scenes).
 
 ## Reporting a bug
 

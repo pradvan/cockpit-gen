@@ -1,15 +1,98 @@
 # cockpit-gen
 
-**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Four ship cockpits
-and a retro space car, hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, sparking instruments,
-ceiling wires that drop, smoke that fills the cabin, a console of real switches and screens that boots from cold,
-and a repair rig that welds it all back together. One file, no dependencies, drop it over any 2D game.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Four ship cockpits and a retro space car, hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, instruments that fail one by one, a console of real switches and screens that boots from cold, a repair rig that welds it back, and five ways for the ship to end. One file, no dependencies, drop it over any 2D game.
+
+![A cockpit in a fight: guns firing, lasers and missiles landing on the glass, the radar lost, the engine on fire](docs/fight.gif)
 
 **[Try it in your browser](https://multipirates.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)**: the cockpit-gen lab, no install. Pick a ship, shoot her glass, set her on fire, blow her up.
 
 [![Watch the demo: four cockpits power up, take hits, burn, blow out and come apart](docs/video/launch.jpg)](https://youtu.be/noyu6SRlAts)
 
-![The DE-32 in a fight](docs/fight.gif)
+One of my open-source pixel art kits: [avatar-gen](https://github.com/pradvan/avatar-gen) makes the people who fly these and [ship-gen](https://github.com/pradvan/ship-gen) draws the same ships from outside. All of them are on [multipirates.com/tools](https://multipirates.com/tools?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
+
+## Five cockpits
+
+Four warships and a car, each drawn from its own palette and frame style: the copper PC-17 patrol craft, the blue DE-32 destroyer escort with its hex panes, the FF-37 frigate, the brass PG-27 patrol gunboat, and the HC-5 Hardtop Cruiser, a retro space car. The names are navy-style designations: the type's letters and her length in metres (`SHIPS[k].type` spells it out).
+
+![Each cockpit in turn, lit and flying: the PC-17, the DE-32, the FF-37, the PG-27 and the space car](docs/roll.gif)
+
+![The four ship cockpits](docs/ships.png)
+
+The glass is see-through. The engine draws the cockpit and what happens to it; your game draws its own world behind it.
+
+## Damage where it lands
+
+A hit leaves its mark the instant it lands, where it landed: bullet pits, laser burns, cracks that spread from pane to pane, scuffs from debris. Modules burst in their own fluid (engine oil, coolant, hydraulics) and it runs down the canopy. Fires burn their module's fuel and char the frame, smoke fills the cabin, instruments spark and go dark one by one, and under a quarter hull the edge of your sight pulses red.
+
+![One cockpit clean, after a few laser hits, after a hard fight, and with a pane blown out](docs/damage.png)
+
+## Glass that gives way
+
+A heavy hit blows up on the glass. A pane that has had enough cracks all the way across, then blows out: glass and bigger chunks fly, the air roars out, and the ceiling wires drop.
+
+![A missile bursts on the glass, cracks race across the pane, and it blows out](docs/blowout.gif)
+
+## Cold and dark to lit
+
+Every cockpit carries a full console in its frame's own style: a guarded POWER MASTER, a CAUTION panel, NAV, a round RADAR, a yaw stick, a throttle with four notches, two multi-function displays and a WEAPONS panel with a guarded MASTER ARM. Lift the guard, throw the switch, and she boots: a lamp test across the panel, screens rolling in behind a bright line, needles sweeping full scale and back. Your game can paint its own pictures on every screen.
+
+![The guard lifts, the master switch is thrown, and the cockpit boots from dark](docs/boot.gif)
+
+![Power from cold: dark, the lamp test, lit](docs/power.png)
+
+## A crew that mends
+
+Guns flash from mounts measured on each ship's own frame. Broken instruments get brackets and mend bars, and the repair rig rides a rail along the top of the frame to weld them.
+
+![The repair rig welds a broken radar while the mend bars fill](docs/repair.gif)
+
+![Guns, the repair rig and mend bars](docs/crew.png)
+
+## The end of the ship
+
+She does not always go the same way. There are five deaths (core, chain, shear, impact, hulk), and no two explosions are the same: her own plates, girders and guns are thrown out ahead of you in her colours, the panes go one by one, and the cockpit comes apart.
+
+![The end of a ship: blasts walk down her hull, the panes go, and the cockpit breaks up into a field of wreckage](docs/end.gif)
+
+## Wide screens
+
+On a 16:9 monitor, a phone on its side or a 21:9 screen the cockpit fills the width: the 4:3 box stays as it is in the middle and the canopy carries on left and right of it, then the cabin wall in perspective, worn and patched. Hits, cracks, fire light, smoke and the ship's end all reach the true edges.
+
+![The four cockpits at 21:9](docs/wide.png)
+
+## A space car
+
+Not every ship is a warship. The HC-5 is a 1950s and 60s classic: seafoam paint, chrome trim, a thick ivory wheel and a brushed steel dash. She has a key, a column gear lever, wipers that clear the scuffs they pass, headlamps and sun visors, and she takes damage like the ships do.
+
+![Driving the space car: key, power, the lever, the wheel, wipers and lamps, the visors, a hit](docs/car.gif)
+
+![The space car](docs/car.png)
+
+She started as a pencil sketch on graph paper, and the code follows the same steps the paper did.
+
+![From graph paper to pixels](docs/car-stages.png)
+
+[![Pencil to pixels: how I draw a game cockpit](docs/video/pencil-to-pixels.jpg)](https://youtu.be/up4gjG9H3jw)
+
+The whole run, from the blank page to the engine, is a [video](https://youtu.be/up4gjG9H3jw), and every one of its 60 steps is in [the news post](https://multipirates.com/news/pencil-to-pixels-retro-space-car?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
+
+## In my games
+
+This is the engine behind the cockpits in my [MultiPirates](https://multipirates.com/?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) games. Here it is in Canopy Down, a cockpit dogfight still in closed beta: the same glass, fires, blowouts and ship's end you get from this repo, with the game drawing its own world behind the glass.
+
+| | | |
+|---|---|---|
+| [![Making progress on my pixel chaos engine](docs/video/chaos-engine.jpg)](https://youtu.be/xzgldsycZOQ) | [![Glass blowouts](docs/video/blowouts.jpg)](https://youtu.be/0D6kLAgERrs) | [![Rapid unscheduled disassembly](docs/video/deaths.jpg)](https://youtu.be/bB0wBfx56lo) |
+| The chaos engine | Glass blowouts | Rapid unscheduled disassembly |
+
+Five seconds in each: Canopy Down, Hardstep (a mech arena), and the space car coming apart.
+
+| | | |
+|---|---|---|
+| ![Canopy Down: chasing a ship down from the cockpit](docs/clip-canopy-down.gif) | ![Hardstep: a mech cockpit, the glass cracked, under laser fire](docs/clip-hardstep.gif) | ![The retro space car cockpit coming apart](docs/clip-space-car.gif) |
+| Canopy Down | Hardstep | The space car |
 
 ## Why this exists
 
@@ -23,106 +106,7 @@ pixel; the code only draws from them. I make it myself, and Claude helps me buil
 Now I want other people to have it. Use it in your game, take it apart, tell me what is missing, and help me keep
 improving it. Issues, ideas and pull requests are all welcome (see [Contributing](#contributing)).
 
-## See it
-
-**In a game.** This is the engine behind the cockpits in my MultiPirates games. Here it is in Canopy Down, a
-cockpit dogfight still in closed beta: the same glass, fires, blowouts and ship's end you get from this repo, with the
-game drawing its own world behind the glass.
-
-| | | |
-|---|---|---|
-| [![Making progress on my pixel chaos engine](docs/video/chaos-engine.jpg)](https://youtu.be/xzgldsycZOQ) | [![Glass blowouts](docs/video/blowouts.jpg)](https://youtu.be/0D6kLAgERrs) | [![Rapid unscheduled disassembly](docs/video/deaths.jpg)](https://youtu.be/bB0wBfx56lo) |
-| The chaos engine | Glass blowouts | Rapid unscheduled disassembly |
-
-**Five seconds in each.** The same engine in Canopy Down, in Hardstep (a mech arena), and in the retro space car
-coming apart.
-
-| | | |
-|---|---|---|
-| ![Canopy Down: chasing a ship down from the cockpit](docs/clip-canopy-down.gif) | ![Hardstep: a mech cockpit, the glass cracked, under laser fire](docs/clip-hardstep.gif) | ![The retro space car cockpit coming apart](docs/clip-space-car.gif) |
-| Canopy Down | Hardstep | The space car |
-
-
-**Four ships, four cockpits.** Each one is drawn from its ship's own palette and frame style: the copper PC-17 patrol
-craft, the blue DE-32 destroyer escort with its hex panes, the FF-37 frigate, and the brass PG-27 patrol gunboat.
-The names are navy-style designations: the type's letters and her length in metres (`SHIPS[k].type` spells it out).
-
-![The four cockpits](docs/ships.png)
-
-**Damage builds up where it lands.** Clean, a few laser hits, a hard fight with a wrecked radar and a burning engine,
-then a blown pane with the cabin venting and the hull nearly gone.
-
-![Damage building up on one cockpit](docs/damage.png)
-
-**Wide screens.** On a 16:9 monitor, a phone on its side or a 21:9 screen the cockpit fills the width: the 4:3 box
-stays as it is in the middle and the canopy carries on left and right of it, then the cabin wall in perspective,
-worn and patched. Hits, cracks, fire light, smoke, the power going out and the ship's end all reach the true edges.
-
-![The four cockpits at 21:9](docs/wide.png)
-
-**Cold and dark to lit.** Power on runs a boot sequence: a lamp test across the panel, screens rolling in behind a
-bright line, needles sweeping full scale and back.
-
-![Power from cold](docs/power.png)
-
-**The crew at work.** Guns flash from mounts measured on each ship's own frame, debris scuffs the glass, broken
-instruments get brackets and mend bars, and the repair rig rides a rail along the top of the frame to weld them.
-Under a quarter hull the edge of your sight pulses red.
-
-![Guns, the repair rig and mend bars](docs/crew.png)
-
-**A space car, in pieces.** Not every ship is a warship. The retro space car is a 1950s and 60s classic: seafoam
-paint, chrome trim with a row of rivets down each pillar, a thick ivory wheel and a brushed steel instrument panel. It
-started as a pencil sketch on graph paper (perspective points, a rough layout, a finer one, then every module drawn as
-a cut-out to move around), and the code follows the same steps. It is 480x300, the sketch's own 16:10 frame. Its
-window mask is drawn by code, the trim and rivets are painted from that mask's distance field as the ships' frames
-are, and every module is its own transparent layer: backdrop, the hood, fender tubes, side mirrors and wipers seen through the glass, frame, dash, the small controls (toggle switches for power and the wipers, the lamp's pull knob, the key in its switch), a big hooded dial behind the wheel (the navigation compass), gauges (engine, fuel, cooling, power),
-the scanner with its LONG and SHORT keys, sun visors, rear-view mirror, a column gear lever and the wheel. It carries what the ships' kits carry, in its own dress: the eight cautions as a tell-tale bar overhead between the visors, the target and own-ship screens as two round tubes clamped to the A-pillars, the weapons set where a '51 has its radio, PAUSE, REFIT and REPAIR in the switch row along the foot of the panel, the mining lamp on the scanner and the throttle's four notches by the column (`art/car/`, each piece's box in
-`pieces.json`). The view outside is `art/car/sky.png`, a game's own sky.
-
-![The space car](docs/car.png)
-
-![From graph paper to pixels](docs/car-stages.png)
-
-[![Pencil to pixels: how I draw a game cockpit](docs/video/pencil-to-pixels.jpg)](https://youtu.be/up4gjG9H3jw)
-
-**Pencil to pixels.** The whole run for the space car, from the blank page to the engine, is a
-[video](https://youtu.be/up4gjG9H3jw), and every one of its 60 steps (my photos of the paper, then each version in
-code) is in [the news post](https://multipirates.com/news/pencil-to-pixels-retro-space-car?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
-
-`node car.cjs --mask` draws the windows; `python prep.py out && node car.cjs out` draws the pieces, the finished
-cockpit and the six paper-to-pixel stages into `out/car/` (4x copies in `out/car/4x/`).
-
-**The space car is a cockpit too.** `createCockpit({ ship: "car", width: 480 })` gives you the HC-5 Hardtop Cruiser
-with power, damage and instruments as the ships have them. Her home is 16:10: at 480 you see all of her exactly as
-drawn; at 4:3 you see her middle 400 columns; wider than 16:10 her doors carry on outward. Her needles, lamps,
-caution tiles and the four screens (scanner, the two pillar scopes, the weapons slot) live, boot and break like a
-ship's, and a game's screen painters get her screen sizes. Her controls are the kit's, in her dress:
-
-| Control | On the car |
-|---|---|
-| `masterGuard` | the key (she comes with it in, turned on) |
-| `master` | the POWER toggle |
-| `throttle` | the column gear lever; the red letter on the 0 S C F plate follows it |
-| `stick` | the wheel, 60 degrees each way |
-| `range` | the LONG and SHORT keys |
-| `selector`, `arm`, `armGuard` | the weapons set: the knob, the ARM toggle under its red guard |
-| `pause`, `refit`, `repair` | the toggles in the switch row, with their lamps |
-| `wipe` | the wipers: they sweep (with power) and clear the scuffs they pass; event `wipe` |
-| `lamp` | the LAMP knob pulled: the headlamps' beams ahead; event `lamps` |
-| `visorL`, `visorR` | the sun visors: 1 down (as she is drawn, how she comes), 0 folded up to the roof |
-
-Readings add `fuel` (the FUEL gauge) and `lamps.mining` (the MINE lamp). `getControls()` says where the controls are.
-Other cockpits keep the car's controls and show nothing for them.
-
-![The space car alive: lit, her controls thrown, hit, and dark](docs/car-live.png)
-
-![Driving the space car: key, power, the lever, the wheel, wipers and lamps, the visors, a hit](docs/car.gif)
-
-`car.cjs` draws every moving part of her at every position (`car-live.cjs` cuts them into rows of frames), so at the
-readings she was drawn at she is the same picture to the pixel; a test holds that.
-
-Every picture here is rendered by the engine itself: `node scripts/showcase.mjs` makes them again.
+Every picture and GIF above the games is rendered by the engine itself: `npm run showcase` makes them again, and `node scripts/film.mjs video <dir>` renders the same scenes as videos.
 
 ## Try it
 
@@ -197,6 +181,47 @@ How it behaves:
 - **Runs in Node too.** Pass `env: { createCanvas, createImageData, loadImage }` from the `canvas` package.
 
 The whole API, with a comment on every call, is in [`src/index.d.ts`](src/index.d.ts).
+
+### The space car
+
+**A space car, in pieces.** Not every ship is a warship. The retro space car is a 1950s and 60s classic: seafoam
+paint, chrome trim with a row of rivets down each pillar, a thick ivory wheel and a brushed steel instrument panel. It
+started as a pencil sketch on graph paper (perspective points, a rough layout, a finer one, then every module drawn as
+a cut-out to move around), and the code follows the same steps. It is 480x300, the sketch's own 16:10 frame. Its
+window mask is drawn by code, the trim and rivets are painted from that mask's distance field as the ships' frames
+are, and every module is its own transparent layer: backdrop, the hood, fender tubes, side mirrors and wipers seen through the glass, frame, dash, the small controls (toggle switches for power and the wipers, the lamp's pull knob, the key in its switch), a big hooded dial behind the wheel (the navigation compass), gauges (engine, fuel, cooling, power),
+the scanner with its LONG and SHORT keys, sun visors, rear-view mirror, a column gear lever and the wheel. It carries what the ships' kits carry, in its own dress: the eight cautions as a tell-tale bar overhead between the visors, the target and own-ship screens as two round tubes clamped to the A-pillars, the weapons set where a '51 has its radio, PAUSE, REFIT and REPAIR in the switch row along the foot of the panel, the mining lamp on the scanner and the throttle's four notches by the column (`art/car/`, each piece's box in
+`pieces.json`). The view outside is `art/car/sky.png`, a game's own sky.
+
+`node car.cjs --mask` draws the windows; `python prep.py out && node car.cjs out` draws the pieces, the finished
+cockpit and the six paper-to-pixel stages into `out/car/` (4x copies in `out/car/4x/`).
+
+**The space car is a cockpit too.** `createCockpit({ ship: "car", width: 480 })` gives you the HC-5 Hardtop Cruiser
+with power, damage and instruments as the ships have them. Her home is 16:10: at 480 you see all of her exactly as
+drawn; at 4:3 you see her middle 400 columns; wider than 16:10 her doors carry on outward. Her needles, lamps,
+caution tiles and the four screens (scanner, the two pillar scopes, the weapons slot) live, boot and break like a
+ship's, and a game's screen painters get her screen sizes. Her controls are the kit's, in her dress:
+
+| Control | On the car |
+|---|---|
+| `masterGuard` | the key (she comes with it in, turned on) |
+| `master` | the POWER toggle |
+| `throttle` | the column gear lever; the red letter on the 0 S C F plate follows it |
+| `stick` | the wheel, 60 degrees each way |
+| `range` | the LONG and SHORT keys |
+| `selector`, `arm`, `armGuard` | the weapons set: the knob, the ARM toggle under its red guard |
+| `pause`, `refit`, `repair` | the toggles in the switch row, with their lamps |
+| `wipe` | the wipers: they sweep (with power) and clear the scuffs they pass; event `wipe` |
+| `lamp` | the LAMP knob pulled: the headlamps' beams ahead; event `lamps` |
+| `visorL`, `visorR` | the sun visors: 1 down (as she is drawn, how she comes), 0 folded up to the roof |
+
+Readings add `fuel` (the FUEL gauge) and `lamps.mining` (the MINE lamp). `getControls()` says where the controls are.
+Other cockpits keep the car's controls and show nothing for them.
+
+![The space car alive: lit, her controls thrown, hit, and dark](docs/car-live.png)
+
+`car.cjs` draws every moving part of her at every position (`car-live.cjs` cuts them into rows of frames), so at the
+readings she was drawn at she is the same picture to the pixel; a test holds that.
 
 ### Wide screens
 
@@ -404,6 +429,18 @@ Ideas beyond these are welcome: open an issue.
 See [CONTRIBUTING.md](CONTRIBUTING.md). In short: run `npm test` before a pull request, keep the pixel style (fixed
 palettes, dither, no smoothing), and keep the engine free of clocks and randomness it does not own.
 
+## If you use it
+
+It is free, for any game or app, free or paid. If cockpit-gen ends up in yours, I would love a shout-out and a link back: in your credits, on your game's page or in its README. Any of these is perfect:
+
+```
+Cockpit by cockpit-gen (https://github.com/pradvan/cockpit-gen), by Philip Radvan, MultiPirates (https://multipirates.com)
+```
+
+The licence does not make you do it (it only asks you to keep the copyright notice), but it helps other game makers find the kit, and it helps me keep working on it.
+
+And please show me what you make. Open an issue with a screenshot, or tag [@aiwithphil](https://x.com/aiwithphil) on X. Seeing these in other people's games is the best part of giving them away.
+
 ## Licence
 
-[MIT](LICENSE). Use it in anything, free or commercial; keep the copyright notice.
+[MIT](LICENSE), by Philip Radvan. Use it in anything, free or commercial; keep the copyright notice.
