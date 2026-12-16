@@ -6,11 +6,11 @@
 
 ![A cockpit in a fight: guns firing, lasers and missiles landing on the glass, the radar lost, the engine on fire](docs/fight.gif)
 
-**[Try it in your browser](https://multipirates.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)**: the cockpit-gen lab, no install. Pick a ship, shoot her glass, set her on fire, blow her up.
+**[Try it in your browser](https://radvangames.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)**: the cockpit-gen lab, no install. Pick a ship, shoot her glass, set her on fire, blow her up.
 
 [![Watch the demo: four cockpits power up, take hits, burn, blow out and come apart](docs/video/launch.jpg)](https://youtu.be/noyu6SRlAts)
 
-One of my open-source pixel art kits: [avatar-gen](https://github.com/pradvan/avatar-gen) makes the people who fly these and [ship-gen](https://github.com/pradvan/ship-gen) draws the same ships from outside. All of them are on [multipirates.com/tools](https://multipirates.com/tools?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
+One of my open-source pixel art kits: [avatar-gen](https://github.com/pradvan/avatar-gen) makes the people who fly these and [ship-gen](https://github.com/pradvan/ship-gen) draws the same ships from outside. All of them are on [radvangames.com/tools](https://radvangames.com/tools?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
 
 ## Five cockpits
 
@@ -97,7 +97,7 @@ Five seconds in each: Canopy Down, Hardstep (a mech arena), and the space car co
 ## Why this exists
 
 I have been building these cockpits for about two years. They started life as the view out of the space games I
-make at [MultiPirates](https://multipirates.com/tools/cockpit-gen?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme), and they still are, and every time I came back to them I made them a little better: proper window
+make at [Rad Van Games](https://radvangames.com/tools/cockpit-gen?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme), and they still are, and every time I came back to them I made them a little better: proper window
 shapes, then damage you can see the instant it lands, then fire and smoke and oil, instruments that break one by
 one, a full kit of switches, screens and lamps, power that boots up from cold and dark, a crew that mends what
 breaks. Slowly it grew into an engine of its own. Every palette, frame shape and rule in it is hand-crafted, pixel by
@@ -116,7 +116,7 @@ cd cockpit-gen
 ```
 
 Then open `playground.html` (the cockpit-gen lab) straight from disk: the bundle is in the repo, so there is nothing to
-install. (`npm install` and `npm run bundle` are for changing `src/`: see [Contributing](#contributing).) Or [try it online](https://multipirates.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme). Pick a cockpit on the left, pick a weapon under the view and click her glass or
+install. (`npm install` and `npm run bundle` are for changing `src/`: see [Contributing](#contributing).) Or [try it online](https://radvangames.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme). Pick a cockpit on the left, pick a weapon under the view and click her glass or
 frame to fire there; a click on a switch throws it. The tabs on the right do the rest: **Damage** (hit looks, blowouts,
 module bursts, fires, hull, her end), **Systems** (power, energy, what is fitted and how each module stands, save and
 load), **Crew** (guns, the cutter, the repair rig) and **Panel** (every switch and caution lamp). The strip over the view
@@ -434,7 +434,7 @@ palettes, dither, no smoothing), and keep the engine free of clocks and randomne
 It is free, for any game or app, free or paid. If cockpit-gen ends up in yours, I would love a shout-out and a link back: in your credits, on your game's page or in its README. Any of these is perfect:
 
 ```
-Cockpit by cockpit-gen (https://github.com/pradvan/cockpit-gen), by Philip Radvan, Rad Van Games (https://multipirates.com)
+Cockpit by cockpit-gen (https://github.com/pradvan/cockpit-gen), by Philip Radvan, Rad Van Games (https://radvangames.com)
 ```
 
 The licence does not make you do it (it only asks you to keep the copyright notice), but it helps other game makers find the kit, and it helps me keep working on it.
@@ -445,7 +445,7 @@ And please show me what you make. Open an issue with a screenshot, or tag [@aiwi
 
 <img src="docs/philip-radvan.jpg" width="96" height="96" alt="Philip Radvan" align="left">
 
-I'm Philip Radvan. Rad Van Games is my game studio, and [MultiPirates](https://multipirates.com/?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) is the universe most of my games share. I make cockpit-gen for my own games and give it away. More about me, and how to reach me: [multipirates.com/about](https://multipirates.com/about?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
+I'm Philip Radvan. [Rad Van Games](https://radvangames.com/?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) is my game studio, and [MultiPirates](https://multipirates.com/?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) is the universe most of my games share. I make cockpit-gen for my own games and give it away. More about me, and how to reach me: [radvangames.com/about](https://radvangames.com/about?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
 
 <br clear="left">
 
