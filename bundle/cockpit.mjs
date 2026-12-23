@@ -32,7 +32,7 @@ var hyp = (x, y) => {
 };
 
 // src/universe.mjs
-var VERSION = 6;
+var VERSION = 11;
 var FACTIONS = {
   settlers: { name: "Settlers", short: "SET", colour: "#6ecf7a", emblem: "shield and sprout", mark: "leaf", motto: "WE CAME TO BUILD. WE STAY TO KEEP IT.", home: "Settlers Home", family: "round", glass: "bubble", door: "plug" },
   corp: { name: "Corp", short: "CORP", colour: "#3d8fd4", emblem: "hexagon and chevrons", mark: "rank", motto: "EVERY SECTOR IS AN ASSET.", home: "Corp Home", family: "straight", glass: "raked", door: "blast" },
@@ -120,21 +120,111 @@ var COCKPIT_PAINT = {
     face: "#050c06"
   }
 };
+var SHIP_PAINT = {
+  settlers: { plating: ["#0d130f", "#1b281e", "#2f4233", "#4a634d", "#6d8a6c", "#9cb894", "#d8e8cc"], trim: ["#3d2a0c", "#d08a2a", "#ffd07a"], lamp: "#fff2b0" },
+  corp: { plating: ["#0a0e1a", "#161f33", "#24324e", "#394e70", "#587398", "#86a2c0", "#c8dcea"], trim: ["#6a2a14", "#c8541e", "#ffa050"], lamp: "#ffe9a8" },
+  pirates: { plating: ["#140b0e", "#2b1517", "#4a211c", "#6e3324", "#965032", "#c07a4c", "#eab884"], trim: ["#3a3a30", "#8a8a70", "#e8e4c0"], lamp: "#7dffd8" },
+  cult: { plating: ["#08070d", "#13111b", "#201d2c", "#322e42", "#4b465e", "#6f6a84", "#a29eb4"], trim: ["#5a0f1c", "#b01e2c", "#ff5a48"], lamp: "#ff8a6a" },
+  nomads: { plating: ["#12100a", "#272213", "#433a1f", "#655a2e", "#8c7f44", "#b6a868", "#e6da9c"], trim: ["#17404a", "#2e7a84", "#7fd4d0"], lamp: "#ffd98a" },
+  independent: { plating: ["#0b0c0e", "#17191d", "#272b31", "#3b4048", "#555c66", "#7b838e", "#b3bac2"], trim: ["#3a2e08", "#c8a020", "#f4dc6a"], lamp: "#fff2b0" },
+  police: { plating: ["#0a0e16", "#1a2230", "#39465a", "#7e8ea2", "#c2ccd6", "#e6ecf2", "#ffffff"], trim: ["#0c2a8a", "#1e5aff", "#8ab4ff"], lamp: "#fff2b0" }
+};
+var TYPE_COCKPITS = {
+  shuttle: { after: "Minibus", trim: "civilian", ink: "#ffb84a", tint: null },
+  courier: { after: "Bush plane", trim: "utility", ink: "#7fe0a0", tint: null },
+  tug: { after: "Harbour tug", trim: "utility", ink: "#ff9a3c", tint: null },
+  fighter: { after: "Birdcage fighter", trim: "military", ink: "#ff5040", tint: ["#5a1418", 0.3] },
+  cutter: { after: "Police helicopter", trim: "utility", ink: "#6ab8ff", tint: null },
+  interceptor: { after: "Jet fighter", trim: "military", ink: "#8ad0ff", tint: ["#9ab0d0", 0.25] },
+  hauler: { after: "Cab-over truck", trim: "utility", ink: "#ffc040", tint: ["#a8641c", 0.3] },
+  gunship: { after: "Attack helicopter", trim: "military", ink: "#9ad84a", tint: ["#2a2c22", 0.5] },
+  freighter: { after: "Cargo plane", trim: "utility", ink: "#e8c860", tint: ["#b0541c", 0.3] },
+  corvette: { after: "Patrol boat", trim: "military", ink: "#5ad0e0", tint: null },
+  destroyer: { after: "High speed train", trim: "military", ink: "#ff7a40", tint: ["#8a94a0", 0.4] },
+  tanker: { after: "Supertanker", trim: "utility", ink: "#b8e060", tint: ["#4a6a3a", 0.3] },
+  bulker: { after: "Combine harvester", trim: "civilian", ink: "#f0d040", tint: ["#c8a020", 0.3] },
+  frigate: { after: "Airliner", trim: "luxury", ink: "#70d8c8", tint: ["#141c40", 0.35] },
+  cruiser: { after: "Battleship", trim: "military", ink: "#c890ff", tint: null }
+};
+var CABIN_STEEL = ["#0d0d0d", "#1e1e1e", "#2f2f2f", "#444444", "#5b5b5b", "#737373", "#9c9596"];
+var CABIN_FACE = "#0a0c0a";
+function paintId(type, side) {
+  const t = SHIP_TYPES[type];
+  if (!t) return null;
+  const f = factionId(side) || (side === "police" ? "police" : t.maker);
+  if (f === "police") return "police";
+  return t.livery && f === t.maker ? t.livery : f;
+}
+function cabinPaint(type, side) {
+  const id = paintId(type, side);
+  if (!id) return null;
+  const rgb2 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, t) => "#" + rgb2(a).map((v, i) => Math.round(v + (rgb2(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  const p = SHIP_PAINT[id], tint = TYPE_COCKPITS[type].tint, walls = SHIP_PAINT[LIVERIES[id] ? LIVERIES[id].base : id].plating;
+  const d = walls.map((c) => tint ? mix(c, mix(tint[0], "#000000", 0.6), tint[1] * 0.4) : c);
+  return {
+    hull: [mix(d[0], "#000000", 0.45), d[0], mix(d[0], d[1], 0.5), d[1], mix(d[1], d[2], 0.5), d[2], mix(d[2], d[3], 0.6)],
+    frame: tint ? p.plating.map((c) => mix(c, tint[0], tint[1])) : [...p.plating],
+    steel: [...CABIN_STEEL],
+    accent: [...p.trim],
+    face: CABIN_FACE
+  };
+}
 var SHIP_COCKPITS = Object.keys(COCKPITS).filter((id) => COCKPITS[id].craft === "ship");
 var SHIP_IDS = [...Object.keys(SHIP_TYPES), ...SHIP_COCKPITS];
+var UNIVERSES = {
+  home: { name: "Home", about: "Six sides, one lane, and a war whose sectors change hands every week." },
+  tidewar: { name: "Tidewar", about: "A world of coasts and fleets." },
+  crush: { name: "Crush Depth", about: "A sea war, on the water and under it." }
+};
+var GALAXIES = {
+  front: { name: "The Front", universe: "home", zone: "contested", at: [0.63, 0.43] },
+  crossing: { name: "The Crossing", universe: "home", zone: "contested", at: [0.385, 0.25] },
+  homestead: { name: "The Homestead", universe: "home", zone: "safe", at: [0.87, 0.24] },
+  drift: { name: "The Drift", universe: "home", zone: "safe", at: [0.85, 0.7] },
+  shoals: { name: "The Red Shoals", universe: "home", zone: "lawless", at: [0.14, 0.24] },
+  coasts: { name: "The Coasts", universe: "tidewar", zone: "contested", at: [0.5, 0.5] },
+  deepwater: { name: "Deep Water", universe: "crush", zone: "contested", at: [0.5, 0.5] }
+};
+var SYSTEMS = {
+  sixnames: { name: "Six Names", galaxy: "front", at: [0.27, 0.1] },
+  lantern: { name: "Lantern", galaxy: "crossing", at: [0.22, 0.2] },
+  milenine: { name: "Mile Nine", galaxy: "homestead", at: [0.04, 0.12] },
+  ochre: { name: "Ochre", galaxy: "drift", at: [0.38, 0.42] },
+  hesper: { name: "Hesper", galaxy: "drift", at: [-0.32, -0.34] },
+  stormlight: { name: "Stormlight", galaxy: "shoals", at: [0.3, -0.24] },
+  fleetwater: { name: "Fleetwater", galaxy: "coasts", at: [0, 0] },
+  homewaters: { name: "Home Waters", galaxy: "deepwater", at: [0, 0] }
+};
+var LINKS = [
+  ["lantern", "sixnames"],
+  ["lantern", "stormlight"],
+  ["sixnames", "milenine"],
+  ["sixnames", "stormlight"],
+  ["sixnames", "ochre"],
+  ["milenine", "hesper"],
+  ["ochre", "hesper"]
+];
+var WORMHOLES = {
+  tidewar: { from: "stormlight", to: "fleetwater" },
+  crush: { from: "sixnames", to: "homewaters" }
+};
 var PLACE_KINDS = ["region", "station", "planet", "deck"];
 var PLACES = {
   // the regions of space
   deep: { name: "Open Space", kind: "region", in: null, owner: null, about: "Empty space between the lanes." },
-  lane: { name: "Shipping Lane", kind: "region", in: null, owner: null, about: "Traffic, advertising boards and the law." },
-  belt: { name: "Asteroid Belt", kind: "region", in: null, owner: null, about: "Rock and ore, and the mines cut into it." },
-  yard: { name: "Scrapyard", kind: "region", in: null, owner: null, about: "Dead ships waiting for the breakers." },
-  depot: { name: "Fuel Depot", kind: "region", in: null, owner: null, about: "Tank farms adrift: one spark sets off the lot." },
-  field: { name: "Minefield", kind: "region", in: null, owner: null, about: "Mines left over from an old war." },
+  lane: { name: "Shipping Lane", kind: "region", in: null, system: "milenine", owner: null, about: "Traffic, advertising boards and the law." },
+  belt: { name: "Asteroid Belt", kind: "region", in: null, system: "milenine", owner: null, about: "Rock and ore, and the mines cut into it." },
+  yard: { name: "Scrapyard", kind: "region", in: null, system: "milenine", owner: null, about: "Dead ships waiting for the breakers." },
+  depot: { name: "Fuel Depot", kind: "region", in: null, system: "milenine", owner: null, about: "Tank farms adrift: one spark sets off the lot." },
+  field: { name: "Minefield", kind: "region", in: null, system: "milenine", owner: null, about: "Mines left over from an old war." },
   // the station and the planets
-  freeport: { name: "Freeport", kind: "station", in: "lane", owner: "independent", about: "The mercenaries' port on the lane, open to anyone who pays the berth." },
-  dust: { name: "Dust", kind: "planet", in: null, owner: null, about: "A desert world of ore camps under a hard sun." },
-  frost: { name: "Frost", kind: "planet", in: null, owner: null, about: "An ice world: stations in the polar dusk." },
+  freeport: { name: "Freeport", kind: "station", in: "lane", system: "lantern", owner: "independent", about: "The mercenaries' port on the lane, open to anyone who pays the berth." },
+  dust: { name: "Dust", kind: "planet", in: null, system: "ochre", owner: null, about: "A desert world of ore camps under a hard sun." },
+  frost: { name: "Frost", kind: "planet", in: null, system: "milenine", owner: null, about: "An ice world: stations in the polar dusk." },
+  tide: { name: "Tide", kind: "planet", in: null, system: "stormlight", owner: null, about: "A storm-wrapped sea world of islands: six fleets in orbit, the war fought below (Landfall)." },
+  cinder: { name: "Cinder", kind: "planet", in: null, system: "hesper", owner: null, about: "A lava world close to its star: foundries on black rock, beside rivers of fire." },
+  verdance: { name: "Verdance", kind: "planet", in: null, system: "hesper", owner: null, about: "A garden world of farms and fens, and the water the Reach drinks." },
   // the decks: aboard Freeport
   hangar: { name: "Hangar Bay", kind: "deck", in: "freeport", owner: null, about: "Freeport's dock, where every ship is boarded." },
   arrivals: { name: "Arrivals Hall", kind: "deck", in: "freeport", owner: null, about: "Freeport's passenger hall." },
@@ -147,7 +237,19 @@ var PLACES = {
   rockmine: { name: "Rock Mine", kind: "deck", in: "belt", owner: null, about: "A mine cut into a rock of the belt." },
   // the decks: on the planets
   dustworks: { name: "Dustworks", kind: "deck", in: "dust", owner: null, about: "A mining camp on Dust." },
-  icestation: { name: "Ice Station", kind: "deck", in: "frost", owner: null, about: "A station on Frost." }
+  icestation: { name: "Ice Station", kind: "deck", in: "frost", owner: null, about: "A station on Frost." },
+  breakwater: { name: "Breakwater", kind: "deck", in: "tide", owner: null, about: "A landing camp on an island of Tide, behind its sea wall." },
+  foundry: { name: "Foundry", kind: "deck", in: "cinder", owner: null, about: "A foundry on Cinder, cast beside a river of fire." },
+  greenwater: { name: "Greenwater", kind: "deck", in: "verdance", owner: null, about: "A water works in the fens of Verdance." }
+};
+var WORLD_TYPES = ["temperate", "gas_giant", "rocky", "water", "desert", "ice", "jungle", "toxic", "volcanic", "swamp", "tundra", "savanna", "ash"];
+var AIRS = ["none", "rain", "snow", "sand", "toxic_rain", "dust", "embers", "spores"];
+var WORLDS = {
+  dust: { type: "desert", air: "dust", hour: 15, set: "dust" },
+  frost: { type: "ice", air: "snow", hour: 18.6, set: "frost" },
+  tide: { type: "water", air: "rain", hour: 11, set: "tide" },
+  cinder: { type: "volcanic", air: "embers", hour: 19.5, set: "cinder" },
+  verdance: { type: "jungle", air: "spores", hour: 9, set: "verdance" }
 };
 var upper = (name) => String(name).toUpperCase();
 function factionId(key) {
@@ -180,19 +282,27 @@ function regionOf(place) {
   const id = whereIs(place).find((p) => PLACES[p].kind === "region");
   return id || null;
 }
-var UNIVERSE = { VERSION, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, PLACE_KINDS, PLACES };
+var UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, WORLDS };
 
 // src/data.js
 var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
 var MODULE_LABELS = { scanner: "Scanner", cpu: "CPU", power_core: "Power", engine: "Engine", weapon: "Weapon", cooling: "Cooling", mining_laser: "Mining", navigation: "Nav", cargo: "Cargo", beam_weapon: "Beam", ownship: "Own ship" };
 var CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed: 2 };
 var SHIPS = Object.fromEntries(Object.entries(COCKPITS).map(([k, c]) => [k, { craft: c.craft, name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker }]));
+var FLEET = Object.fromEntries(Object.entries(SHIP_TYPES).map(([k, t]) => {
+  const c = TYPE_COCKPITS[k], m = FACTIONS[t.maker];
+  return [k, { craft: "ship", name: t.name, type: upper(t.name), trim: c.trim, hull: k, len: t.len, family: m.family, glass: m.glass, door: m.door, ink: c.ink, maker: t.maker, after: c.after }];
+}));
 var PHOS = {
   green: ["#061006", "#0e2612", "#1b4d24", "#35a85a", "#9cf5ae"],
   amber: ["#100a02", "#2a1a04", "#5a3808", "#e09a28", "#ffe0a0"],
   red: ["#100404", "#2a0808", "#5a1010", "#e04030", "#ffb0a0"],
   warm: ["#0c0a08", "#24201a", "#4a4234", "#d8c8a0", "#fff4dc"]
 };
+{
+  const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), mixh = (a, b, t) => "#" + hx(a).map((v, i) => Math.round(v + (hx(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  for (const k in FLEET) PHOS[k] = [mixh(FLEET[k].ink, "#000000", 0.94), mixh(FLEET[k].ink, "#000000", 0.84), mixh(FLEET[k].ink, "#000000", 0.66), FLEET[k].ink, mixh(FLEET[k].ink, "#ffffff", 0.6)];
+}
 var LAMP = { g: ["#0f2414", "#3cdc64", "#c8ffd4"], a: ["#2a1c06", "#ffb030", "#fff0c0"], r: ["#2a0a08", "#ff3a2a", "#ffd0c8"], b: ["#0a1430", "#4a8cff", "#d0e0ff"] };
 var MOUNTS = {};
 var WEAPONS = {
@@ -252,6 +362,7 @@ var KIT_STYLE = {
   cockpit1: {
     ...paintOf("cockpit1"),
     name: "civilian",
+    toggle: "rocker",
     bolt: "rivet",
     paint: "#ffc070",
     ph: "amber",
@@ -268,6 +379,8 @@ var KIT_STYLE = {
   cockpit6: {
     ...paintOf("cockpit6"),
     name: "utility",
+    steer: "yoke",
+    throttle: "quad",
     bolt: "hex",
     rivets: true,
     paint: "#d8f0dc",
@@ -285,6 +398,8 @@ var KIT_STYLE = {
   cockpit4: {
     ...paintOf("cockpit4"),
     name: "military",
+    steer: "cyclic",
+    toggle: "push",
     bolt: "hex",
     hood: true,
     paint: "#e8dcd0",
@@ -302,6 +417,8 @@ var KIT_STYLE = {
   cockpit5: {
     ...paintOf("cockpit5"),
     name: "luxury",
+    steer: "helm",
+    toggle: "rocker",
     bolt: "hex",
     paint: "#f4dc90",
     ph: "warm",
@@ -333,46 +450,19 @@ var KIT_STYLE = {
     knob: "FR"
   }
 };
+var TRIM = {
+  civilian: { bolt: "rivet", paint: "#ffc070", tick: "#ffd8a0", red: "#ff4a3a", needle: "#ffffff", guard: ["#f0b828", "#201810"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "a", body: "S", bez: "S", knob: "H" },
+  utility: { bolt: "hex", rivets: true, paint: "#d8f0dc", tick: "#c8f0d0", red: "#ff4a3a", needle: "#ffe8a0", guard: ["#e8b020", "#14161c"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "g", body: "S", bez: "FR", knob: "H" },
+  military: { bolt: "hex", hood: true, paint: "#e8dcd0", tick: "#ff8070", red: "#ffd0a0", needle: "#ff9070", guard: ["#e89a20", "#0b090a"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "r", body: "M", bez: "FR", knob: "H" },
+  luxury: { bolt: "hex", paint: "#f4dc90", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a", body: "FR", bez: "S", knob: "FR" }
+};
+function fleetStyle(k, paint) {
+  const p = cabinPaint(k, paint), f = FLEET[k];
+  return { H: p.hull, FR: p.frame, S: p.steel, haz: p.accent, face: f.trim === "luxury" ? "#d8ccaa" : p.face, name: f.trim, ...TRIM[f.trim], ph: k, ...f.trim === "luxury" ? {} : { tick: PHOS[k][4], needle: PHOS[k][4] }, ...FLEET_LOOK[k] || {} };
+}
+var FLEET_LOOK = {};
 var CAUTIONS = ["FIRE", "BREACH", "HULL", "AIR", "ENGINE", "WEAPONS", "POLICE", "LOCK"];
-var BOTTOM = (wing) => [
-  { id: "console", mod: null, kind: "console", x: 86, y: 238, w: 228, h: 62, mount: "console" },
-  { id: "target", mod: "cpu", kind: "mfd", x: 2, y: 226, w: 82, h: 74, mount: "corner-l" },
-  { id: "ownship", mod: "ownship", kind: "mfd", x: 316, y: 226, w: 82, h: 74, mount: "corner-r" },
-  { id: "radar", mod: "scanner", kind: "radar", x: 160, y: 206, w: 80, h: 76, mount: "console" },
-  { id: "range", mod: "scanner", kind: "range", x: 132, y: 236, w: 26, h: 34, mount: "console" },
-  { id: "stick", mod: null, kind: "stick", x: 104, y: 232, w: 26, h: 66, mount: "console" },
-  { id: "switches", mod: null, kind: "switchbank", x: 160, y: 282, w: 80, h: 18, mount: "console" },
-  { id: "throttle", mod: "engine", kind: "throttle", x: 244, y: 228, w: 22, h: 70, mount: "console" },
-  { id: "cooling", mod: "cooling", kind: "cooling", x: 89, y: 244, w: 12, h: 52, mount: "console" },
-  { id: "mining", mod: "mining_laser", kind: "mining", x: 133, y: 273, w: 24, h: 24, mount: "console" },
-  ...wing ? [{ id: "weapons", mod: "weapon", kind: "weapons", v: true, x: 266, y: 228, w: 48, h: 72, mount: "console" }] : [{ id: "grille", mod: null, kind: "grille", x: 271, y: 246, w: 41, h: 50, mount: "console" }]
-];
 var KIT = {
-  cockpit1: [
-    { id: "caution", mod: null, kind: "caution", x: 139, y: 3, w: 121, h: 25, mount: "overhead" },
-    { id: "power", mod: "power_core", kind: "power", v: true, x: 47, y: 112, w: 30, h: 52, mount: "strut-l" },
-    { id: "nav", mod: "navigation", kind: "nav", v: true, x: 324, y: 116, w: 30, h: 42, mount: "strut-r" },
-    ...BOTTOM(true)
-  ],
-  cockpit6: [
-    { id: "power", mod: "power_core", kind: "power", x: 30, y: 4, w: 40, h: 28, mount: "overhead" },
-    { id: "nav", mod: "navigation", kind: "nav", x: 74, y: 4, w: 44, h: 28, mount: "overhead" },
-    { id: "caution", mod: null, kind: "caution", x: 139, y: 4, w: 121, h: 25, mount: "overhead" },
-    { id: "weapons", mod: "weapon", kind: "weapons", x: 265, y: 3, w: 92, h: 40, mount: "overhead" },
-    ...BOTTOM(false)
-  ],
-  cockpit4: [
-    { id: "power", mod: "power_core", kind: "power", x: 96, y: 3, w: 40, h: 28, mount: "overhead" },
-    { id: "caution", mod: null, kind: "caution", x: 139, y: 3, w: 121, h: 25, mount: "overhead" },
-    { id: "nav", mod: "navigation", kind: "nav", x: 263, y: 3, w: 42, h: 28, mount: "overhead" },
-    ...BOTTOM(true)
-  ],
-  cockpit5: [
-    { id: "power", mod: "power_core", kind: "power", x: 82, y: 8, w: 40, h: 28, mount: "overhead" },
-    { id: "caution", mod: null, kind: "caution", x: 139, y: 8, w: 121, h: 25, mount: "overhead" },
-    { id: "nav", mod: "navigation", kind: "nav", x: 278, y: 8, w: 44, h: 28, mount: "overhead" },
-    ...BOTTOM(true)
-  ],
   // The space car draws its own instruments (car.cjs); these are where they sit, in box x (the car's x - 40), and the
   // face each one shows: c = centre, r = a round face's radius, f = a square face [x, y, w, h].
   car: [
@@ -393,6 +483,204 @@ var KIT = {
     { id: "switches", mod: null, kind: "car-switches", x: 145, y: 266, w: 168, h: 32, mount: "dash" }
   ]
 };
+var part = (id, mod, kind, w, h, y, more) => ({ id, mod, kind, w, h, y, mount: y + h <= 110 ? "overhead" : "console", ...more });
+var G = {
+  console: (y, w, h) => part("console", null, "console", w, h, y),
+  target: (y, look, flip) => part("target", "cpu", "mfd", look === "side" ? 93 : 82, look === "side" ? 58 : look === "tab" ? 62 : 74, y, look ? { look, flip: !!flip } : null),
+  ownship: (y, look, flip) => part("ownship", "ownship", "mfd", look === "side" ? 93 : 82, look === "side" ? 58 : look === "tab" ? 62 : 74, y, look ? { look, flip: !!flip } : null),
+  radar: (y, d, look) => part("radar", "scanner", "radar", d, d, y, look ? { look } : null),
+  range: (y) => part("range", "scanner", "range", 26, 34, y),
+  mining: (y) => part("mining", "mining_laser", "mining", 24, 24, y),
+  stick: (y, w, h) => part("stick", null, "stick", w, h, y),
+  throttle: (y, w, h) => part("throttle", "engine", "throttle", w, h, y),
+  cooling: (y, h = 52) => part("cooling", "cooling", "cooling", 12, h, y),
+  weapons: (y, v) => part("weapons", "weapon", "weapons", v ? 48 : 92, v ? 72 : 40, y, v ? { v: true } : null),
+  caution: (y, cols = 4) => part("caution", null, "caution", cols === 4 ? 121 : cols === 2 ? 63 : 237, cols === 4 ? 25 : cols === 2 ? 45 : 15, y, cols === 4 ? null : { cols }),
+  power: (y, v) => part("power", "power_core", "power", v ? 30 : 40, v ? 52 : 28, y, v ? { v: true } : null),
+  nav: (y, v) => part("nav", "navigation", "nav", v ? 30 : 44, v ? 42 : 28, y, v ? { v: true } : null),
+  switches: (y, v) => part("switches", null, "switchbank", v ? 46 : 80, v ? 54 : 18, y, v ? { v: true } : null)
+};
+var row = (x, ...items) => {
+  const out = [];
+  for (const it of items) {
+    if (typeof it === "number") {
+      x += it;
+      continue;
+    }
+    const col = Array.isArray(it) ? it : [it], w = Math.max(...col.map((c) => c.w));
+    for (const c of col) out.push({ ...c, x: x + (w - c.w >> 1) });
+    x += w + 1;
+  }
+  return out;
+};
+var one = (x, p) => ({ ...p, x });
+Object.assign(FLEET_LOOK, {
+  shuttle: { steer: "wheel", toggle: "rocker", soft: 2, body: "FR", bez: "S", knob: "H", face: "#e8e0c8", printed: true, tick: "#1a1410", needle: "#b02010" },
+  courier: { steer: "yoke", throttle: "quad", rivets: true },
+  tug: { steer: "helm", throttle: "telegraph", soft: 1, body: "FR", bez: "FR", face: "#e8dcc0", printed: true, tick: "#1a1410", needle: "#1a1410" },
+  fighter: { soft: -1 },
+  cutter: { steer: "cyclic", toggle: "push", body: "S", bez: "S" },
+  interceptor: { steer: "side", throttle: "quad", toggle: "push", soft: -2 },
+  hauler: { steer: "wheel", toggle: "rocker", body: "FR", bez: "S", face: "#e8e0c8", printed: true, tick: "#1a1410", needle: "#b02010" },
+  gunship: { steer: "cyclic", soft: -2 },
+  freighter: { steer: "yoke", throttle: "quad", body: "S" },
+  corvette: { steer: "helm", throttle: "quad", toggle: "push", body: "FR", bez: "S" },
+  destroyer: { steer: "side", toggle: "push", soft: 2, body: "S", bez: "S", hood: false },
+  tanker: { steer: "helm", throttle: "telegraph", toggle: "rocker", body: "FR", face: "#e8dcc0", printed: true, tick: "#1a1410", needle: "#1a1410" },
+  bulker: { steer: "wheel", toggle: "rocker", soft: 3, body: "FR", bez: "S", knob: "H" },
+  frigate: { steer: "yoke", throttle: "quad", toggle: "push" },
+  cruiser: { steer: "helm", throttle: "telegraph", soft: -2 }
+});
+for (const k in FLEET) KIT_STYLE[k] = fleetStyle(k);
+Object.assign(KIT, {
+  // PC-17: her dials on the struts between the round windows; a porthole scope, the stick at the right hand of it
+  cockpit1: [
+    one(139, G.caution(3)),
+    { id: "power", mod: "power_core", kind: "power", v: true, x: 47, y: 112, w: 30, h: 52, mount: "strut-l" },
+    { id: "nav", mod: "navigation", kind: "nav", v: true, x: 324, y: 116, w: 30, h: 42, mount: "strut-r" },
+    one(86, G.console(238, 228, 62)),
+    { id: "plinth", mod: null, kind: "panel", x: 164, y: 212, w: 76, h: 30, mount: "console" },
+    ...row(7, G.target(238, "tab"), G.weapons(228, true), G.throttle(228, 22, 70), [G.radar(218, 64, "port"), G.switches(282)], G.stick(232, 26, 66), [G.range(236), G.mining(273)], G.cooling(244), G.ownship(238, "tab"))
+  ],
+  // DE-32: a yoke and a thrust quadrant, screens with their keys down the side, the weapons panel overhead
+  cockpit6: [
+    ...row(30, G.power(4), 3, G.nav(4)),
+    one(139, G.caution(4)),
+    one(265, G.weapons(3, false)),
+    one(86, G.console(238, 228, 62)),
+    ...row(3, G.target(240, "side", true), [G.range(236), G.mining(273)], G.stick(239, 54, 60), [G.radar(206, 76), G.switches(282)], G.throttle(228, 30, 70), G.cooling(244), G.ownship(240, "side"))
+  ],
+  // FF-37: a cyclic at the right of a hooded scope, the weapons panel at the left hand
+  cockpit4: [
+    ...row(96, G.power(3), 2, G.caution(3), 2, G.nav(3)),
+    one(86, G.console(238, 228, 62)),
+    ...row(7, G.target(226), G.weapons(228, true), G.throttle(228, 22, 70), [G.radar(206, 76, "hood"), G.switches(282)], G.stick(232, 26, 66), [G.range(236), G.mining(273)], G.cooling(244), G.ownship(226))
+  ],
+  // PG-27: a helm, the range switch up with her dials, brass round everything
+  cockpit5: [
+    ...row(83, G.range(4), G.power(8), G.caution(8), G.nav(8)),
+    one(86, G.console(238, 228, 62)),
+    ...row(1, G.target(226), [G.mining(224), G.cooling(250, 48)], G.throttle(228, 22, 70), [G.radar(206, 76), G.switches(282)], G.stick(238, 54, 60), G.weapons(228, true), G.ownship(226))
+  ],
+  // a minibus: the wheel at the left, the dials on a shelf over it, the screens along the dash
+  shuttle: [
+    one(2, G.console(234, 396, 66)),
+    ...row(4, G.power(206), G.nav(206), 40, G.caution(207), 6, G.switches(212)),
+    ...row(2, G.stick(239, 58, 60), G.throttle(238, 22, 62), G.cooling(244), [G.range(238), G.mining(274)], G.radar(240, 56), G.target(238, "tab"), G.ownship(238, "tab"), G.weapons(228, true))
+  ],
+  // a bush plane: a yoke, a thrust quadrant on the pedestal, two dials up in the corners of the roof
+  courier: [
+    one(30, G.power(5)),
+    one(326, G.nav(5)),
+    one(50, G.console(234, 300, 66)),
+    ...row(140, G.caution(207), 4, G.switches(212)),
+    ...row(2, G.weapons(228, true), G.target(238, "tab"), G.stick(239, 54, 60), G.radar(242, 52), G.throttle(238, 30, 62), [G.range(238), G.mining(274)], G.cooling(244), G.ownship(238, "tab"))
+  ],
+  // a harbour tug: the helm and the engine telegraph in the middle, a hooded scope, a band of instruments over the arches
+  tug: [
+    ...row(4, G.range(2), G.power(4), G.mining(6)),
+    one(139, G.caution(2)),
+    ...row(270, G.nav(4), G.switches(9)),
+    one(86, G.console(236, 228, 64)),
+    ...row(2, G.target(226), G.cooling(244), G.throttle(234, 44, 64), G.stick(238, 62, 62), G.radar(238, 60, "hood"), G.weapons(228, true), G.ownship(226))
+  ],
+  // a birdcage fighter: the stick between her knees, the scope a porthole bolted to the desk
+  fighter: [
+    one(86, G.console(234, 228, 66)),
+    ...row(2, G.power(206), G.nav(206), G.mining(208), 4, G.caution(207), 4, G.switches(212)),
+    ...row(8, G.target(238, "tab"), 4, G.throttle(236, 22, 64), G.cooling(244), 6, G.radar(238, 62, "port"), 6, G.stick(234, 26, 66), G.range(238), 6, G.ownship(238, "tab"), G.weapons(228, true))
+  ],
+  // a police helicopter: a narrow pedestal between the chin windows, two dials up in the corners of the roof
+  cutter: [
+    one(4, G.power(4)),
+    one(352, G.nav(4)),
+    one(58, G.console(234, 284, 66)),
+    ...row(76, G.caution(207), 6, G.switches(211)),
+    one(2, G.weapons(228, true)),
+    ...row(60, G.target(238, "tab"), G.throttle(236, 22, 64), G.stick(234, 26, 66), G.radar(240, 56), G.ownship(238, "tab")),
+    ...row(340, [G.range(238), G.mining(274)], G.cooling(244))
+  ],
+  // a jet: a short stick at the right hand, the throttles at the left of it, screens with their keys down the side
+  interceptor: [
+    one(50, G.console(236, 300, 64)),
+    ...row(52, G.power(206), G.nav(206), 8, G.caution(207), 4, G.switches(212)),
+    ...row(2, G.weapons(228, true), G.target(242, "side", true), G.radar(238, 62), G.ownship(242, "side"), G.throttle(238, 30, 62), [G.range(238), G.mining(274)], G.cooling(244), G.stick(250, 22, 50))
+  ],
+  // a cab-over truck: a deep shelf with the weapons panel on it, the wheel, and the right corner left clear for the kerb window
+  hauler: [
+    one(2, G.console(234, 352, 66)),
+    ...row(4, G.weapons(195, false), G.power(204), G.caution(200), G.nav(204)),
+    one(308, G.switches(196)),
+    ...row(2, G.target(238, "tab"), G.stick(239, 58, 60), G.throttle(236, 22, 64), G.cooling(244), [G.range(238), G.mining(274)], G.radar(238, 62), G.ownship(238, "tab"))
+  ],
+  // an attack helicopter: the cyclic, a hooded scope, the weapons panel at the left hand
+  gunship: [
+    one(86, G.console(236, 228, 64)),
+    ...row(54, G.caution(207), 3, G.power(206), G.nav(206), 3, G.switches(212), G.mining(208)),
+    ...row(2, G.weapons(228, true), G.target(238, "tab"), 4, G.cooling(244), G.stick(234, 26, 66), 6, G.radar(238, 62, "hood"), 6, G.throttle(236, 22, 64), G.range(238), 4, G.ownship(238, "tab"))
+  ],
+  // a cargo plane: the scope on a pedestal that stands up between the knee windows, dials and warnings in the corners of the roof
+  freighter: [
+    one(6, G.power(6)),
+    one(50, G.mining(8)),
+    one(8, G.caution(36, 2)),
+    one(348, G.nav(6)),
+    one(356, G.range(40)),
+    one(86, G.console(236, 228, 64)),
+    one(160, G.radar(168, 76)),
+    one(156, G.switches(250)),
+    ...row(2, G.target(226), G.stick(239, 54, 60), G.cooling(244)),
+    ...row(237, G.throttle(228, 30, 70), G.weapons(228, true), G.ownship(226))
+  ],
+  // a patrol boat: everything that is not steering is in the deckhead over the windows
+  corvette: [
+    ...row(4, G.weapons(6, false), G.power(8), 4, G.caution(6), 4, G.nav(8), G.switches(12)),
+    one(86, G.console(236, 228, 64)),
+    ...row(2, G.target(226), G.cooling(244), [G.range(236), G.mining(272)], G.throttle(228, 30, 70), G.stick(240, 56, 58), G.radar(224, 76)),
+    one(316, G.ownship(226))
+  ],
+  // a high speed train: one long desk, the controller at the right hand, the warnings in a strip over the windshield
+  destroyer: [
+    one(82, G.caution(6, 8)),
+    one(2, G.console(236, 396, 64)),
+    ...row(8, G.power(208), G.nav(208)),
+    one(312, G.switches(212)),
+    ...row(6, G.target(242, "side", true), G.throttle(236, 22, 64), G.cooling(244), G.radar(238, 62), G.stick(250, 22, 50), [G.range(238), G.mining(274)], G.weapons(228, true), G.ownship(242, "side"))
+  ],
+  // a supertanker: the helm and the telegraph, a small hooded scope, the rest in the deckhead
+  tanker: [
+    ...row(4, G.range(3), G.mining(6), G.power(6)),
+    one(139, G.caution(6)),
+    ...row(266, G.nav(6), G.switches(11)),
+    one(98, G.console(236, 220, 64)),
+    ...row(2, G.cooling(244), G.target(226), G.weapons(228, true), G.throttle(234, 44, 64), G.stick(238, 62, 62), G.radar(242, 54, "hood"), G.ownship(226))
+  ],
+  // a combine harvester: the wheel and the throttle at the left, the screens round a porthole scope, the warnings in a strip over the glass
+  bulker: [
+    one(30, G.caution(4, 8)),
+    one(300, G.switches(3)),
+    one(2, G.console(234, 396, 66)),
+    one(4, G.power(206)),
+    one(48, G.mining(208)),
+    one(300, G.nav(206)),
+    ...row(2, G.stick(239, 58, 60), G.throttle(238, 22, 62), G.target(238, "tab"), G.radar(240, 56, "port"), G.ownship(238, "tab"), G.range(238), G.cooling(244), G.weapons(228, true))
+  ],
+  // an airliner: the yoke, the thrust levers on the pedestal, a glareshield row over the windshield
+  frigate: [
+    ...row(96, G.power(4), 2, G.caution(4), 2, G.nav(4), 2, G.switches(8)),
+    one(96, G.console(236, 200, 64)),
+    one(4, G.weapons(196, false)),
+    ...row(2, G.target(242, "side", true), G.stick(239, 54, 60), G.radar(226, 72), G.throttle(228, 30, 70), [G.range(236), G.mining(272)], G.cooling(244), G.ownship(242, "side"))
+  ],
+  // a battleship: an armoured desk, the helm, the telegraph and a hooded scope, the warnings in a strip in the deckhead
+  cruiser: [
+    one(82, G.caution(4, 8)),
+    one(86, G.console(236, 228, 64)),
+    ...row(2, G.power(206), G.nav(206), G.mining(208)),
+    one(316, G.switches(212)),
+    ...row(1, G.target(238, "tab"), G.throttle(234, 44, 64), G.stick(238, 58, 60), G.radar(244, 52, "hood"), [G.range(206), G.cooling(246, 50)], G.weapons(228, true), G.ownship(238, "tab"))
+  ]
+});
 
 // src/assets.js
 var SHIP_DATA = { "cockpit1": { "rle": "-1:27,2:77,-1:189,3:76,-1:57,2:79,-1:187,3:78,-1:55,2:81,-1:185,3:80,-1:53,2:84,-1:181,3:83,-1:51,2:86,-1:179,3:85,-1:49,2:88,-1:177,3:87,-1:46,2:91,-1:174,3:90,-1:44,2:93,-1:172,3:92,-1:42,2:95,-1:170,3:94,-1:40,2:97,-1:168,3:96,-1:38,2:99,-1:167,3:97,-1:36,2:101,-1:166,3:98,-1:34,2:103,-1:165,3:99,-1:32,2:104,-1:165,3:100,-1:31,2:104,-1:165,3:101,-1:29,2:105,-1:165,3:102,-1:27,2:106,-1:165,3:103,-1:26,2:106,-1:165,3:104,-1:24,2:106,-1:166,3:105,-1:22,2:107,-1:167,3:105,-1:21,2:107,-1:167,3:106,-1:19,2:108,-1:167,3:107,-1:17,2:109,-1:168,3:107,-1:16,2:108,-1:169,3:108,-1:14,2:109,-1:170,3:107,-1:13,2:109,-1:172,3:107,-1:12,2:109,-1:173,3:107,-1:10,2:109,-1:174,3:108,-1:8,2:109,-1:176,3:108,-1:7,2:108,-1:178,3:108,-1:5,2:108,-1:181,3:107,-1:3,2:108,-1:183,3:106,-1:2,2:108,-1:185,3:106,-1:1,2:107,-1:187,3:106,2:106,-1:40,0:106,-1:43,3:105,2:105,-1:39,0:110,-1:42,3:104,2:104,-1:39,0:112,-1:43,3:102,2:102,-1:39,0:116,-1:42,3:101,2:101,-1:39,0:119,-1:41,3:100,2:100,-1:38,0:123,-1:40,3:99,2:99,-1:38,0:126,-1:39,3:98,2:98,-1:37,0:130,-1:38,3:97,2:97,-1:37,0:132,-1:38,3:96,2:96,-1:36,0:135,-1:39,3:94,2:94,-1:37,0:137,-1:39,3:93,2:93,-1:36,0:141,-1:38,3:92,2:92,-1:36,0:143,-1:38,3:91,2:91,-1:36,0:145,-1:38,3:87,-1:3,2:90,-1:36,0:147,-1:38,3:83,-1:6,2:89,-1:35,0:150,-1:39,3:79,-1:8,2:88,-1:35,0:153,-1:38,3:75,-1:11,2:86,-1:36,0:155,-1:38,3:71,-1:14,2:85,-1:36,0:157,-1:38,3:67,-1:17,2:84,-1:36,0:159,-1:38,3:64,-1:19,2:83,-1:36,0:161,-1:38,3:60,-1:24,2:80,-1:36,0:164,-1:38,3:55,-1:30,2:76,-1:35,0:167,-1:38,3:51,-1:35,2:73,-1:35,0:169,-1:38,3:48,-1:39,2:69,-1:36,0:171,-1:39,3:43,-1:45,2:65,-1:36,0:173,-1:39,3:39,-1:50,2:62,-1:36,0:175,-1:40,3:34,-1:56,2:58,-1:36,0:177,-1:41,3:29,-1:61,2:55,-1:36,0:179,-1:42,3:25,-1:66,2:51,-1:36,0:181,-1:43,3:20,-1:71,2:48,-1:36,0:183,-1:44,3:15,-1:77,2:43,-1:37,0:185,-1:47,3:8,-1:82,2:40,-1:37,0:187,-1:139,2:35,-1:38,0:189,-1:140,2:31,-1:39,0:191,-1:142,2:26,-1:41,0:192,-1:143,2:22,-1:42,0:194,-1:145,2:16,-1:44,0:196,-1:147,2:11,-1:45,0:197,-1:150,2:5,-1:47,0:199,-1:201,0:200,-1:199,0:202,-1:197,0:204,-1:195,0:205,-1:194,0:207,-1:193,0:208,-1:191,0:210,-1:189,0:211,-1:188,0:213,-1:187,0:214,-1:93,1:4,-1:88,0:216,-1:92,1:8,-1:83,0:218,-1:91,1:12,-1:79,0:218,-1:91,1:16,-1:74,0:220,-1:90,1:21,-1:68,0:222,-1:89,1:25,-1:64,0:223,-1:88,1:29,-1:59,0:224,-1:88,1:33,-1:54,0:226,-1:87,1:34,-1:52,0:227,-1:87,1:35,-1:51,0:228,-1:86,1:36,-1:49,0:229,-1:86,1:37,-1:47,0:231,-1:85,1:37,-1:47,0:231,-1:85,1:38,-1:45,0:233,-1:84,1:39,-1:44,0:233,-1:84,1:40,-1:43,0:234,-1:83,1:40,-1:42,0:235,-1:83,1:41,-1:41,0:236,-1:82,1:41,-1:41,0:236,-1:82,1:42,-1:39,0:238,-1:81,1:42,-1:39,0:238,-1:81,1:43,-1:37,0:240,-1:80,1:43,-1:37,0:240,-1:72,4:8,1:44,-1:36,0:240,-1:64,4:16,1:44,-1:35,0:242,-1:53,4:26,1:44,-1:35,0:242,-1:43,4:36,1:45,-1:34,0:242,-1:40,4:39,1:45,-1:33,0:243,-1:39,4:40,1:46,-1:32,0:243,-1:39,4:40,1:46,-1:31,0:244,-1:38,4:41,1:46,-1:31,0:244,-1:38,4:41,1:47,-1:30,0:244,-1:37,4:42,1:47,-1:30,0:244,-1:37,4:42,1:47,-1:30,0:244,-1:36,4:43,1:47,-1:30,0:244,-1:36,4:43,1:47,-1:30,0:244,-1:36,4:43,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:30,0:244,-1:35,4:44,1:47,-1:31,0:242,-1:36,4:44,1:47,-1:31,0:242,-1:36,4:44,1:47,-1:32,0:240,-1:37,4:44,1:47,-1:32,0:240,-1:37,4:44,1:47,-1:33,0:238,-1:38,4:44,1:47,-1:33,0:238,-1:38,4:44,1:47,-1:33,0:237,-1:39,4:44,1:47,-1:34,0:236,-1:39,4:44,1:47,-1:34,0:235,-1:40,4:44,1:47,-1:35,0:234,-1:40,4:44,1:47,-1:35,0:233,-1:41,4:44,1:47,-1:36,0:232,-1:41,4:44,1:47,-1:36,0:231,-1:43,4:43,1:47,-1:37,0:230,-1:43,4:43,1:47,-1:37,0:229,-1:44,4:43,1:47,-1:38,0:227,-1:45,4:43,1:46,-1:39,0:226,-1:46,4:43,1:46,-1:40,0:224,-1:47,4:43,1:45,-1:42,0:222,-1:48,4:43,1:45,-1:43,0:221,-1:49,4:42,1:44,-1:45,0:219,-1:50,4:42,1:44,-1:46,0:217,-1:51,4:42,1:43,-1:48,0:215,-1:53,4:41,1:43,-1:48,0:214,-1:54,4:41,1:42,-1:50,0:212,-1:56,4:40,1:42,-1:51,0:211,-1:56,4:40,1:41,-1:53,0:209,-1:58,4:39,1:40,-1:55,0:207,-1:59,4:39,1:40,-1:56,0:205,-1:61,4:38,1:39,-1:58,0:203,-1:62,4:38,1:39,-1:59,0:201,-1:64,4:37,1:38,-1:61,0:199,-1:67,4:35,1:37,-1:63,0:197,-1:72,4:31,1:36,-1:65,0:195,-1:76,4:28,1:34,-1:68,0:193,-1:81,4:24,1:32,-1:71,0:191,-1:85,4:21,1:29,-1:75,0:189,-1:90,4:17,1:26,-1:79,0:187,-1:95,4:13,1:23,-1:83,0:185,-1:99,4:10,1:20,-1:87,0:183,-1:104,4:6,1:17,-1:91,0:181,-1:108,4:3,1:15,-1:94,0:180,-1:111,1:12,-1:98,0:178,-1:112,1:9,-1:102,0:176,-1:113,1:6,-1:106,0:174,-1:114,1:3,-1:110,0:172,-1:229,0:170,-1:231,0:167,-1:234,0:165,-1:236,0:163,-1:238,0:161,-1:240,0:159,-1:242,0:156,-1:245,0:154,-1:247,0:152,-1:249,0:150,-1:251,0:148,-1:253,0:146,-1:255,0:143,-1:259,0:139,-1:264,0:33,-1:69,0:31,-1:270,0:29,-1:71,0:28,-1:274,0:27,-1:71,0:26,-1:279,0:24,-1:71,0:24,-1:284,0:20,-1:72,0:21,-1:289,0:18,-1:72,0:19,-1:294,0:15,-1:72,0:17,-1:299,0:12,-1:72,0:14,-1:306,0:8,-1:72,0:8,-1:318,0:2,-1:13038", "panes": [{ "cx": 199, "cy": 149, "area": 48167 }, { "cx": 22, "cy": 163, "area": 6725 }, { "cx": 55, "cy": 32, "area": 6277 }, { "cx": 341, "cy": 29, "area": 5598 }, { "cx": 378, "cy": 170, "area": 5428 }], "wide": { "rle": "-1:187,2:77,-1:189,3:76,-1:377,2:79,-1:187,3:78,-1:375,2:81,-1:185,3:80,-1:373,2:84,-1:181,3:83,-1:371,2:86,-1:179,3:85,-1:369,2:88,-1:177,3:87,-1:259,7:15,-1:33,9:8,-1:51,2:91,-1:174,3:90,-1:56,10:8,-1:33,8:15,-1:143,7:21,-1:27,9:14,-1:47,2:93,-1:172,3:92,-1:52,10:14,-1:27,8:21,-1:138,7:25,-1:23,9:18,-1:44,2:95,-1:170,3:94,-1:49,10:18,-1:23,8:25,-1:135,7:27,-1:21,9:20,-1:42,2:97,-1:168,3:96,-1:47,10:20,-1:21,8:27,-1:134,7:27,-1:21,9:20,-1:41,2:99,-1:167,3:97,-1:46,10:20,-1:21,8:27,-1:133,7:29,-1:19,9:22,-1:39,2:101,-1:166,3:98,-1:44,10:22,-1:19,8:29,-1:132,7:29,-1:19,9:22,-1:38,2:103,-1:165,3:99,-1:43,10:22,-1:19,8:29,-1:132,7:29,-1:19,9:22,-1:37,2:104,-1:165,3:100,-1:42,10:22,-1:19,8:29,-1:131,7:31,-1:17,9:24,-1:36,2:104,-1:165,3:101,-1:40,10:24,-1:17,8:31,-1:130,7:31,-1:17,9:24,-1:35,2:105,-1:165,3:102,-1:39,10:24,-1:17,8:31,-1:130,7:31,-1:17,9:24,-1:34,2:106,-1:165,3:103,-1:38,10:24,-1:17,8:31,-1:130,7:31,-1:17,9:24,-1:34,2:106,-1:165,3:104,-1:37,10:24,-1:17,8:31,-1:130,7:31,-1:17,9:24,-1:33,2:106,-1:166,3:105,-1:36,10:24,-1:17,8:31,-1:130,7:31,-1:17,9:24,-1:32,2:107,-1:167,3:105,-1:35,10:24,-1:17,8:31,-1:129,7:32,-1:17,9:24,-1:32,2:107,-1:167,3:106,-1:34,10:24,-1:17,8:32,-1:128,7:32,-1:17,9:24,-1:31,2:108,-1:167,3:107,-1:33,10:24,-1:17,8:32,-1:128,7:32,-1:17,9:24,-1:30,2:109,-1:168,3:107,-1:32,10:24,-1:17,8:32,-1:128,7:32,-1:17,9:24,-1:30,2:108,-1:169,3:108,-1:31,10:24,-1:17,8:32,-1:128,7:32,-1:17,9:24,-1:29,2:109,-1:170,3:107,-1:31,10:24,-1:17,8:32,-1:128,7:32,-1:17,9:24,-1:28,2:109,-1:172,3:107,-1:30,10:24,-1:17,8:32,-1:128,7:32,-1:17,9:24,-1:28,2:109,-1:173,3:107,-1:29,10:24,-1:17,8:32,-1:128,7:32,-1:17,9:24,-1:27,2:109,-1:174,3:108,-1:28,10:24,-1:17,8:32,-1:127,7:32,-1:18,9:24,-1:26,2:109,-1:176,3:108,-1:27,10:24,-1:18,8:32,-1:126,7:32,-1:17,9:25,-1:26,2:108,-1:178,3:108,-1:26,10:25,-1:17,8:32,-1:126,7:32,-1:17,9:25,-1:25,2:108,-1:181,3:107,-1:25,10:25,-1:17,8:32,-1:126,7:32,-1:17,9:25,-1:24,2:108,-1:183,3:106,-1:25,10:25,-1:17,8:32,-1:126,7:32,-1:17,9:25,-1:23,2:108,-1:185,3:106,-1:24,10:25,-1:17,8:32,-1:126,7:32,-1:17,9:25,-1:23,2:107,-1:187,3:106,-1:23,10:25,-1:17,8:32,-1:126,7:32,-1:17,9:25,-1:22,2:107,-1:40,0:106,-1:43,3:105,-1:23,10:25,-1:17,8:32,-1:126,7:32,-1:17,9:25,-1:21,2:107,-1:39,0:110,-1:42,3:105,-1:22,10:25,-1:17,8:32,-1:126,7:32,-1:17,9:25,-1:21,2:106,-1:39,0:112,-1:43,3:103,-1:22,10:25,-1:17,8:32,-1:125,7:33,-1:17,9:25,-1:20,2:105,-1:39,0:116,-1:42,3:102,-1:22,10:25,-1:17,8:33,-1:124,7:33,-1:17,9:25,-1:19,2:105,-1:39,0:119,-1:41,3:102,-1:21,10:25,-1:17,8:33,-1:124,7:33,-1:17,9:25,-1:18,2:105,-1:38,0:123,-1:40,3:101,-1:21,10:25,-1:17,8:33,-1:124,7:33,-1:17,9:25,-1:18,2:104,-1:38,0:126,-1:39,3:100,-1:21,10:25,-1:17,8:33,-1:124,7:33,-1:17,9:25,-1:17,2:104,-1:37,0:130,-1:38,3:98,-1:22,10:25,-1:17,8:33,-1:124,7:33,-1:17,9:25,-1:17,2:103,-1:37,0:132,-1:38,3:97,-1:22,10:25,-1:17,8:33,-1:124,7:32,-1:18,9:25,-1:17,2:102,-1:36,0:135,-1:39,3:95,-1:22,10:25,-1:18,8:32,-1:124,7:32,-1:18,9:25,-1:16,2:101,-1:37,0:137,-1:39,3:93,-1:23,10:25,-1:18,8:32,-1:124,7:32,-1:17,9:26,-1:17,2:99,-1:36,0:141,-1:38,3:92,-1:23,10:26,-1:17,8:32,-1:123,7:33,-1:17,9:26,-1:17,2:98,-1:36,0:143,-1:38,3:91,-1:23,10:26,-1:17,8:33,-1:122,7:33,-1:17,9:26,-1:17,2:97,-1:36,0:145,-1:38,3:87,-1:26,10:26,-1:17,8:33,-1:122,7:33,-1:17,9:26,-1:18,2:95,-1:36,0:147,-1:38,3:83,-1:29,10:26,-1:17,8:33,-1:122,7:33,-1:17,9:26,-1:18,2:94,-1:35,0:150,-1:39,3:79,-1:31,10:26,-1:17,8:33,-1:122,7:33,-1:17,9:26,-1:19,2:92,-1:35,0:153,-1:38,3:75,-1:34,10:26,-1:17,8:33,-1:122,7:33,-1:17,9:26,-1:20,2:89,-1:36,0:155,-1:38,3:71,-1:37,10:26,-1:17,8:33,-1:123,7:32,-1:17,9:26,-1:21,2:87,-1:36,0:157,-1:38,3:67,-1:40,10:26,-1:17,8:32,-1:124,7:32,-1:17,9:26,-1:23,2:84,-1:36,0:159,-1:38,3:64,-1:42,10:26,-1:17,8:32,-1:124,7:32,-1:17,9:26,-1:23,2:83,-1:36,0:161,-1:38,3:60,-1:45,10:26,-1:17,8:32,-1:125,7:30,-1:18,9:26,-1:25,2:80,-1:36,0:164,-1:38,3:55,-1:48,10:26,-1:18,8:30,-1:126,7:30,-1:18,9:26,-1:28,2:76,-1:35,0:167,-1:38,3:51,-1:51,10:26,-1:18,8:30,-1:127,7:29,-1:18,9:26,-1:30,2:73,-1:35,0:169,-1:38,3:48,-1:53,10:26,-1:18,8:29,-1:130,7:26,-1:19,9:26,-1:32,2:69,-1:36,0:171,-1:39,3:43,-1:56,10:26,-1:19,8:26,-1:134,7:24,-1:19,9:26,-1:35,2:65,-1:36,0:173,-1:39,3:39,-1:59,10:26,-1:19,8:24,-1:139,7:20,-1:19,9:27,-1:37,2:62,-1:36,0:175,-1:40,3:34,-1:62,10:27,-1:19,8:20,-1:147,7:13,-1:22,9:26,-1:40,2:58,-1:36,0:177,-1:41,3:29,-1:65,10:26,-1:22,8:13,-1:157,7:5,-1:25,9:26,-1:42,2:55,-1:36,0:179,-1:42,3:25,-1:67,10:26,-1:25,8:5,-1:192,9:25,-1:46,2:51,-1:36,0:181,-1:43,3:20,-1:71,10:25,-1:223,9:24,-1:48,2:48,-1:36,0:183,-1:44,3:15,-1:74,10:24,-1:224,9:24,-1:51,2:43,-1:37,0:185,-1:47,3:8,-1:77,10:24,-1:225,9:22,-1:54,2:40,-1:37,0:187,-1:132,10:22,-1:228,9:20,-1:57,2:35,-1:38,0:189,-1:131,10:20,-1:232,9:17,-1:60,2:31,-1:39,0:191,-1:131,10:17,-1:237,9:12,-1:65,2:26,-1:41,0:192,-1:132,10:12,-1:246,9:3,-1:70,2:22,-1:42,0:194,-1:134,10:3,-1:328,2:16,-1:44,0:196,-1:467,2:11,-1:45,0:197,-1:470,2:5,-1:47,0:199,-1:521,0:200,-1:519,0:202,-1:517,0:204,-1:515,0:205,-1:326,5:4,-1:184,0:207,-1:185,6:4,-1:133,5:12,-1:179,0:208,-1:179,6:12,-1:128,5:19,-1:173,0:210,-1:173,6:19,-1:125,5:23,-1:169,0:211,-1:170,6:23,-1:124,5:26,-1:165,0:213,-1:166,6:26,-1:123,5:29,-1:163,0:214,-1:163,6:29,-1:122,5:30,-1:69,1:4,-1:88,0:216,-1:161,6:30,-1:122,5:30,-1:27,1:50,-1:83,0:218,-1:160,6:30,-1:121,5:32,-1:23,1:57,-1:79,0:218,-1:159,6:32,-1:120,5:32,-1:21,1:63,-1:74,0:220,-1:158,6:32,-1:120,5:32,-1:20,1:69,-1:68,0:222,-1:157,6:32,-1:120,5:33,-1:19,1:73,-1:64,0:223,-1:128,4:2,-1:25,6:33,-1:119,5:34,-1:18,1:78,-1:59,0:224,-1:125,4:8,-1:22,6:34,-1:118,5:34,-1:18,1:82,-1:54,0:226,-1:121,4:13,-1:20,6:34,-1:118,5:34,-1:18,1:83,-1:52,0:227,-1:119,4:16,-1:19,6:34,-1:118,5:34,-1:17,1:85,-1:51,0:228,-1:116,4:19,-1:18,6:34,-1:118,5:34,-1:17,1:86,-1:49,0:229,-1:113,4:22,-1:18,6:34,-1:118,5:33,-1:18,1:87,-1:47,0:231,-1:110,4:25,-1:18,6:33,-1:118,5:33,-1:18,1:87,-1:47,0:231,-1:107,4:28,-1:18,6:33,-1:118,5:33,-1:18,1:88,-1:45,0:233,-1:104,4:30,-1:18,6:33,-1:118,5:33,-1:17,1:90,-1:44,0:233,-1:101,4:34,-1:17,6:33,-1:118,5:33,-1:17,1:91,-1:43,0:234,-1:98,4:36,-1:17,6:33,-1:118,5:33,-1:17,1:91,-1:42,0:235,-1:96,4:38,-1:17,6:33,-1:118,5:33,-1:17,1:92,-1:41,0:236,-1:92,4:41,-1:17,6:33,-1:118,5:33,-1:17,1:92,-1:41,0:236,-1:90,4:43,-1:17,6:33,-1:118,5:33,-1:17,1:93,-1:39,0:238,-1:86,4:46,-1:17,6:33,-1:118,5:33,-1:17,1:93,-1:39,0:238,-1:84,4:48,-1:17,6:33,-1:118,5:33,-1:17,1:94,-1:37,0:240,-1:80,4:51,-1:17,6:33,-1:118,5:33,-1:17,1:94,-1:37,0:240,-1:72,4:59,-1:17,6:33,-1:118,5:33,-1:17,1:95,-1:36,0:240,-1:64,4:67,-1:17,6:33,-1:118,5:33,-1:17,1:95,-1:35,0:242,-1:53,4:77,-1:17,6:33,-1:118,5:33,-1:17,1:95,-1:35,0:242,-1:43,4:87,-1:17,6:33,-1:118,5:33,-1:17,1:96,-1:34,0:242,-1:40,4:90,-1:17,6:33,-1:118,5:33,-1:17,1:96,-1:33,0:243,-1:39,4:91,-1:17,6:33,-1:118,5:33,-1:17,1:97,-1:32,0:243,-1:39,4:91,-1:17,6:33,-1:118,5:33,-1:17,1:97,-1:31,0:244,-1:38,4:92,-1:17,6:33,-1:118,5:33,-1:17,1:97,-1:31,0:244,-1:38,4:92,-1:17,6:33,-1:118,5:33,-1:17,1:98,-1:30,0:244,-1:37,4:93,-1:17,6:33,-1:118,5:33,-1:17,1:98,-1:30,0:244,-1:37,4:93,-1:17,6:33,-1:117,5:34,-1:17,1:98,-1:30,0:244,-1:36,4:94,-1:17,6:34,-1:116,5:34,-1:17,1:98,-1:30,0:244,-1:36,4:94,-1:17,6:34,-1:116,5:34,-1:17,1:98,-1:30,0:244,-1:36,4:94,-1:17,6:34,-1:116,5:34,-1:17,1:98,-1:30,0:244,-1:35,4:95,-1:17,6:34,-1:116,5:33,-1:18,1:98,-1:30,0:244,-1:35,4:95,-1:18,6:33,-1:116,5:33,-1:18,1:98,-1:30,0:244,-1:35,4:95,-1:18,6:33,-1:116,5:33,-1:18,1:98,-1:30,0:244,-1:35,4:95,-1:18,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:116,5:33,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:33,-1:115,5:34,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:34,-1:114,5:34,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:34,-1:114,5:34,-1:17,1:99,-1:30,0:244,-1:35,4:96,-1:17,6:34,-1:114,5:33,-1:18,1:99,-1:30,0:244,-1:35,4:96,-1:18,6:33,-1:114,5:33,-1:18,1:99,-1:30,0:244,-1:35,4:96,-1:18,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:114,5:33,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:33,-1:113,5:34,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:34,-1:112,5:34,-1:17,1:100,-1:30,0:244,-1:35,4:97,-1:17,6:34,-1:112,5:33,-1:18,1:100,-1:30,0:244,-1:35,4:97,-1:18,6:33,-1:112,5:33,-1:18,1:100,-1:30,0:244,-1:35,4:97,-1:18,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:112,5:33,-1:17,1:101,-1:30,0:244,-1:35,4:98,-1:17,6:33,-1:111,5:34,-1:17,1:101,-1:31,0:242,-1:36,4:98,-1:17,6:34,-1:110,5:33,-1:18,1:101,-1:31,0:242,-1:36,4:98,-1:18,6:33,-1:110,5:33,-1:17,1:102,-1:32,0:240,-1:37,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:32,0:240,-1:37,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:33,0:238,-1:38,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:33,0:238,-1:38,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:33,0:237,-1:39,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:34,0:236,-1:39,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:34,0:235,-1:40,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:35,0:234,-1:40,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:35,0:233,-1:41,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:36,0:232,-1:41,4:99,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:36,0:231,-1:43,4:98,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:37,0:230,-1:43,4:98,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:37,0:229,-1:44,4:98,-1:17,6:33,-1:110,5:33,-1:17,1:102,-1:38,0:227,-1:45,4:98,-1:17,6:33,-1:110,5:33,-1:17,1:101,-1:39,0:226,-1:46,4:98,-1:17,6:33,-1:110,5:33,-1:17,1:101,-1:40,0:224,-1:47,4:98,-1:17,6:33,-1:110,5:33,-1:17,1:100,-1:42,0:222,-1:48,4:98,-1:17,6:33,-1:110,5:33,-1:17,1:100,-1:43,0:221,-1:49,4:97,-1:17,6:33,-1:110,5:33,-1:17,1:99,-1:45,0:219,-1:50,4:97,-1:17,6:33,-1:110,5:33,-1:17,1:99,-1:46,0:217,-1:51,4:97,-1:17,6:33,-1:110,5:33,-1:17,1:98,-1:48,0:215,-1:53,4:96,-1:17,6:33,-1:110,5:33,-1:17,1:98,-1:48,0:214,-1:54,4:96,-1:17,6:33,-1:110,5:33,-1:17,1:97,-1:50,0:212,-1:56,4:95,-1:17,6:33,-1:110,5:33,-1:17,1:97,-1:51,0:211,-1:56,4:95,-1:17,6:33,-1:110,5:33,-1:17,1:96,-1:53,0:209,-1:58,4:94,-1:17,6:33,-1:109,5:33,-1:18,1:95,-1:55,0:207,-1:59,4:94,-1:18,6:33,-1:108,5:33,-1:17,1:96,-1:56,0:205,-1:61,4:94,-1:17,6:33,-1:108,5:33,-1:17,1:95,-1:58,0:203,-1:62,4:94,-1:17,6:33,-1:108,5:33,-1:17,1:95,-1:59,0:201,-1:64,4:93,-1:17,6:33,-1:108,5:33,-1:17,1:94,-1:61,0:199,-1:67,4:91,-1:17,6:33,-1:108,5:33,-1:17,1:93,-1:63,0:197,-1:72,4:87,-1:17,6:33,-1:109,5:31,-1:19,1:91,-1:65,0:195,-1:76,4:83,-1:19,6:31,-1:110,5:31,-1:19,1:89,-1:68,0:193,-1:81,4:79,-1:19,6:31,-1:110,5:31,-1:19,1:87,-1:71,0:191,-1:85,4:76,-1:19,6:31,-1:111,5:29,-1:21,1:83,-1:75,0:189,-1:90,4:71,-1:21,6:29,-1:112,5:29,-1:21,1:80,-1:79,0:187,-1:95,4:67,-1:21,6:29,-1:113,5:27,-1:23,1:76,-1:83,0:185,-1:99,4:63,-1:23,6:27,-1:116,5:23,-1:27,1:71,-1:87,0:183,-1:104,4:57,-1:27,6:23,-1:121,5:17,-1:33,1:65,-1:91,0:181,-1:108,4:51,-1:33,6:17,-1:177,1:60,-1:94,0:180,-1:398,1:45,-1:98,0:178,-1:410,1:31,-1:102,0:176,-1:423,1:16,-1:106,0:174,-1:434,1:3,-1:110,0:172,-1:549,0:170,-1:551,0:167,-1:554,0:165,-1:556,0:163,-1:558,0:161,-1:560,0:159,-1:562,0:156,-1:565,0:154,-1:567,0:152,-1:569,0:150,-1:571,0:148,-1:573,0:146,-1:575,0:143,-1:579,0:139,-1:584,0:33,-1:69,0:31,-1:590,0:29,-1:71,0:28,-1:594,0:27,-1:71,0:26,-1:599,0:24,-1:71,0:24,-1:604,0:20,-1:72,0:21,-1:609,0:18,-1:72,0:19,-1:614,0:15,-1:72,0:17,-1:619,0:12,-1:72,0:14,-1:626,0:8,-1:72,0:8,-1:638,0:2,-1:23438", "panes": [{ "cx": 199, "cy": 149, "area": 48167 }, { "cx": -5, "cy": 163, "area": 14951 }, { "cx": 54, "cy": 32, "area": 6361 }, { "cx": 341, "cy": 29, "area": 5610 }, { "cx": 406, "cy": 169, "area": 13009 }, { "cx": -87, "cy": 159, "area": 5188 }, { "cx": 486, "cy": 159, "area": 5188 }, { "cx": -81, "cy": 34, "area": 1697 }, { "cx": 480, "cy": 34, "area": 1697 }, { "cx": -36, "cy": 38, "area": 1522 }, { "cx": 435, "cy": 38, "area": 1522 }] } }, "cockpit6": { "rle": "-1:9200,7:1,-1:398,8:1,7:2,-1:396,8:2,7:2,-1:396,8:2,7:3,-1:394,8:3,7:2,-1:396,8:2,7:2,-1:396,8:2,7:2,-1:396,8:2,7:1,-1:398,8:1,7:1,-1:398,8:1,7:1,-1:398,8:1,-1:6134,0:21,-1:90,0:21,-1:254,0:37,-1:86,0:37,-1:234,0:44,-1:25,0:34,-1:25,0:44,-1:127,3:78,-1:22,0:174,-1:22,4:78,-1:24,3:82,-1:20,0:174,-1:20,4:82,-1:21,3:84,-1:19,0:174,-1:19,4:84,-1:20,3:84,-1:19,0:174,-1:19,4:84,-1:19,3:86,-1:17,0:176,-1:17,4:86,-1:18,3:86,-1:17,0:176,-1:17,4:86,-1:18,3:86,-1:17,0:176,-1:17,4:86,-1:17,3:86,-1:17,0:178,-1:17,4:86,-1:16,3:86,-1:17,0:178,-1:17,4:86,-1:16,3:86,-1:17,0:178,-1:17,4:86,-1:15,3:86,-1:17,0:180,-1:17,4:86,-1:14,3:86,-1:17,0:180,-1:17,4:86,-1:14,3:86,-1:17,0:180,-1:17,4:86,-1:13,3:87,-1:17,0:180,-1:17,4:87,-1:12,3:86,-1:17,0:182,-1:17,4:86,-1:12,3:86,-1:17,0:182,-1:17,4:86,-1:11,3:87,-1:17,0:182,-1:17,4:87,-1:10,3:86,-1:17,0:184,-1:17,4:86,-1:10,3:86,-1:17,0:184,-1:17,4:86,-1:9,3:87,-1:17,0:184,-1:17,4:87,-1:8,3:87,-1:17,0:184,-1:17,4:87,-1:8,3:86,-1:17,0:186,-1:17,4:86,-1:7,3:87,-1:17,0:186,-1:17,4:87,-1:6,3:87,-1:17,0:186,-1:17,4:87,-1:6,3:86,-1:17,0:188,-1:17,4:86,-1:5,3:87,-1:17,0:188,-1:17,4:87,-1:4,3:87,-1:17,0:188,-1:17,4:87,-1:4,3:87,-1:17,0:188,-1:17,4:87,-1:3,3:87,-1:17,0:190,-1:17,4:87,-1:2,3:87,-1:17,0:190,-1:17,4:87,-1:2,3:87,-1:17,0:190,-1:17,4:87,-1:1,3:87,-1:17,0:192,-1:17,4:87,3:87,-1:17,0:192,-1:17,4:87,3:87,-1:17,0:192,-1:17,4:87,3:87,-1:17,0:192,-1:17,4:87,3:86,-1:17,0:194,-1:17,4:86,3:86,-1:17,0:194,-1:17,4:86,3:86,-1:17,0:194,-1:17,4:86,3:85,-1:17,0:196,-1:17,4:85,3:85,-1:17,0:196,-1:17,4:85,3:85,-1:17,0:196,-1:17,4:85,3:85,-1:17,0:196,-1:17,4:85,3:84,-1:17,0:198,-1:17,4:84,3:84,-1:17,0:198,-1:17,4:84,3:84,-1:17,0:198,-1:17,4:84,3:83,-1:17,0:200,-1:17,4:83,3:83,-1:17,0:200,-1:17,4:83,3:83,-1:17,0:200,-1:17,4:83,3:83,-1:17,0:200,-1:17,4:83,3:82,-1:17,0:202,-1:17,4:82,3:82,-1:17,0:202,-1:17,4:82,3:82,-1:17,0:202,-1:17,4:82,3:81,-1:17,0:204,-1:17,4:81,3:81,-1:17,0:204,-1:17,4:81,3:81,-1:17,0:204,-1:17,4:81,3:80,-1:17,0:206,-1:17,4:80,3:80,-1:17,0:206,-1:17,4:80,3:80,-1:17,0:206,-1:17,4:80,3:80,-1:17,0:206,-1:17,4:80,3:79,-1:17,0:208,-1:17,4:79,3:79,-1:17,0:208,-1:17,4:79,3:79,-1:17,0:208,-1:17,4:79,3:78,-1:17,0:210,-1:17,4:78,3:78,-1:17,0:210,-1:17,4:78,3:78,-1:17,0:210,-1:17,4:78,3:77,-1:18,0:210,-1:18,4:77,3:77,-1:17,0:212,-1:17,4:77,3:77,-1:17,0:212,-1:17,4:77,3:76,-1:18,0:212,-1:18,4:76,3:76,-1:17,0:214,-1:17,4:76,3:76,-1:17,0:214,-1:17,4:76,3:75,-1:18,0:214,-1:18,4:75,3:75,-1:18,0:214,-1:18,4:75,3:75,-1:17,0:216,-1:17,4:75,3:74,-1:18,0:216,-1:18,4:74,3:74,-1:18,0:216,-1:18,4:74,3:74,-1:17,0:218,-1:17,4:74,3:73,-1:18,0:218,-1:18,4:73,3:73,-1:18,0:218,-1:18,4:73,3:73,-1:18,0:218,-1:18,4:73,3:72,-1:18,0:220,-1:18,4:72,3:72,-1:18,0:220,-1:18,4:72,3:72,-1:18,0:220,-1:18,4:72,3:71,-1:18,0:222,-1:18,4:71,3:71,-1:18,0:222,-1:18,4:71,3:71,-1:18,0:222,-1:18,4:71,3:70,-1:19,0:222,-1:19,4:70,3:70,-1:18,0:224,-1:18,4:70,3:70,-1:18,0:224,-1:18,4:70,3:69,-1:19,0:224,-1:19,4:69,3:69,-1:18,0:226,-1:18,4:69,3:69,-1:18,0:226,-1:18,4:69,3:68,-1:19,0:226,-1:19,4:68,3:68,-1:18,0:228,-1:18,4:68,3:68,-1:18,0:228,-1:18,4:68,3:67,-1:19,0:228,-1:19,4:67,3:67,-1:19,0:228,-1:19,4:67,3:66,-1:19,0:230,-1:19,4:66,3:66,-1:19,0:230,-1:19,4:66,3:65,-1:20,0:230,-1:20,4:65,3:63,-1:21,0:232,-1:21,4:63,-1:84,0:232,-1:168,0:232,-1:168,0:232,-1:167,0:234,-1:166,0:234,-1:166,0:234,-1:165,0:236,-1:164,0:236,-1:164,0:236,-1:164,0:236,-1:163,0:238,-1:162,0:238,-1:162,0:238,-1:162,0:238,-1:162,0:238,-1:81,1:62,-1:20,0:236,-1:20,2:62,1:64,-1:18,0:236,-1:18,2:64,1:65,-1:18,0:234,-1:18,2:65,1:66,-1:17,0:234,-1:17,2:66,1:66,-1:17,0:234,-1:17,2:66,1:67,-1:17,0:232,-1:17,2:67,1:67,-1:17,0:232,-1:17,2:67,1:68,-1:17,0:230,-1:17,2:68,1:68,-1:17,0:230,-1:17,2:68,1:69,-1:17,0:228,-1:17,2:69,1:69,-1:17,0:228,-1:17,2:69,1:69,-1:17,0:228,-1:17,2:69,1:70,-1:17,0:226,-1:17,2:70,1:70,-1:17,0:226,-1:17,2:70,1:71,-1:17,0:224,-1:17,2:71,1:71,-1:17,0:224,-1:17,2:71,1:72,-1:17,0:222,-1:17,2:72,1:72,-1:17,0:222,-1:17,2:72,1:72,-1:17,0:222,-1:17,2:72,1:73,-1:17,0:220,-1:17,2:73,1:73,-1:17,0:220,-1:17,2:73,1:74,-1:17,0:218,-1:17,2:74,1:74,-1:17,0:218,-1:17,2:74,1:75,-1:17,0:216,-1:17,2:75,1:75,-1:17,0:216,-1:17,2:75,1:75,-1:17,0:216,-1:17,2:75,1:76,-1:17,0:214,-1:17,2:76,1:76,-1:17,0:214,-1:17,2:76,1:77,-1:17,0:212,-1:17,2:77,1:77,-1:17,0:212,-1:17,2:77,1:77,-1:17,0:212,-1:17,2:77,1:78,-1:17,0:210,-1:17,2:78,1:78,-1:17,0:210,-1:17,2:78,1:79,-1:17,0:208,-1:17,2:79,1:79,-1:17,0:208,-1:17,2:79,1:79,-1:17,0:208,-1:17,2:79,1:80,-1:17,0:206,-1:17,2:80,1:80,-1:17,0:206,-1:17,2:80,1:81,-1:17,0:204,-1:17,2:81,1:81,-1:17,0:204,-1:17,2:81,1:81,-1:17,0:204,-1:17,2:81,1:82,-1:17,0:202,-1:17,2:82,1:82,-1:17,0:202,-1:17,2:82,1:83,-1:17,0:200,-1:17,2:83,1:83,-1:17,0:200,-1:17,2:83,1:83,-1:17,0:200,-1:17,2:83,1:84,-1:17,0:198,-1:17,2:84,-1:1,1:83,-1:17,0:198,-1:17,2:83,-1:2,1:84,-1:17,0:196,-1:17,2:84,-1:2,1:84,-1:17,0:196,-1:17,2:84,-1:3,1:83,-1:17,0:196,-1:17,2:83,-1:4,1:84,-1:17,0:194,-1:17,2:84,-1:5,1:83,-1:17,0:194,-1:17,2:83,-1:6,1:83,-1:17,0:194,-1:17,2:83,-1:7,1:83,-1:17,0:192,-1:17,2:83,-1:8,1:83,-1:17,0:192,-1:17,2:83,-1:9,1:83,-1:17,0:190,-1:17,2:83,-1:10,1:83,-1:17,0:190,-1:17,2:83,-1:11,1:83,-1:17,0:188,-1:17,2:83,-1:12,1:83,-1:17,0:188,-1:17,2:83,-1:13,1:83,-1:17,0:186,-1:17,2:83,-1:14,1:84,-1:17,0:184,-1:17,2:84,-1:15,1:83,-1:17,0:184,-1:17,2:83,-1:16,1:84,-1:17,0:182,-1:17,2:84,-1:17,1:83,-1:17,0:182,-1:17,2:83,-1:18,1:84,-1:17,0:180,-1:17,2:84,-1:19,1:83,-1:17,0:180,-1:17,2:83,-1:20,1:84,-1:17,0:178,-1:17,2:84,-1:20,1:84,-1:17,0:178,-1:17,2:84,-1:21,1:83,-1:17,0:178,-1:17,2:83,-1:22,1:84,-1:17,0:176,-1:17,2:84,-1:23,1:84,-1:17,0:174,-1:17,2:84,-1:24,1:84,-1:17,0:174,-1:17,2:84,-1:25,1:84,-1:17,0:172,-1:17,2:84,-1:26,1:85,-1:17,0:170,-1:17,2:85,-1:27,1:85,-1:17,0:168,-1:17,2:85,-1:28,1:86,-1:17,0:166,-1:17,2:86,-1:29,1:86,-1:17,0:164,-1:17,2:86,-1:30,1:87,-1:17,0:162,-1:17,2:87,-1:31,1:87,-1:19,0:156,-1:19,2:87,-1:32,1:88,-1:21,0:150,-1:21,2:88,-1:16,5:1,-1:16,1:88,-1:24,0:142,-1:24,2:88,-1:16,6:1,5:1,-1:16,1:89,-1:188,2:89,-1:16,6:1,5:2,-1:16,1:88,-1:188,2:88,-1:16,6:2,5:2,-1:16,1:89,-1:186,2:89,-1:16,6:2,5:3,-1:16,1:88,-1:186,2:88,-1:16,6:3,5:3,-1:16,1:89,-1:184,2:89,-1:16,6:3,5:4,-1:16,1:88,-1:184,2:88,-1:16,6:4,5:4,-1:16,1:89,-1:182,2:89,-1:16,6:4,5:5,-1:15,1:89,-1:182,2:89,-1:15,6:5,5:5,-1:16,1:89,-1:180,2:89,-1:16,6:5,5:6,-1:15,1:89,-1:180,2:89,-1:15,6:6,5:6,-1:16,1:89,-1:178,2:89,-1:16,6:6,5:7,-1:15,1:89,-1:178,2:89,-1:15,6:7,5:7,-1:16,1:89,-1:176,2:89,-1:16,6:7,5:7,-1:16,1:88,-1:178,2:88,-1:16,6:7,5:8,-1:16,1:87,-1:178,2:87,-1:16,6:8,5:8,-1:16,1:86,-1:180,2:86,-1:16,6:8,5:9,-1:16,1:83,-1:184,2:83,-1:16,6:9,5:9,-1:16,1:80,-1:190,2:80,-1:16,6:9,5:10,-1:16,1:70,-1:208,2:70,-1:16,6:10,5:10,-1:16,1:60,-1:228,2:60,-1:16,6:10,5:11,-1:16,1:50,-1:246,2:50,-1:16,6:11,5:11,-1:16,1:40,-1:266,2:40,-1:16,6:11,5:12,-1:16,1:30,-1:284,2:30,-1:16,6:12,5:12,-1:17,1:19,-1:304,2:19,-1:17,6:12,5:11,-1:20,1:8,-1:322,2:8,-1:20,6:11,5:11,-1:378,6:11,5:10,-1:380,6:10,5:8,-1:384,6:8,5:1,-1:398,6:1,-1:8800", "panes": [{ "cx": 200, "cy": 149, "area": 40688 }, { "cx": 47, "cy": 221, "area": 8293 }, { "cx": 352, "cy": 221, "area": 8293 }, { "cx": 42, "cy": 99, "area": 8041 }, { "cx": 357, "cy": 99, "area": 8041 }, { "cx": 4, "cy": 266, "area": 204 }, { "cx": 395, "cy": 266, "area": 204 }, { "cx": 0, "cy": 27, "area": 17 }, { "cx": 399, "cy": 27, "area": 17 }], "wide": { "rle": "-1:8031,7:2,-1:494,8:2,-1:220,7:9,-1:484,8:9,-1:217,7:14,-1:476,8:14,-1:215,7:20,-1:466,8:20,-1:214,7:24,-1:458,8:24,-1:213,7:30,-1:448,8:30,-1:212,7:34,-1:440,8:34,-1:212,7:39,-1:430,8:39,-1:211,7:44,-1:422,8:44,-1:210,7:49,-1:412,8:49,-1:210,7:53,-1:404,8:53,-1:209,7:56,-1:400,8:56,-1:208,7:57,-1:398,8:57,-1:208,7:58,-1:396,8:58,-1:207,7:59,-1:396,8:59,-1:206,7:60,-1:394,8:60,-1:206,7:59,-1:396,8:59,-1:205,7:60,-1:396,8:60,-1:204,7:60,-1:396,8:60,-1:204,7:59,-1:398,8:59,-1:203,7:60,-1:398,8:60,-1:202,7:60,-1:398,8:60,-1:202,7:59,-1:400,8:59,-1:201,7:60,-1:400,8:60,-1:200,7:60,-1:400,8:60,-1:200,7:59,-1:402,8:59,-1:199,7:60,-1:402,8:60,-1:198,7:60,-1:402,8:60,-1:198,7:59,-1:404,8:59,-1:197,7:60,-1:404,8:60,-1:196,7:60,-1:404,8:60,-1:196,7:59,-1:406,8:59,-1:195,7:60,-1:406,8:60,-1:194,7:60,-1:406,8:60,-1:194,7:59,-1:408,8:59,-1:193,7:60,-1:408,8:60,-1:192,7:60,-1:408,8:60,-1:192,7:59,-1:139,0:21,-1:90,0:21,-1:139,8:59,-1:191,7:60,-1:125,0:37,-1:86,0:37,-1:125,8:60,-1:190,7:60,-1:119,0:44,-1:25,0:34,-1:25,0:44,-1:119,8:60,-1:190,7:59,-1:19,3:78,-1:22,0:174,-1:22,4:78,-1:19,8:59,-1:189,7:60,-1:17,3:82,-1:20,0:174,-1:20,4:82,-1:17,8:60,-1:188,7:60,-1:16,3:84,-1:19,0:174,-1:19,4:84,-1:16,8:60,-1:188,7:59,-1:17,3:84,-1:19,0:174,-1:19,4:84,-1:17,8:59,-1:187,7:60,-1:16,3:86,-1:17,0:176,-1:17,4:86,-1:16,8:60,-1:186,7:60,-1:16,3:86,-1:17,0:176,-1:17,4:86,-1:16,8:60,-1:186,7:59,-1:17,3:86,-1:17,0:176,-1:17,4:86,-1:17,8:59,-1:185,7:60,-1:16,3:86,-1:17,0:178,-1:17,4:86,-1:16,8:60,-1:184,7:60,-1:16,3:86,-1:17,0:178,-1:17,4:86,-1:16,8:60,-1:184,7:59,-1:17,3:86,-1:17,0:178,-1:17,4:86,-1:17,8:59,-1:183,7:60,-1:16,3:86,-1:17,0:180,-1:17,4:86,-1:16,8:60,-1:182,7:60,-1:16,3:86,-1:17,0:180,-1:17,4:86,-1:16,8:60,-1:182,7:59,-1:17,3:86,-1:17,0:180,-1:17,4:86,-1:17,8:59,-1:181,7:60,-1:16,3:87,-1:17,0:180,-1:17,4:87,-1:16,8:60,-1:180,7:60,-1:16,3:86,-1:17,0:182,-1:17,4:86,-1:16,8:60,-1:180,7:59,-1:17,3:86,-1:17,0:182,-1:17,4:86,-1:17,8:59,-1:179,7:60,-1:16,3:87,-1:17,0:182,-1:17,4:87,-1:16,8:60,-1:178,7:60,-1:16,3:86,-1:17,0:184,-1:17,4:86,-1:16,8:60,-1:178,7:59,-1:17,3:86,-1:17,0:184,-1:17,4:86,-1:17,8:59,-1:177,7:60,-1:16,3:87,-1:17,0:184,-1:17,4:87,-1:16,8:60,-1:176,7:60,-1:16,3:87,-1:17,0:184,-1:17,4:87,-1:16,8:60,-1:176,7:59,-1:17,3:86,-1:17,0:186,-1:17,4:86,-1:17,8:59,-1:175,7:60,-1:16,3:87,-1:17,0:186,-1:17,4:87,-1:16,8:60,-1:174,7:60,-1:16,3:87,-1:17,0:186,-1:17,4:87,-1:16,8:60,-1:174,7:59,-1:17,3:86,-1:17,0:188,-1:17,4:86,-1:17,8:59,-1:173,7:60,-1:16,3:87,-1:17,0:188,-1:17,4:87,-1:16,8:60,-1:172,7:60,-1:16,3:87,-1:17,0:188,-1:17,4:87,-1:16,8:60,-1:172,7:59,-1:17,3:87,-1:17,0:188,-1:17,4:87,-1:17,8:59,-1:171,7:60,-1:16,3:87,-1:17,0:190,-1:17,4:87,-1:16,8:60,-1:170,7:60,-1:16,3:87,-1:17,0:190,-1:17,4:87,-1:16,8:60,-1:170,7:59,-1:17,3:87,-1:17,0:190,-1:17,4:87,-1:17,8:59,-1:169,7:60,-1:16,3:87,-1:17,0:192,-1:17,4:87,-1:16,8:60,-1:168,7:60,-1:16,3:87,-1:17,0:192,-1:17,4:87,-1:16,8:60,-1:168,7:59,-1:17,3:87,-1:17,0:192,-1:17,4:87,-1:17,8:59,-1:167,7:60,-1:16,3:88,-1:17,0:192,-1:17,4:88,-1:16,8:60,-1:166,7:60,-1:16,3:87,-1:17,0:194,-1:17,4:87,-1:16,8:60,-1:166,7:59,-1:17,3:87,-1:17,0:194,-1:17,4:87,-1:17,8:59,-1:165,7:60,-1:16,3:88,-1:17,0:194,-1:17,4:88,-1:16,8:60,-1:164,7:60,-1:16,3:87,-1:17,0:196,-1:17,4:87,-1:16,8:60,-1:164,7:59,-1:17,3:87,-1:17,0:196,-1:17,4:87,-1:17,8:59,-1:163,7:60,-1:16,3:88,-1:17,0:196,-1:17,4:88,-1:16,8:60,-1:162,7:60,-1:16,3:88,-1:17,0:196,-1:17,4:88,-1:16,8:60,-1:162,7:59,-1:17,3:87,-1:17,0:198,-1:17,4:87,-1:17,8:59,-1:161,7:60,-1:16,3:88,-1:17,0:198,-1:17,4:88,-1:16,8:60,-1:160,7:60,-1:16,3:88,-1:17,0:198,-1:17,4:88,-1:16,8:60,-1:160,7:59,-1:17,3:87,-1:17,0:200,-1:17,4:87,-1:17,8:59,-1:159,7:60,-1:16,3:88,-1:17,0:200,-1:17,4:88,-1:16,8:60,-1:158,7:60,-1:16,3:88,-1:17,0:200,-1:17,4:88,-1:16,8:60,-1:158,7:59,-1:17,3:88,-1:17,0:200,-1:17,4:88,-1:17,8:59,-1:157,7:60,-1:16,3:88,-1:17,0:202,-1:17,4:88,-1:16,8:60,-1:156,7:60,-1:16,3:88,-1:17,0:202,-1:17,4:88,-1:16,8:60,-1:156,7:59,-1:17,3:88,-1:17,0:202,-1:17,4:88,-1:17,8:59,-1:155,7:60,-1:16,3:88,-1:17,0:204,-1:17,4:88,-1:16,8:60,-1:154,7:60,-1:16,3:88,-1:17,0:204,-1:17,4:88,-1:16,8:60,-1:154,7:59,-1:17,3:88,-1:17,0:204,-1:17,4:88,-1:17,8:59,-1:153,7:60,-1:16,3:88,-1:17,0:206,-1:17,4:88,-1:16,8:60,-1:152,7:60,-1:16,3:88,-1:17,0:206,-1:17,4:88,-1:16,8:60,-1:152,7:59,-1:17,3:88,-1:17,0:206,-1:17,4:88,-1:17,8:59,-1:151,7:60,-1:16,3:89,-1:17,0:206,-1:17,4:89,-1:16,8:60,-1:150,7:60,-1:16,3:88,-1:17,0:208,-1:17,4:88,-1:16,8:60,-1:150,7:59,-1:17,3:88,-1:17,0:208,-1:17,4:88,-1:17,8:59,-1:149,7:60,-1:16,3:89,-1:17,0:208,-1:17,4:89,-1:16,8:60,-1:148,7:60,-1:16,3:88,-1:17,0:210,-1:17,4:88,-1:16,8:60,-1:148,7:59,-1:17,3:88,-1:17,0:210,-1:17,4:88,-1:17,8:59,-1:147,7:60,-1:16,3:89,-1:17,0:210,-1:17,4:89,-1:16,8:60,-1:146,7:60,-1:16,3:88,-1:18,0:210,-1:18,4:88,-1:16,8:60,-1:146,7:59,-1:17,3:88,-1:17,0:212,-1:17,4:88,-1:17,8:59,-1:145,7:60,-1:16,3:89,-1:17,0:212,-1:17,4:89,-1:16,8:60,-1:144,7:60,-1:16,3:88,-1:18,0:212,-1:18,4:88,-1:16,8:60,-1:144,7:59,-1:17,3:88,-1:17,0:214,-1:17,4:88,-1:17,8:59,-1:143,7:60,-1:16,3:89,-1:17,0:214,-1:17,4:89,-1:16,8:60,-1:142,7:60,-1:16,3:88,-1:18,0:214,-1:18,4:88,-1:16,8:60,-1:142,7:59,-1:17,3:88,-1:18,0:214,-1:18,4:88,-1:17,8:59,-1:141,7:60,-1:16,3:89,-1:17,0:216,-1:17,4:89,-1:16,8:60,-1:140,7:60,-1:16,3:88,-1:18,0:216,-1:18,4:88,-1:16,8:60,-1:140,7:59,-1:17,3:88,-1:18,0:216,-1:18,4:88,-1:17,8:59,-1:139,7:60,-1:16,3:89,-1:17,0:218,-1:17,4:89,-1:16,8:60,-1:138,7:60,-1:16,3:88,-1:18,0:218,-1:18,4:88,-1:16,8:60,-1:138,7:59,-1:17,3:88,-1:18,0:218,-1:18,4:88,-1:17,8:59,-1:137,7:60,-1:16,3:89,-1:18,0:218,-1:18,4:89,-1:16,8:60,-1:136,7:60,-1:16,3:88,-1:18,0:220,-1:18,4:88,-1:16,8:60,-1:136,7:59,-1:17,3:88,-1:18,0:220,-1:18,4:88,-1:17,8:59,-1:135,7:60,-1:16,3:89,-1:18,0:220,-1:18,4:89,-1:16,8:60,-1:134,7:60,-1:16,3:88,-1:18,0:222,-1:18,4:88,-1:16,8:60,-1:134,7:59,-1:17,3:88,-1:18,0:222,-1:18,4:88,-1:17,8:59,-1:133,7:60,-1:16,3:89,-1:18,0:222,-1:18,4:89,-1:16,8:60,-1:132,7:60,-1:16,3:88,-1:19,0:222,-1:19,4:88,-1:16,8:60,-1:132,7:59,-1:17,3:88,-1:18,0:224,-1:18,4:88,-1:17,8:59,-1:131,7:60,-1:16,3:89,-1:18,0:224,-1:18,4:89,-1:16,8:60,-1:130,7:60,-1:16,3:88,-1:19,0:224,-1:19,4:88,-1:16,8:60,-1:130,7:59,-1:17,3:88,-1:18,0:226,-1:18,4:88,-1:17,8:59,-1:129,7:60,-1:16,3:89,-1:18,0:226,-1:18,4:89,-1:16,8:60,-1:128,7:60,-1:16,3:88,-1:19,0:226,-1:19,4:88,-1:16,8:60,-1:128,7:59,-1:17,3:88,-1:18,0:228,-1:18,4:88,-1:17,8:59,-1:127,7:60,-1:16,3:89,-1:18,0:228,-1:18,4:89,-1:16,8:60,-1:126,7:60,-1:16,3:88,-1:19,0:228,-1:19,4:88,-1:16,8:60,-1:126,7:59,-1:17,3:88,-1:19,0:228,-1:19,4:88,-1:17,8:59,-1:127,7:58,-1:18,3:86,-1:19,0:230,-1:19,4:86,-1:18,8:58,-1:128,7:57,-1:19,3:86,-1:19,0:230,-1:19,4:86,-1:19,8:57,-1:129,7:55,-1:21,3:84,-1:20,0:230,-1:20,4:84,-1:21,8:55,-1:132,7:51,-1:25,3:80,-1:21,0:232,-1:21,4:80,-1:25,8:51,-1:311,0:232,-1:488,0:232,-1:488,0:232,-1:487,0:234,-1:486,0:234,-1:486,0:234,-1:485,0:236,-1:484,0:236,-1:484,0:236,-1:484,0:236,-1:483,0:238,-1:482,0:238,-1:482,0:238,-1:482,0:238,-1:482,0:238,-1:309,5:52,-1:24,1:78,-1:20,0:236,-1:20,2:78,-1:24,6:52,-1:134,5:56,-1:20,1:82,-1:18,0:236,-1:18,2:82,-1:20,6:56,-1:131,5:58,-1:18,1:84,-1:18,0:234,-1:18,2:84,-1:18,6:58,-1:130,5:59,-1:17,1:85,-1:17,0:234,-1:17,2:85,-1:17,6:59,-1:129,5:60,-1:16,1:86,-1:17,0:234,-1:17,2:86,-1:16,6:60,-1:129,5:60,-1:16,1:86,-1:17,0:232,-1:17,2:86,-1:16,6:60,-1:130,5:60,-1:16,1:86,-1:17,0:232,-1:17,2:86,-1:16,6:60,-1:131,5:60,-1:16,1:86,-1:17,0:230,-1:17,2:86,-1:16,6:60,-1:132,5:60,-1:16,1:86,-1:17,0:230,-1:17,2:86,-1:16,6:60,-1:132,5:61,-1:15,1:87,-1:17,0:228,-1:17,2:87,-1:15,6:61,-1:133,5:60,-1:16,1:86,-1:17,0:228,-1:17,2:86,-1:16,6:60,-1:134,5:61,-1:15,1:86,-1:17,0:228,-1:17,2:86,-1:15,6:61,-1:135,5:60,-1:16,1:86,-1:17,0:226,-1:17,2:86,-1:16,6:60,-1:136,5:61,-1:15,1:86,-1:17,0:226,-1:17,2:86,-1:15,6:61,-1:137,5:60,-1:16,1:86,-1:17,0:224,-1:17,2:86,-1:16,6:60,-1:138,5:60,-1:16,1:86,-1:17,0:224,-1:17,2:86,-1:16,6:60,-1:139,5:60,-1:16,1:86,-1:17,0:222,-1:17,2:86,-1:16,6:60,-1:140,5:60,-1:16,1:86,-1:17,0:222,-1:17,2:86,-1:16,6:60,-1:141,5:60,-1:16,1:85,-1:17,0:222,-1:17,2:85,-1:16,6:60,-1:142,5:60,-1:16,1:86,-1:17,0:220,-1:17,2:86,-1:16,6:60,-1:143,5:60,-1:16,1:85,-1:17,0:220,-1:17,2:85,-1:16,6:60,-1:144,5:60,-1:16,1:86,-1:17,0:218,-1:17,2:86,-1:16,6:60,-1:145,5:60,-1:16,1:85,-1:17,0:218,-1:17,2:85,-1:16,6:60,-1:146,5:60,-1:16,1:86,-1:17,0:216,-1:17,2:86,-1:16,6:60,-1:147,5:60,-1:16,1:85,-1:17,0:216,-1:17,2:85,-1:16,6:60,-1:148,5:60,-1:16,1:85,-1:17,0:216,-1:17,2:85,-1:16,6:60,-1:149,5:60,-1:16,1:85,-1:17,0:214,-1:17,2:85,-1:16,6:60,-1:150,5:60,-1:16,1:85,-1:17,0:214,-1:17,2:85,-1:16,6:60,-1:151,5:60,-1:16,1:85,-1:17,0:212,-1:17,2:85,-1:16,6:60,-1:152,5:60,-1:16,1:85,-1:17,0:212,-1:17,2:85,-1:16,6:60,-1:152,5:61,-1:15,1:85,-1:17,0:212,-1:17,2:85,-1:15,6:61,-1:153,5:60,-1:16,1:85,-1:17,0:210,-1:17,2:85,-1:16,6:60,-1:154,5:61,-1:15,1:85,-1:17,0:210,-1:17,2:85,-1:15,6:61,-1:155,5:60,-1:16,1:85,-1:17,0:208,-1:17,2:85,-1:16,6:60,-1:156,5:61,-1:15,1:85,-1:17,0:208,-1:17,2:85,-1:15,6:61,-1:157,5:60,-1:16,1:84,-1:17,0:208,-1:17,2:84,-1:16,6:60,-1:158,5:60,-1:16,1:85,-1:17,0:206,-1:17,2:85,-1:16,6:60,-1:159,5:60,-1:16,1:84,-1:17,0:206,-1:17,2:84,-1:16,6:60,-1:160,5:60,-1:16,1:85,-1:17,0:204,-1:17,2:85,-1:16,6:60,-1:161,5:60,-1:16,1:84,-1:17,0:204,-1:17,2:84,-1:16,6:60,-1:162,5:60,-1:16,1:84,-1:17,0:204,-1:17,2:84,-1:16,6:60,-1:163,5:60,-1:16,1:84,-1:17,0:202,-1:17,2:84,-1:16,6:60,-1:164,5:60,-1:16,1:84,-1:17,0:202,-1:17,2:84,-1:16,6:60,-1:165,5:60,-1:16,1:84,-1:17,0:200,-1:17,2:84,-1:16,6:60,-1:166,5:60,-1:16,1:84,-1:17,0:200,-1:17,2:84,-1:16,6:60,-1:167,5:60,-1:16,1:83,-1:17,0:200,-1:17,2:83,-1:16,6:60,-1:168,5:60,-1:16,1:84,-1:17,0:198,-1:17,2:84,-1:16,6:60,-1:169,5:60,-1:16,1:83,-1:17,0:198,-1:17,2:83,-1:16,6:60,-1:170,5:60,-1:16,1:84,-1:17,0:196,-1:17,2:84,-1:16,6:60,-1:170,5:61,-1:15,1:84,-1:17,0:196,-1:17,2:84,-1:15,6:61,-1:171,5:60,-1:16,1:83,-1:17,0:196,-1:17,2:83,-1:16,6:60,-1:172,5:61,-1:15,1:84,-1:17,0:194,-1:17,2:84,-1:15,6:61,-1:173,5:60,-1:16,1:83,-1:17,0:194,-1:17,2:83,-1:16,6:60,-1:174,5:61,-1:15,1:83,-1:17,0:194,-1:17,2:83,-1:15,6:61,-1:175,5:60,-1:16,1:83,-1:17,0:192,-1:17,2:83,-1:16,6:60,-1:176,5:60,-1:16,1:83,-1:17,0:192,-1:17,2:83,-1:16,6:60,-1:177,5:60,-1:16,1:83,-1:17,0:190,-1:17,2:83,-1:16,6:60,-1:178,5:60,-1:16,1:83,-1:17,0:190,-1:17,2:83,-1:16,6:60,-1:179,5:60,-1:16,1:83,-1:17,0:188,-1:17,2:83,-1:16,6:60,-1:180,5:60,-1:16,1:83,-1:17,0:188,-1:17,2:83,-1:16,6:60,-1:181,5:60,-1:16,1:83,-1:17,0:186,-1:17,2:83,-1:16,6:60,-1:182,5:60,-1:16,1:84,-1:17,0:184,-1:17,2:84,-1:16,6:60,-1:183,5:60,-1:16,1:83,-1:17,0:184,-1:17,2:83,-1:16,6:60,-1:184,5:60,-1:16,1:84,-1:17,0:182,-1:17,2:84,-1:16,6:60,-1:185,5:60,-1:16,1:83,-1:17,0:182,-1:17,2:83,-1:16,6:60,-1:186,5:60,-1:16,1:84,-1:17,0:180,-1:17,2:84,-1:16,6:60,-1:187,5:60,-1:16,1:83,-1:17,0:180,-1:17,2:83,-1:16,6:60,-1:188,5:60,-1:16,1:84,-1:17,0:178,-1:17,2:84,-1:16,6:60,-1:188,5:61,-1:15,1:84,-1:17,0:178,-1:17,2:84,-1:15,6:61,-1:189,5:60,-1:16,1:83,-1:17,0:178,-1:17,2:83,-1:16,6:60,-1:190,5:61,-1:15,1:84,-1:17,0:176,-1:17,2:84,-1:15,6:61,-1:191,5:60,-1:16,1:84,-1:17,0:174,-1:17,2:84,-1:16,6:60,-1:192,5:61,-1:15,1:84,-1:17,0:174,-1:17,2:84,-1:15,6:61,-1:193,5:60,-1:16,1:84,-1:17,0:172,-1:17,2:84,-1:16,6:60,-1:194,5:61,-1:15,1:85,-1:17,0:170,-1:17,2:85,-1:15,6:61,-1:195,5:60,-1:16,1:85,-1:17,0:168,-1:17,2:85,-1:16,6:60,-1:196,5:60,-1:16,1:86,-1:17,0:166,-1:17,2:86,-1:16,6:60,-1:197,5:60,-1:16,1:86,-1:17,0:164,-1:17,2:86,-1:16,6:60,-1:198,5:60,-1:16,1:87,-1:17,0:162,-1:17,2:87,-1:16,6:60,-1:199,5:60,-1:16,1:87,-1:19,0:156,-1:19,2:87,-1:16,6:60,-1:200,5:60,-1:16,1:88,-1:21,0:150,-1:21,2:88,-1:16,6:60,-1:201,5:60,-1:16,1:88,-1:24,0:142,-1:24,2:88,-1:16,6:60,-1:202,5:60,-1:16,1:89,-1:188,2:89,-1:16,6:60,-1:203,5:60,-1:16,1:88,-1:188,2:88,-1:16,6:60,-1:204,5:60,-1:16,1:89,-1:186,2:89,-1:16,6:60,-1:205,5:60,-1:16,1:88,-1:186,2:88,-1:16,6:60,-1:206,5:60,-1:16,1:89,-1:184,2:89,-1:16,6:60,-1:207,5:60,-1:16,1:88,-1:184,2:88,-1:16,6:60,-1:208,5:60,-1:16,1:89,-1:182,2:89,-1:16,6:60,-1:208,5:61,-1:15,1:89,-1:182,2:89,-1:15,6:61,-1:209,5:60,-1:16,1:89,-1:180,2:89,-1:16,6:60,-1:210,5:61,-1:15,1:89,-1:180,2:89,-1:15,6:61,-1:211,5:60,-1:16,1:89,-1:178,2:89,-1:16,6:60,-1:212,5:61,-1:15,1:89,-1:178,2:89,-1:15,6:61,-1:213,5:60,-1:16,1:89,-1:176,2:89,-1:16,6:60,-1:214,5:60,-1:16,1:88,-1:178,2:88,-1:16,6:60,-1:215,5:60,-1:16,1:87,-1:178,2:87,-1:16,6:60,-1:216,5:60,-1:16,1:86,-1:180,2:86,-1:16,6:60,-1:217,5:60,-1:16,1:83,-1:184,2:83,-1:16,6:60,-1:218,5:60,-1:16,1:80,-1:190,2:80,-1:16,6:60,-1:219,5:60,-1:16,1:70,-1:208,2:70,-1:16,6:60,-1:220,5:60,-1:16,1:60,-1:228,2:60,-1:16,6:60,-1:221,5:60,-1:16,1:50,-1:246,2:50,-1:16,6:60,-1:222,5:60,-1:16,1:40,-1:266,2:40,-1:16,6:60,-1:223,5:60,-1:16,1:30,-1:284,2:30,-1:16,6:60,-1:224,5:60,-1:17,1:19,-1:304,2:19,-1:17,6:60,-1:225,5:58,-1:20,1:8,-1:322,2:8,-1:20,6:58,-1:226,5:58,-1:378,6:58,-1:226,5:57,-1:380,6:57,-1:227,5:54,-1:384,6:54,-1:228,5:47,-1:398,6:47,-1:229,5:36,-1:418,6:36,-1:230,5:27,-1:436,6:27,-1:231,5:16,-1:456,6:16,-1:234,5:4,-1:476,6:4,-1:13078", "panes": [{ "cx": 200, "cy": 149, "area": 40688 }, { "cx": 44, "cy": 218, "area": 8791 }, { "cx": 355, "cy": 218, "area": 8791 }, { "cx": 37, "cy": 101, "area": 8810 }, { "cx": 362, "cy": 101, "area": 8810 }, { "cx": -42, "cy": 223, "area": 6718 }, { "cx": 441, "cy": 223, "area": 6718 }, { "cx": -47, "cy": 84, "area": 8048 }, { "cx": 446, "cy": 84, "area": 8048 }] } }, "cockpit4": { "rle": "-1:2026,1:55,-1:238,2:55,-1:49,1:61,-1:232,2:61,-1:43,1:65,-1:230,2:65,-1:38,1:68,-1:228,2:68,-1:33,1:72,-1:226,2:72,-1:28,1:74,-1:226,2:74,-1:24,1:76,-1:226,2:76,-1:19,1:80,-1:224,2:80,-1:11,1:85,-1:224,2:85,-1:3,1:88,-1:224,2:88,1:88,-1:224,2:88,1:88,-1:224,2:88,1:88,-1:224,2:88,1:88,-1:224,2:88,1:88,-1:224,2:88,1:88,-1:224,2:88,1:88,-1:224,2:88,1:87,-1:226,2:87,1:87,-1:226,2:87,1:87,-1:226,2:87,1:86,-1:228,2:86,1:85,-1:230,2:85,1:84,-1:232,2:84,1:83,-1:234,2:83,-1:1,1:79,-1:240,2:79,-1:4,1:75,-1:244,2:75,-1:8,1:71,-1:248,2:71,-1:12,1:66,-1:254,2:66,-1:16,1:62,-1:258,2:62,-1:20,1:57,-1:264,2:57,-1:24,1:53,-1:268,2:53,-1:28,1:48,-1:274,2:48,-1:31,1:44,-1:280,2:44,-1:34,1:39,-1:286,2:39,-1:38,1:34,-1:91,0:110,-1:91,2:34,-1:42,1:30,-1:90,0:116,-1:90,2:30,-1:46,1:25,-1:51,0:200,-1:51,2:25,-1:50,1:20,-1:52,0:204,-1:52,2:20,-1:54,1:11,-1:58,0:206,-1:58,2:11,-1:28,3:1,-1:30,1:4,-1:60,0:210,-1:60,2:4,-1:30,4:1,3:2,-1:92,0:212,-1:92,4:2,3:3,-1:88,0:218,-1:88,4:3,3:4,-1:85,0:222,-1:85,4:4,3:4,-1:82,0:228,-1:82,4:4,3:4,-1:80,0:232,-1:80,4:4,3:5,-1:77,0:236,-1:77,4:5,3:4,-1:75,0:242,-1:75,4:4,3:4,-1:73,0:246,-1:73,4:4,3:4,-1:70,0:252,-1:70,4:4,3:3,-1:69,0:256,-1:69,4:3,3:2,-1:67,0:262,-1:67,4:2,3:1,-1:65,0:268,-1:65,4:1,-1:63,0:274,-1:123,0:280,-1:118,0:284,-1:113,0:290,-1:107,0:296,-1:97,0:310,-1:86,0:318,-1:80,0:322,-1:77,0:324,-1:74,0:328,-1:70,0:332,-1:65,0:338,-1:58,0:346,-1:50,0:354,-1:41,0:364,-1:33,0:370,-1:27,0:376,-1:21,0:382,-1:16,0:386,-1:12,0:390,-1:9,0:392,-1:8,0:392,-1:7,0:394,-1:6,0:394,-1:6,0:394,-1:6,0:394,-1:6,0:394,-1:6,0:394,-1:7,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:7,0:394,-1:6,0:394,-1:6,0:394,-1:7,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:8,0:392,-1:9,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:10,0:390,-1:11,0:388,-1:12,0:388,-1:12,0:388,-1:13,0:386,-1:14,0:386,-1:15,0:384,-1:16,0:384,-1:16,0:384,-1:16,0:384,-1:16,0:384,-1:17,0:382,-1:18,0:382,-1:20,0:378,-1:24,0:374,-1:29,0:368,-1:34,0:364,-1:40,0:356,-1:46,0:352,-1:50,0:348,-1:54,0:344,-1:59,0:338,-1:66,0:330,-1:73,0:324,-1:78,0:320,-1:83,0:314,-1:88,0:310,-1:92,0:306,-1:149,0:196,-1:213,0:178,-1:226,0:170,-1:232,0:166,-1:247,0:140,-1:262,0:136,-1:266,0:132,-1:270,0:16,-1:96,0:16,-1:24136", "panes": [{ "cx": 200, "cy": 141, "area": 71592 }, { "cx": 43, "cy": 22, "area": 2657 }, { "cx": 356, "cy": 22, "area": 2657 }, { "cx": 1, "cy": 50, "area": 41 }, { "cx": 398, "cy": 50, "area": 41 }], "wide": { "rle": "-1:3678,5:5,-1:103,1:55,-1:238,2:55,-1:103,6:5,-1:153,5:11,-1:97,1:61,-1:232,2:61,-1:97,6:11,-1:149,5:14,-1:92,1:65,-1:230,2:65,-1:92,6:14,-1:147,5:17,-1:88,1:68,-1:228,2:68,-1:88,6:17,-1:145,5:20,-1:83,1:72,-1:226,2:72,-1:83,6:20,-1:143,5:23,-1:79,1:74,-1:226,2:74,-1:79,6:23,-1:141,5:26,-1:75,1:76,-1:226,2:76,-1:75,6:26,-1:140,5:28,-1:70,1:80,-1:224,2:80,-1:70,6:28,-1:139,5:31,-1:63,1:85,-1:224,2:85,-1:63,6:31,-1:137,5:34,-1:58,1:88,-1:224,2:88,-1:58,6:34,-1:136,5:36,-1:53,1:91,-1:224,2:91,-1:53,6:36,-1:135,5:39,-1:50,1:92,-1:224,2:92,-1:50,6:39,-1:133,5:41,-1:48,1:93,-1:224,2:93,-1:48,6:41,-1:132,5:42,-1:46,1:94,-1:224,2:94,-1:46,6:42,-1:131,5:44,-1:45,1:94,-1:224,2:94,-1:45,6:44,-1:130,5:45,-1:44,1:94,-1:224,2:94,-1:44,6:45,-1:129,5:46,-1:43,1:95,-1:224,2:95,-1:43,6:46,-1:128,5:46,-1:44,1:93,-1:226,2:93,-1:44,6:46,-1:127,5:48,-1:43,1:93,-1:226,2:93,-1:43,6:48,-1:125,5:48,-1:44,1:93,-1:226,2:93,-1:44,6:48,-1:124,5:48,-1:45,1:91,-1:228,2:91,-1:45,6:48,-1:123,5:49,-1:46,1:89,-1:230,2:89,-1:46,6:49,-1:122,5:48,-1:48,1:87,-1:232,2:87,-1:48,6:48,-1:121,5:48,-1:51,1:84,-1:234,2:84,-1:51,6:48,-1:120,5:47,-1:54,1:79,-1:240,2:79,-1:54,6:47,-1:119,5:47,-1:23,3:3,-1:31,1:75,-1:244,2:75,-1:31,4:3,-1:23,6:47,-1:118,5:46,-1:21,3:9,-1:30,1:71,-1:248,2:71,-1:30,4:9,-1:21,6:46,-1:118,5:46,-1:20,3:12,-1:30,1:66,-1:254,2:66,-1:30,4:12,-1:20,6:46,-1:117,5:46,-1:20,3:15,-1:30,1:62,-1:258,2:62,-1:30,4:15,-1:20,6:46,-1:116,5:45,-1:20,3:18,-1:30,1:57,-1:264,2:57,-1:30,4:18,-1:20,6:45,-1:115,5:45,-1:20,3:21,-1:30,1:53,-1:268,2:53,-1:30,4:21,-1:20,6:45,-1:114,5:45,-1:19,3:24,-1:30,1:48,-1:274,2:48,-1:30,4:24,-1:19,6:45,-1:113,5:45,-1:19,3:27,-1:29,1:44,-1:280,2:44,-1:29,4:27,-1:19,6:45,-1:112,5:44,-1:19,3:30,-1:29,1:39,-1:286,2:39,-1:29,4:30,-1:19,6:44,-1:112,5:44,-1:18,3:33,-1:29,1:34,-1:91,0:110,-1:91,2:34,-1:29,4:33,-1:18,6:44,-1:111,5:44,-1:18,3:36,-1:29,1:30,-1:90,0:116,-1:90,2:30,-1:29,4:36,-1:18,6:44,-1:110,5:44,-1:18,3:38,-1:29,1:25,-1:51,0:200,-1:51,2:25,-1:29,4:38,-1:18,6:44,-1:110,5:43,-1:18,3:41,-1:29,1:20,-1:52,0:204,-1:52,2:20,-1:29,4:41,-1:18,6:43,-1:109,5:44,-1:17,3:44,-1:29,1:11,-1:58,0:206,-1:58,2:11,-1:29,4:44,-1:17,6:44,-1:108,5:43,-1:17,3:47,-1:30,1:4,-1:60,0:210,-1:60,2:4,-1:30,4:47,-1:17,6:43,-1:108,5:43,-1:17,3:48,-1:92,0:212,-1:92,4:48,-1:17,6:43,-1:107,5:43,-1:17,3:50,-1:88,0:218,-1:88,4:50,-1:17,6:43,-1:106,5:43,-1:17,3:51,-1:85,0:222,-1:85,4:51,-1:17,6:43,-1:106,5:42,-1:17,3:52,-1:82,0:228,-1:82,4:52,-1:17,6:42,-1:105,5:43,-1:16,3:53,-1:80,0:232,-1:80,4:53,-1:16,6:43,-1:104,5:42,-1:17,3:54,-1:77,0:236,-1:77,4:54,-1:17,6:42,-1:104,5:42,-1:16,3:54,-1:75,0:242,-1:75,4:54,-1:16,6:42,-1:104,5:42,-1:16,3:54,-1:73,0:246,-1:73,4:54,-1:16,6:42,-1:103,5:42,-1:16,3:55,-1:70,0:252,-1:70,4:55,-1:16,6:42,-1:102,5:42,-1:16,3:54,-1:69,0:256,-1:69,4:54,-1:16,6:42,-1:102,5:41,-1:17,3:53,-1:67,0:262,-1:67,4:53,-1:17,6:41,-1:102,5:41,-1:16,3:53,-1:65,0:268,-1:65,4:53,-1:16,6:41,-1:102,5:41,-1:16,3:51,-1:64,0:274,-1:64,4:51,-1:16,6:41,-1:101,5:42,-1:15,3:50,-1:63,0:280,-1:63,4:50,-1:15,6:42,-1:100,5:41,-1:16,3:48,-1:63,0:284,-1:63,4:48,-1:16,6:41,-1:100,5:41,-1:16,3:47,-1:61,0:290,-1:61,4:47,-1:16,6:41,-1:100,5:41,-1:15,3:46,-1:60,0:296,-1:60,4:46,-1:15,6:41,-1:100,5:40,-1:16,3:45,-1:54,0:310,-1:54,4:45,-1:16,6:40,-1:100,5:40,-1:16,3:44,-1:51,0:318,-1:51,4:44,-1:16,6:40,-1:99,5:41,-1:15,3:44,-1:50,0:322,-1:50,4:44,-1:15,6:41,-1:98,5:41,-1:15,3:44,-1:49,0:324,-1:49,4:44,-1:15,6:41,-1:98,5:41,-1:15,3:43,-1:48,0:328,-1:48,4:43,-1:15,6:41,-1:98,5:40,-1:16,3:42,-1:47,0:332,-1:47,4:42,-1:16,6:40,-1:98,5:40,-1:16,3:42,-1:44,0:338,-1:44,4:42,-1:16,6:40,-1:98,5:40,-1:15,3:42,-1:41,0:346,-1:41,4:42,-1:15,6:40,-1:98,5:40,-1:15,3:42,-1:37,0:354,-1:37,4:42,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:33,0:364,-1:33,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:30,0:370,-1:30,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:28,0:376,-1:28,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:25,0:382,-1:25,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:23,0:386,-1:23,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:21,0:390,-1:21,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:16,3:40,-1:19,0:392,-1:19,4:40,-1:16,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:19,0:394,-1:19,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:40,-1:20,0:392,-1:20,4:40,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:15,3:41,-1:19,0:392,-1:19,4:41,-1:15,6:40,-1:98,5:40,-1:16,3:40,-1:19,0:392,-1:19,4:40,-1:16,6:40,-1:98,5:40,-1:16,3:40,-1:19,0:392,-1:19,4:40,-1:16,6:40,-1:98,5:41,-1:15,3:40,-1:19,0:392,-1:19,4:40,-1:15,6:41,-1:98,5:41,-1:15,3:40,-1:19,0:392,-1:19,4:40,-1:15,6:41,-1:98,5:41,-1:15,3:40,-1:19,0:392,-1:19,4:40,-1:15,6:41,-1:99,5:39,-1:17,3:38,-1:20,0:392,-1:20,4:38,-1:17,6:39,-1:100,5:39,-1:17,3:38,-1:20,0:392,-1:20,4:38,-1:17,6:39,-1:100,5:39,-1:17,3:38,-1:20,0:392,-1:20,4:38,-1:17,6:39,-1:101,5:37,-1:19,3:36,-1:21,0:392,-1:21,4:36,-1:19,6:37,-1:103,5:35,-1:21,3:34,-1:22,0:392,-1:22,4:34,-1:21,6:35,-1:105,5:33,-1:23,3:32,-1:23,0:392,-1:23,4:32,-1:23,6:33,-1:109,5:27,-1:29,3:26,-1:26,0:392,-1:26,4:26,-1:29,6:27,-1:220,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:328,0:392,-1:221,9:26,-1:29,7:26,-1:26,0:392,-1:26,8:26,-1:29,10:26,-1:111,9:32,-1:23,7:32,-1:23,0:392,-1:23,8:32,-1:23,10:32,-1:107,9:34,-1:21,7:34,-1:22,0:392,-1:22,8:34,-1:21,10:34,-1:105,9:36,-1:19,7:36,-1:21,0:392,-1:21,8:36,-1:19,10:36,-1:103,9:38,-1:17,7:38,-1:20,0:392,-1:20,8:38,-1:17,10:38,-1:102,9:38,-1:17,7:38,-1:20,0:392,-1:20,8:38,-1:17,10:38,-1:102,9:38,-1:17,7:38,-1:20,0:392,-1:20,8:38,-1:17,10:38,-1:101,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:19,0:392,-1:19,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:20,0:390,-1:20,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:20,0:390,-1:20,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:20,0:390,-1:20,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:20,0:390,-1:20,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:20,0:390,-1:20,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:40,-1:20,0:390,-1:20,8:40,-1:15,10:40,-1:100,9:40,-1:15,7:41,-1:19,0:390,-1:19,8:41,-1:15,10:40,-1:100,9:40,-1:15,7:41,-1:19,0:390,-1:19,8:41,-1:15,10:40,-1:100,9:40,-1:15,7:41,-1:19,0:390,-1:19,8:41,-1:15,10:40,-1:100,9:40,-1:15,7:41,-1:19,0:390,-1:19,8:41,-1:15,10:40,-1:100,9:40,-1:16,7:40,-1:19,0:390,-1:19,8:40,-1:16,10:40,-1:100,9:40,-1:16,7:40,-1:19,0:390,-1:19,8:40,-1:16,10:40,-1:100,9:41,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:41,-1:100,9:41,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:41,-1:100,9:41,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:41,-1:101,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:19,0:390,-1:19,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:20,0:388,-1:20,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:20,0:388,-1:20,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:20,0:388,-1:20,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:21,0:386,-1:21,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:21,0:386,-1:21,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:40,-1:22,0:384,-1:22,8:40,-1:15,10:40,-1:102,9:40,-1:15,7:41,-1:21,0:384,-1:21,8:41,-1:15,10:40,-1:102,9:40,-1:15,7:41,-1:21,0:384,-1:21,8:41,-1:15,10:40,-1:102,9:40,-1:15,7:41,-1:21,0:384,-1:21,8:41,-1:15,10:40,-1:102,9:40,-1:15,7:42,-1:20,0:384,-1:20,8:42,-1:15,10:40,-1:102,9:40,-1:16,7:41,-1:21,0:382,-1:21,8:41,-1:16,10:40,-1:102,9:40,-1:16,7:41,-1:21,0:382,-1:21,8:41,-1:16,10:40,-1:102,9:41,-1:15,7:42,-1:22,0:378,-1:22,8:42,-1:15,10:41,-1:103,9:39,-1:17,7:40,-1:25,0:374,-1:25,8:40,-1:17,10:39,-1:104,9:39,-1:17,7:40,-1:28,0:368,-1:28,8:40,-1:17,10:39,-1:104,9:39,-1:17,7:40,-1:30,0:364,-1:30,8:40,-1:17,10:39,-1:105,9:37,-1:19,7:38,-1:35,0:356,-1:35,8:38,-1:19,10:37,-1:107,9:35,-1:21,7:36,-1:38,0:352,-1:38,8:36,-1:21,10:35,-1:109,9:33,-1:23,7:34,-1:41,0:348,-1:41,8:34,-1:23,10:33,-1:113,9:27,-1:29,7:28,-1:46,0:344,-1:46,8:28,-1:29,10:27,-1:249,0:338,-1:386,0:330,-1:393,0:324,-1:398,0:320,-1:403,0:314,-1:408,0:310,-1:412,0:306,-1:469,0:196,-1:533,0:178,-1:546,0:170,-1:552,0:166,-1:567,0:140,-1:582,0:136,-1:586,0:132,-1:590,0:16,-1:96,0:16,-1:43496", "panes": [{ "cx": 200, "cy": 141, "area": 71592 }, { "cx": 42, "cy": 22, "area": 2725 }, { "cx": 357, "cy": 22, "area": 2725 }, { "cx": -33, "cy": 81, "area": 4035 }, { "cx": 432, "cy": 81, "area": 4035 }, { "cx": -87, "cy": 68, "area": 5002 }, { "cx": 486, "cy": 68, "area": 5002 }, { "cx": -35, "cy": 185, "area": 3151 }, { "cx": 434, "cy": 185, "area": 3151 }, { "cx": -90, "cy": 185, "area": 3135 }, { "cx": 489, "cy": 185, "area": 3135 }] } }, "cockpit5": { "rle": "-1:4013,4:61,-1:253,3:61,-1:23,4:65,-1:249,3:65,-1:21,4:65,-1:249,3:65,-1:20,4:67,-1:247,3:67,-1:19,4:67,-1:247,3:67,-1:19,4:66,-1:249,3:66,-1:19,4:66,-1:249,3:66,-1:19,4:66,-1:249,3:66,-1:19,4:66,-1:249,3:66,-1:19,4:66,-1:249,3:66,-1:19,4:66,-1:249,3:66,-1:19,4:66,-1:249,3:66,-1:19,4:66,-1:249,3:66,-1:19,4:66,-1:249,3:66,-1:19,4:65,-1:251,3:65,-1:19,4:65,-1:251,3:65,-1:19,4:65,-1:251,3:65,-1:19,4:65,-1:251,3:65,-1:19,4:65,-1:251,3:65,-1:19,4:65,-1:251,3:65,-1:19,4:65,-1:251,3:65,-1:19,4:65,-1:251,3:65,-1:19,4:65,-1:251,3:65,-1:19,4:64,-1:253,3:64,-1:19,4:64,-1:253,3:64,-1:19,4:64,-1:253,3:64,-1:19,4:64,-1:253,3:64,-1:19,4:64,-1:253,3:64,-1:19,4:64,-1:253,3:64,-1:19,4:64,-1:253,3:64,-1:19,4:64,-1:25,0:203,-1:25,3:64,-1:19,4:64,-1:23,0:207,-1:23,3:64,-1:19,4:63,-1:24,0:207,-1:24,3:63,-1:19,4:63,-1:23,0:209,-1:23,3:63,-1:19,4:63,-1:23,0:209,-1:23,3:63,-1:19,4:63,-1:23,0:209,-1:23,3:63,-1:19,4:63,-1:22,0:211,-1:22,3:63,-1:19,4:63,-1:22,0:211,-1:22,3:63,-1:19,4:63,-1:22,0:211,-1:22,3:63,-1:19,4:63,-1:22,0:211,-1:22,3:63,-1:19,4:63,-1:22,0:211,-1:22,3:63,-1:19,4:62,-1:23,0:211,-1:23,3:62,-1:19,4:62,-1:23,0:211,-1:23,3:62,-1:19,4:62,-1:23,0:211,-1:23,3:62,-1:19,4:62,-1:23,0:211,-1:23,3:62,-1:19,4:62,-1:23,0:211,-1:23,3:62,-1:19,4:62,-1:23,0:211,-1:23,3:62,-1:19,4:62,-1:22,0:213,-1:22,3:62,-1:19,4:62,-1:22,0:213,-1:22,3:62,-1:19,4:62,-1:22,0:213,-1:22,3:62,-1:19,4:61,-1:23,0:213,-1:23,3:61,-1:19,4:61,-1:23,0:213,-1:23,3:61,-1:19,4:60,-1:24,0:213,-1:24,3:60,-1:19,4:60,-1:24,0:213,-1:24,3:60,-1:19,4:59,-1:25,0:213,-1:25,3:59,-1:19,4:57,-1:27,0:213,-1:27,3:57,-1:19,4:52,-1:32,0:213,-1:32,3:52,-1:19,4:48,-1:35,0:215,-1:35,3:48,-1:19,4:44,-1:39,0:215,-1:39,3:44,-1:19,4:40,-1:43,0:215,-1:43,3:40,-1:19,4:35,-1:48,0:215,-1:48,3:35,-1:19,4:31,-1:52,0:215,-1:52,3:31,-1:19,4:27,-1:56,0:215,-1:56,3:27,-1:19,4:22,-1:61,0:215,-1:61,3:22,-1:19,4:18,-1:65,0:215,-1:65,3:18,-1:20,4:13,-1:69,0:215,-1:69,3:13,-1:21,4:9,-1:73,0:215,-1:73,3:9,-1:23,4:2,-1:78,0:215,-1:78,3:2,-1:104,0:217,-1:183,0:217,-1:183,0:217,-1:183,0:217,-1:183,0:217,-1:183,0:217,-1:183,0:217,-1:183,0:217,-1:183,0:217,-1:183,0:217,-1:183,0:217,-1:182,0:219,-1:181,0:219,-1:154,1:2,-1:25,0:219,-1:25,2:2,-1:122,1:9,-1:23,0:219,-1:23,2:9,-1:113,1:13,-1:23,0:219,-1:23,2:13,-1:104,1:19,-1:22,0:219,-1:22,2:19,-1:95,1:23,-1:22,0:219,-1:22,2:23,-1:86,1:28,-1:22,0:219,-1:22,2:28,-1:77,1:32,-1:22,0:219,-1:22,2:32,-1:69,1:36,-1:22,0:219,-1:22,2:36,-1:60,1:41,-1:22,0:219,-1:22,2:41,-1:51,1:45,-1:21,0:221,-1:21,2:45,-1:42,1:50,-1:21,0:221,-1:21,2:50,-1:33,1:54,-1:21,0:221,-1:21,2:54,-1:24,1:59,-1:21,0:221,-1:21,2:59,-1:17,1:61,-1:21,0:221,-1:21,2:61,-1:14,1:61,-1:22,0:221,-1:22,2:61,-1:13,1:61,-1:22,0:221,-1:22,2:61,-1:12,1:62,-1:22,0:221,-1:22,2:62,-1:11,1:62,-1:22,0:221,-1:22,2:62,-1:11,1:62,-1:22,0:221,-1:22,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:21,0:223,-1:21,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:20,0:225,-1:20,2:62,-1:11,1:62,-1:19,0:227,-1:19,2:62,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:20,0:227,-1:20,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:19,0:229,-1:19,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:61,-1:18,0:231,-1:18,2:61,-1:11,1:60,-1:19,0:231,-1:19,2:60,-1:11,1:60,-1:19,0:231,-1:19,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:18,0:233,-1:18,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:17,0:235,-1:17,2:60,-1:11,1:60,-1:16,0:237,-1:16,2:60,-1:11,1:60,-1:16,0:237,-1:16,2:60,-1:11,1:60,-1:16,0:237,-1:16,2:60,-1:11,1:60,-1:16,0:237,-1:16,2:60,-1:11,1:59,-1:17,0:237,-1:17,2:59,-1:11,1:59,-1:17,0:237,-1:17,2:59,-1:11,1:59,-1:17,0:237,-1:17,2:59,-1:11,1:59,-1:17,0:237,-1:17,2:59,-1:11,1:59,-1:17,0:237,-1:17,2:59,-1:11,1:59,-1:17,0:237,-1:17,2:59,-1:11,1:59,-1:16,0:239,-1:16,2:59,-1:11,1:59,-1:16,0:239,-1:16,2:59,-1:11,1:59,-1:16,0:239,-1:16,2:59,-1:11,1:59,-1:16,0:239,-1:16,2:59,-1:11,1:59,-1:16,0:239,-1:16,2:59,-1:11,1:59,-1:16,0:239,-1:16,2:59,-1:11,1:58,-1:17,0:239,-1:17,2:58,-1:12,1:57,-1:17,0:239,-1:17,2:57,-1:13,1:55,-1:19,0:239,-1:19,2:55,-1:15,1:27,-1:45,0:239,-1:45,2:27,-1:89,0:239,-1:160,0:241,-1:159,0:241,-1:159,0:241,-1:160,0:239,-1:161,0:239,-1:163,0:235,-1:34882", "panes": [{ "cx": 200, "cy": 128, "area": 38905 }, { "cx": 37, "cy": 150, "area": 6560 }, { "cx": 363, "cy": 150, "area": 6560 }, { "cx": 360, "cy": 40, "area": 3904 }, { "cx": 40, "cy": 40, "area": 3904 }], "wide": { "rle": "-1:7290,7:53,-1:30,4:61,-1:253,3:61,-1:29,8:53,-1:178,7:57,-1:26,4:65,-1:249,3:65,-1:25,8:57,-1:175,7:59,-1:25,4:65,-1:249,3:65,-1:24,8:59,-1:174,7:59,-1:24,4:67,-1:247,3:67,-1:23,8:59,-1:173,7:61,-1:23,4:67,-1:247,3:67,-1:22,8:61,-1:172,7:61,-1:23,4:66,-1:249,3:66,-1:22,8:61,-1:172,7:61,-1:23,4:66,-1:249,3:66,-1:22,8:61,-1:172,7:61,-1:23,4:66,-1:249,3:66,-1:22,8:61,-1:172,7:61,-1:23,4:66,-1:249,3:66,-1:22,8:61,-1:172,7:61,-1:23,4:66,-1:249,3:66,-1:22,8:61,-1:172,7:61,-1:23,4:66,-1:249,3:66,-1:22,8:61,-1:173,7:60,-1:23,4:66,-1:249,3:66,-1:22,8:60,-1:174,7:60,-1:23,4:66,-1:249,3:66,-1:22,8:60,-1:174,7:60,-1:23,4:66,-1:249,3:66,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:65,-1:251,3:65,-1:22,8:60,-1:174,7:60,-1:23,4:64,-1:253,3:64,-1:22,8:60,-1:174,7:60,-1:23,4:64,-1:253,3:64,-1:22,8:60,-1:174,7:60,-1:23,4:64,-1:253,3:64,-1:22,8:60,-1:174,7:60,-1:23,4:64,-1:253,3:64,-1:22,8:60,-1:174,7:60,-1:23,4:64,-1:253,3:64,-1:22,8:60,-1:174,7:60,-1:23,4:64,-1:253,3:64,-1:22,8:60,-1:174,7:60,-1:23,4:64,-1:253,3:64,-1:22,8:60,-1:174,7:60,-1:23,4:64,-1:25,0:203,-1:25,3:64,-1:22,8:60,-1:175,7:59,-1:23,4:64,-1:23,0:207,-1:23,3:64,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:24,0:207,-1:24,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:23,0:209,-1:23,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:23,0:209,-1:23,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:23,0:209,-1:23,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:22,0:211,-1:22,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:22,0:211,-1:22,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:22,0:211,-1:22,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:22,0:211,-1:22,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:63,-1:22,0:211,-1:22,3:63,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:23,0:211,-1:23,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:23,0:211,-1:23,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:23,0:211,-1:23,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:23,0:211,-1:23,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:23,0:211,-1:23,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:23,0:211,-1:23,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:22,0:213,-1:22,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:22,0:213,-1:22,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:62,-1:22,0:213,-1:22,3:62,-1:22,8:59,-1:176,7:59,-1:23,4:61,-1:23,0:213,-1:23,3:61,-1:22,8:59,-1:176,7:59,-1:23,4:61,-1:23,0:213,-1:23,3:61,-1:22,8:59,-1:177,7:58,-1:23,4:60,-1:24,0:213,-1:24,3:60,-1:22,8:58,-1:178,7:58,-1:23,4:60,-1:24,0:213,-1:24,3:60,-1:22,8:58,-1:178,7:58,-1:23,4:59,-1:25,0:213,-1:25,3:59,-1:22,8:58,-1:178,7:58,-1:23,4:57,-1:27,0:213,-1:27,3:57,-1:22,8:58,-1:178,7:58,-1:23,4:52,-1:32,0:213,-1:32,3:52,-1:22,8:58,-1:178,7:58,-1:23,4:48,-1:35,0:215,-1:35,3:48,-1:22,8:58,-1:178,7:58,-1:23,4:44,-1:39,0:215,-1:39,3:44,-1:22,8:58,-1:178,7:58,-1:23,4:40,-1:43,0:215,-1:43,3:40,-1:22,8:58,-1:178,7:58,-1:23,4:35,-1:48,0:215,-1:48,3:35,-1:22,8:58,-1:178,7:58,-1:23,4:31,-1:52,0:215,-1:52,3:31,-1:22,8:58,-1:178,7:58,-1:23,4:27,-1:56,0:215,-1:56,3:27,-1:22,8:58,-1:178,7:58,-1:23,4:22,-1:61,0:215,-1:61,3:22,-1:22,8:58,-1:178,7:58,-1:23,4:18,-1:65,0:215,-1:65,3:18,-1:22,8:58,-1:178,7:58,-1:24,4:13,-1:69,0:215,-1:69,3:13,-1:23,8:58,-1:178,7:58,-1:24,4:9,-1:73,0:215,-1:73,3:9,-1:23,8:58,-1:178,7:57,-1:27,4:2,-1:78,0:215,-1:78,3:2,-1:26,8:57,-1:178,7:57,-1:106,0:217,-1:105,8:57,-1:178,7:56,-1:107,0:217,-1:106,8:56,-1:178,7:55,-1:108,0:217,-1:107,8:55,-1:178,7:53,-1:110,0:217,-1:109,8:53,-1:179,7:48,-1:114,0:217,-1:113,8:48,-1:180,7:43,-1:119,0:217,-1:118,8:43,-1:180,7:38,-1:124,0:217,-1:123,8:38,-1:180,7:34,-1:128,0:217,-1:127,8:34,-1:180,7:29,-1:133,0:217,-1:132,8:29,-1:180,7:24,-1:138,0:217,-1:137,8:24,-1:181,7:19,-1:142,0:217,-1:141,8:19,-1:182,7:14,-1:146,0:219,-1:145,8:14,-1:183,7:8,-1:151,0:219,-1:150,8:8,-1:186,7:2,-1:128,1:2,-1:25,0:219,-1:25,2:2,-1:127,8:2,-1:313,1:9,-1:23,0:219,-1:23,2:9,-1:433,1:13,-1:23,0:219,-1:23,2:13,-1:424,1:19,-1:22,0:219,-1:22,2:19,-1:415,1:23,-1:22,0:219,-1:22,2:23,-1:406,1:28,-1:22,0:219,-1:22,2:28,-1:397,1:32,-1:22,0:219,-1:22,2:32,-1:389,1:36,-1:22,0:219,-1:22,2:36,-1:380,1:41,-1:22,0:219,-1:22,2:41,-1:371,1:45,-1:21,0:221,-1:21,2:45,-1:362,1:50,-1:21,0:221,-1:21,2:50,-1:353,1:54,-1:21,0:221,-1:21,2:54,-1:344,1:59,-1:21,0:221,-1:21,2:59,-1:337,1:61,-1:21,0:221,-1:21,2:61,-1:334,1:61,-1:22,0:221,-1:22,2:61,-1:333,1:61,-1:22,0:221,-1:22,2:61,-1:308,5:1,-1:23,1:62,-1:22,0:221,-1:22,2:62,-1:22,6:1,-1:279,5:8,-1:21,1:62,-1:22,0:221,-1:22,2:62,-1:20,6:8,-1:270,5:13,-1:20,1:62,-1:22,0:221,-1:22,2:62,-1:19,6:13,-1:262,5:17,-1:20,1:62,-1:21,0:223,-1:21,2:62,-1:19,6:17,-1:253,5:23,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:23,-1:244,5:27,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:27,-1:236,5:31,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:31,-1:227,5:36,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:36,-1:218,5:40,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:40,-1:210,5:44,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:44,-1:201,5:49,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:49,-1:194,5:51,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:51,-1:191,5:52,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:52,-1:190,5:52,-1:19,1:62,-1:21,0:223,-1:21,2:62,-1:18,6:52,-1:189,5:53,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:53,-1:188,5:53,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:53,-1:188,5:53,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:53,-1:188,5:53,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:53,-1:188,5:53,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:53,-1:187,5:54,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:54,-1:186,5:54,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:54,-1:186,5:54,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:54,-1:186,5:54,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:54,-1:186,5:54,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:54,-1:186,5:54,-1:19,1:62,-1:20,0:225,-1:20,2:62,-1:18,6:54,-1:186,5:54,-1:19,1:62,-1:19,0:227,-1:19,2:62,-1:18,6:54,-1:186,5:54,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:54,-1:186,5:54,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:54,-1:186,5:54,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:54,-1:186,5:54,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:54,-1:186,5:54,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:54,-1:186,5:54,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:54,-1:186,5:54,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:54,-1:186,5:54,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:54,-1:185,5:55,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:20,0:227,-1:20,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:19,0:229,-1:19,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:55,-1:184,5:55,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:55,-1:183,5:56,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:56,-1:182,5:56,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:56,-1:182,5:56,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:56,-1:182,5:56,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:56,-1:182,5:56,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:56,-1:182,5:56,-1:19,1:61,-1:18,0:231,-1:18,2:61,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:19,0:231,-1:19,2:60,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:19,0:231,-1:19,2:60,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:56,-1:182,5:56,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:56,-1:181,5:57,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:18,0:233,-1:18,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:180,5:57,-1:19,1:60,-1:17,0:235,-1:17,2:60,-1:18,6:57,-1:179,5:58,-1:19,1:60,-1:16,0:237,-1:16,2:60,-1:18,6:58,-1:178,5:58,-1:19,1:60,-1:16,0:237,-1:16,2:60,-1:18,6:58,-1:178,5:58,-1:19,1:60,-1:16,0:237,-1:16,2:60,-1:18,6:58,-1:178,5:58,-1:19,1:60,-1:16,0:237,-1:16,2:60,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:17,0:237,-1:17,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:17,0:237,-1:17,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:17,0:237,-1:17,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:17,0:237,-1:17,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:17,0:237,-1:17,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:17,0:237,-1:17,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:16,0:239,-1:16,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:16,0:239,-1:16,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:16,0:239,-1:16,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:16,0:239,-1:16,2:59,-1:18,6:58,-1:178,5:58,-1:19,1:59,-1:16,0:239,-1:16,2:59,-1:18,6:58,-1:177,5:59,-1:19,1:59,-1:16,0:239,-1:16,2:59,-1:18,6:59,-1:176,5:59,-1:19,1:58,-1:17,0:239,-1:17,2:58,-1:18,6:59,-1:176,5:58,-1:21,1:57,-1:17,0:239,-1:17,2:57,-1:20,6:58,-1:177,5:57,-1:21,1:55,-1:19,0:239,-1:19,2:55,-1:20,6:57,-1:178,5:56,-1:24,1:27,-1:45,0:239,-1:45,2:27,-1:23,6:56,-1:179,5:53,-1:98,0:239,-1:97,6:53,-1:182,5:26,-1:122,0:241,-1:121,6:26,-1:332,0:241,-1:479,0:241,-1:480,0:239,-1:481,0:239,-1:483,0:235,-1:62882", "panes": [{ "cx": 200, "cy": 128, "area": 38905 }, { "cx": 37, "cy": 150, "area": 6560 }, { "cx": 363, "cy": 150, "area": 6560 }, { "cx": 360, "cy": 40, "area": 3904 }, { "cx": 40, "cy": 40, "area": 3904 }, { "cx": -41, "cy": 160, "area": 5277 }, { "cx": 440, "cy": 160, "area": 5277 }, { "cx": -44, "cy": 47, "area": 4501 }, { "cx": 443, "cy": 47, "area": 4501 }] } }, "car": { "rle": "-1:15373,0:56,-1:289,0:166,-1:178,0:278,-1:84,0:354,-1:41,0:364,-1:33,0:370,-1:28,0:374,-1:24,0:378,-1:20,0:382,-1:17,0:384,-1:15,0:386,-1:12,0:390,-1:9,0:392,-1:7,0:394,-1:5,0:396,-1:3,0:398,-1:2,0:398,-1:1,0:16399,-1:1,0:399,-1:1,0:399,-1:2,0:398,-1:2,0:398,-1:2,0:398,-1:3,0:396,-1:4,0:396,-1:5,0:394,-1:6,0:394,-1:6,0:394,-1:7,0:392,-1:8,0:392,-1:9,0:390,-1:10,0:390,-1:11,0:388,-1:12,0:388,-1:12,0:388,-1:13,0:386,-1:14,0:386,-1:15,0:384,-1:16,0:384,-1:16,0:384,-1:17,0:382,-1:18,0:382,-1:19,0:380,-1:20,0:380,-1:21,0:378,-1:22,0:378,-1:22,0:378,-1:23,0:376,-1:24,0:376,-1:25,0:374,-1:26,0:374,-1:26,0:373,-1:28,0:372,-1:28,0:372,-1:29,0:370,-1:30,0:370,-1:31,0:368,-1:32,0:368,-1:32,0:368,-1:33,0:366,-1:34,0:366,-1:35,0:364,-1:36,0:364,-1:37,0:362,-1:18,1:1,-1:19,0:362,-1:18,1:1,-1:19,0:362,-1:18,1:1,-1:20,0:360,-1:19,1:2,-1:19,0:360,-1:19,1:2,-1:20,0:358,-1:20,1:3,-1:19,0:358,-1:19,2:1,1:3,-1:19,0:358,-1:19,2:1,1:3,-1:20,0:356,-1:20,2:1,1:4,-1:19,0:356,-1:19,2:2,1:4,-1:20,0:354,-1:20,2:2,1:5,-1:19,0:354,-1:19,2:3,1:5,-1:20,0:352,-1:20,2:3,1:6,-1:19,0:352,-1:19,2:4,1:6,-1:19,0:352,-1:19,2:4,1:6,-1:20,0:350,-1:20,2:4,1:7,-1:19,0:350,-1:19,2:5,1:7,-1:20,0:348,-1:20,2:5,1:8,-1:19,0:348,-1:19,2:6,1:8,-1:19,0:348,-1:19,2:6,1:8,-1:20,0:346,-1:20,2:6,1:9,-1:19,0:346,-1:19,2:7,1:9,-1:20,0:344,-1:20,2:7,1:10,-1:19,0:344,-1:19,2:8,1:10,-1:20,0:342,-1:20,2:8,1:11,-1:19,0:342,-1:19,2:9,1:11,-1:19,0:342,-1:19,2:9,1:11,-1:20,0:340,-1:20,2:9,1:12,-1:19,0:340,-1:19,2:10,1:12,-1:20,0:338,-1:20,2:10,1:13,-1:19,0:338,-1:19,2:11,1:13,-1:19,0:338,-1:19,2:11,1:13,-1:20,0:336,-1:20,2:11,1:14,-1:19,0:336,-1:19,2:12,1:14,-1:20,0:334,-1:20,2:12,1:15,-1:19,0:334,-1:19,2:13,1:15,-1:20,0:332,-1:20,2:13,1:16,-1:19,0:332,-1:19,2:14,1:16,-1:19,0:332,-1:19,2:14,1:16,-1:20,0:330,-1:20,2:14,1:17,-1:19,0:330,-1:19,2:15,1:17,-1:20,0:328,-1:20,2:15,1:18,-1:19,0:328,-1:19,2:16,1:18,-1:19,0:328,-1:19,2:16,1:18,-1:20,0:326,-1:20,2:16,1:19,-1:19,0:326,-1:19,2:17,1:19,-1:20,0:324,-1:20,2:17,1:20,-1:19,0:324,-1:19,2:18,1:20,-1:20,0:322,-1:20,2:18,1:21,-1:19,0:322,-1:19,2:19,1:21,-1:19,0:322,-1:19,2:19,1:21,-1:20,0:320,-1:20,2:19,1:22,-1:19,0:320,-1:19,2:20,1:22,-1:20,0:318,-1:20,2:20,1:22,-1:20,0:318,-1:20,2:20,1:22,-1:21,0:316,-1:21,2:20,1:22,-1:21,0:316,-1:21,2:20,1:22,-1:22,0:314,-1:22,2:20,1:22,-1:23,0:312,-1:23,2:20,1:22,-1:24,0:310,-1:24,2:20,1:22,-1:25,0:308,-1:25,2:20,1:21,-1:27,0:306,-1:27,2:19,1:21,-1:29,0:302,-1:29,2:19,1:20,-1:33,0:296,-1:33,2:18,1:19,-1:364,2:17,1:18,-1:366,2:16,1:17,-1:368,2:15,1:15,-1:372,2:13,1:12,-1:378,2:10,1:8,-1:386,2:6,1:4,-1:394,2:2,-1:35200", "panes": [{ "cx": 200, "cy": 118, "area": 60958 }, { "cx": 8, "cy": 185, "area": 912 }, { "cx": 392, "cy": 186, "area": 775 }], "wide": { "rle": "-1:27693,0:56,-1:609,0:166,-1:498,0:278,-1:404,0:354,-1:361,0:364,-1:353,0:370,-1:348,0:374,-1:344,0:378,-1:340,0:382,-1:337,0:384,-1:167,1:1,-1:167,0:386,-1:165,2:1,1:6,-1:160,0:390,-1:158,2:6,1:11,-1:154,0:392,-1:152,2:11,1:15,-1:149,0:394,-1:147,2:15,1:20,-1:143,0:396,-1:141,2:20,1:25,-1:137,0:398,-1:135,2:25,1:29,-1:133,0:398,-1:131,2:29,1:34,-1:127,0:400,-1:125,2:34,1:39,-1:121,0:402,-1:119,2:39,1:43,-1:117,0:402,-1:115,2:43,1:48,-1:111,0:404,-1:109,2:48,1:53,-1:105,0:406,-1:103,2:53,1:57,-1:101,0:406,-1:99,2:57,1:62,-1:96,0:406,-1:94,2:62,1:67,-1:90,0:408,-1:88,2:67,1:71,-1:86,0:408,-1:84,2:71,1:76,-1:80,0:410,-1:78,2:76,1:81,-1:75,0:410,-1:73,2:81,1:85,-1:71,0:410,-1:69,2:85,1:90,-1:66,0:410,-1:64,2:90,1:95,-1:60,0:412,-1:58,2:95,1:99,-1:56,0:412,-1:54,2:99,1:104,-1:51,0:412,-1:49,2:104,1:109,-1:46,0:412,-1:44,2:109,1:113,-1:42,0:412,-1:40,2:113,1:118,-1:37,0:412,-1:35,2:118,1:126,-1:29,0:412,-1:29,2:124,1:129,-1:26,0:412,-1:26,2:127,1:131,-1:24,0:412,-1:24,2:129,1:132,-1:23,0:412,-1:23,2:130,1:133,-1:22,0:412,-1:22,2:131,1:134,-1:21,0:412,-1:21,2:132,1:134,-1:21,0:412,-1:21,2:132,1:135,-1:20,0:412,-1:20,2:133,1:136,-1:20,0:410,-1:20,2:134,1:136,-1:20,0:410,-1:20,2:134,1:136,-1:20,0:410,-1:20,2:134,1:137,-1:19,0:410,-1:19,2:135,1:137,-1:20,0:408,-1:20,2:135,1:138,-1:19,0:408,-1:19,2:136,1:138,-1:19,0:408,-1:19,2:136,1:138,-1:20,0:406,-1:20,2:136,1:139,-1:19,0:406,-1:19,2:137,1:139,-1:20,0:404,-1:20,2:137,1:140,-1:19,0:404,-1:19,2:138,1:140,-1:19,0:404,-1:19,2:138,1:141,-1:19,0:402,-1:19,2:139,1:141,-1:19,0:402,-1:19,2:139,1:141,-1:20,0:400,-1:20,2:139,1:142,-1:19,0:400,-1:19,2:140,1:142,-1:20,0:398,-1:20,2:140,1:143,-1:19,0:398,-1:19,2:141,1:143,-1:19,0:398,-1:19,2:141,1:143,-1:20,0:396,-1:20,2:141,1:144,-1:19,0:396,-1:19,2:142,1:144,-1:20,0:394,-1:20,2:142,1:145,-1:19,0:394,-1:19,2:143,1:145,-1:19,0:394,-1:19,2:143,1:146,-1:19,0:392,-1:19,2:144,1:146,-1:19,0:392,-1:19,2:144,1:146,-1:20,0:390,-1:20,2:144,1:147,-1:19,0:390,-1:19,2:145,1:147,-1:20,0:388,-1:20,2:145,1:148,-1:19,0:388,-1:19,2:146,1:148,-1:19,0:388,-1:19,2:146,1:148,-1:20,0:386,-1:20,2:146,1:149,-1:19,0:386,-1:19,2:147,1:149,-1:20,0:384,-1:20,2:147,1:150,-1:19,0:384,-1:19,2:148,1:150,-1:19,0:384,-1:19,2:148,1:151,-1:19,0:382,-1:19,2:149,1:151,-1:19,0:382,-1:19,2:149,1:151,-1:20,0:380,-1:20,2:149,1:152,-1:19,0:380,-1:19,2:150,1:152,-1:20,0:378,-1:20,2:150,1:153,-1:19,0:378,-1:19,2:151,1:153,-1:19,0:378,-1:19,2:151,1:153,-1:20,0:376,-1:20,2:151,1:154,-1:19,0:376,-1:19,2:152,1:154,-1:20,0:374,-1:20,2:152,1:155,-1:19,0:374,-1:19,2:153,1:155,-1:19,0:373,-1:20,2:153,1:156,-1:19,0:372,-1:19,2:154,1:156,-1:19,0:372,-1:19,2:154,1:156,-1:20,0:370,-1:20,2:154,1:157,-1:19,0:370,-1:19,2:155,1:157,-1:20,0:368,-1:20,2:155,1:158,-1:19,0:368,-1:19,2:156,1:158,-1:19,0:368,-1:19,2:156,1:158,-1:20,0:366,-1:20,2:156,1:159,-1:19,0:366,-1:19,2:157,1:159,-1:20,0:364,-1:20,2:157,1:160,-1:19,0:364,-1:19,2:158,1:160,-1:20,0:362,-1:20,2:158,1:161,-1:19,0:362,-1:19,2:159,1:161,-1:19,0:362,-1:19,2:159,1:161,-1:20,0:360,-1:20,2:159,1:162,-1:19,0:360,-1:19,2:160,1:162,-1:20,0:358,-1:20,2:160,1:163,-1:19,0:358,-1:19,2:161,1:163,-1:19,0:358,-1:19,2:161,1:163,-1:20,0:356,-1:20,2:161,1:164,-1:19,0:356,-1:19,2:162,1:164,-1:20,0:354,-1:20,2:162,1:165,-1:19,0:354,-1:19,2:163,1:165,-1:20,0:352,-1:20,2:163,1:166,-1:19,0:352,-1:19,2:164,1:166,-1:19,0:352,-1:19,2:164,1:166,-1:20,0:350,-1:20,2:164,1:167,-1:19,0:350,-1:19,2:165,1:167,-1:20,0:348,-1:20,2:165,1:168,-1:19,0:348,-1:19,2:166,1:168,-1:19,0:348,-1:19,2:166,1:168,-1:20,0:346,-1:20,2:166,1:169,-1:19,0:346,-1:19,2:167,1:169,-1:20,0:344,-1:20,2:167,1:170,-1:19,0:344,-1:19,2:168,1:170,-1:20,0:342,-1:20,2:168,1:171,-1:19,0:342,-1:19,2:169,1:171,-1:19,0:342,-1:19,2:169,1:171,-1:20,0:340,-1:20,2:169,1:172,-1:19,0:340,-1:19,2:170,1:172,-1:20,0:338,-1:20,2:170,1:173,-1:19,0:338,-1:19,2:171,1:173,-1:19,0:338,-1:19,2:171,1:173,-1:20,0:336,-1:20,2:171,1:174,-1:19,0:336,-1:19,2:172,1:174,-1:20,0:334,-1:20,2:172,1:175,-1:19,0:334,-1:19,2:173,1:175,-1:20,0:332,-1:20,2:173,1:176,-1:19,0:332,-1:19,2:174,1:176,-1:19,0:332,-1:19,2:174,1:176,-1:20,0:330,-1:20,2:174,1:177,-1:19,0:330,-1:19,2:175,1:177,-1:20,0:328,-1:20,2:175,1:178,-1:19,0:328,-1:19,2:176,1:178,-1:19,0:328,-1:19,2:176,1:178,-1:20,0:326,-1:20,2:176,1:179,-1:19,0:326,-1:19,2:177,1:179,-1:20,0:324,-1:20,2:177,1:180,-1:19,0:324,-1:19,2:178,1:180,-1:20,0:322,-1:20,2:178,1:181,-1:19,0:322,-1:19,2:179,1:181,-1:19,0:322,-1:19,2:179,1:181,-1:20,0:320,-1:20,2:179,1:182,-1:19,0:320,-1:19,2:180,1:182,-1:20,0:318,-1:20,2:180,1:182,-1:20,0:318,-1:20,2:180,1:182,-1:21,0:316,-1:21,2:180,1:182,-1:21,0:316,-1:21,2:180,1:182,-1:22,0:314,-1:22,2:180,1:182,-1:23,0:312,-1:23,2:180,1:182,-1:24,0:310,-1:24,2:180,1:182,-1:25,0:308,-1:25,2:180,1:181,-1:27,0:306,-1:27,2:179,1:181,-1:29,0:302,-1:29,2:179,1:180,-1:33,0:296,-1:33,2:178,1:179,-1:364,2:177,1:178,-1:366,2:176,1:177,-1:368,2:175,1:175,-1:372,2:173,1:172,-1:378,2:170,1:168,-1:386,2:166,1:164,-1:394,2:162,1:160,-1:402,2:158,1:156,-1:410,2:154,1:151,-1:420,2:149,1:147,-1:428,2:145,1:143,-1:436,2:141,1:139,-1:444,2:137,1:135,-1:452,2:133,1:130,-1:462,2:128,1:126,-1:470,2:124,1:122,-1:480,2:118,1:118,-1:489,2:113,1:113,-1:499,2:108,1:108,-1:509,2:103,1:103,-1:519,2:98,1:98,-1:529,2:93,1:93,-1:539,2:88,1:88,-1:549,2:83,1:83,-1:560,2:77,1:78,-1:570,2:72,1:73,-1:580,2:67,1:68,-1:590,2:62,1:63,-1:600,2:57,1:58,-1:610,2:52,1:53,-1:620,2:47,1:48,-1:630,2:42,1:43,-1:640,2:37,1:38,-1:650,2:32,1:33,-1:660,2:27,1:28,-1:670,2:22,1:23,-1:680,2:17,1:18,-1:690,2:12,1:13,-1:700,2:7,1:8,-1:711,2:1,1:3,-1:39597", "panes": [{ "cx": 200, "cy": 118, "area": 61303 }, { "cx": -85, "cy": 150, "area": 26448 }, { "cx": 485, "cy": 149, "area": 26015 }] }, "sol": "0:2,1:4,0:244,1:6,0:145,1:6,0:242,1:8,0:143,1:8,0:132,1:117,0:143,1:8,0:131,1:118,0:143,1:8,0:130,1:127,0:135,1:8,0:130,1:136,0:112,1:4,0:11,1:6,0:131,1:145,0:102,1:6,0:11,1:4,0:100,1:186,0:92,1:8,0:10,1:4,0:66,1:229,0:83,1:8,0:10,1:4,0:33,1:271,0:74,1:8,0:10,1:317,0:65,1:8,0:8,1:329,0:56,1:6,0:9,1:338,0:48,1:4,0:10,1:347,0:39,1:4,0:10,1:356,0:30,1:4,0:10,1:365,0:21,1:4,0:10,1:374,0:12,1:4,0:10,1:383,0:3,1:4,0:10,1:391,0:9,1:392,0:8,1:393,0:7,1:394,0:6,1:394,0:6,1:394,0:6,1:393,0:7,1:393,0:7,1:148,0:45,1:4,0:47,1:149,0:7,1:148,0:44,1:6,0:46,1:149,0:7,1:148,0:43,1:8,0:45,1:149,0:7,1:148,0:43,1:8,0:45,1:149,0:7,1:148,0:43,1:8,0:45,1:149,0:7,1:148,0:43,1:8,0:45,1:149,0:7,1:148,0:44,1:6,0:46,1:148,0:9,1:147,0:45,1:4,0:47,1:148,0:9,1:147,0:45,1:4,0:47,1:148,0:10,1:146,0:45,1:4,0:47,1:147,0:12,1:145,0:45,1:4,0:47,1:147,0:13,1:144,0:45,1:4,0:48,1:145,0:14,1:144,0:45,1:4,0:48,1:145,0:15,1:142,0:46,1:4,0:49,1:143,0:17,1:141,0:46,1:4,0:51,1:141,0:18,1:139,0:47,1:4,0:54,1:137,0:20,1:137,0:48,1:4,0:60,1:130,0:23,1:134,0:49,1:4,0:67,1:123,0:24,1:131,0:51,1:4,0:73,1:116,0:27,1:118,0:62,1:4,0:80,1:108,0:30,1:101,0:77,1:4,0:88,1:99,0:33,1:81,0:95,1:4,0:95,1:91,0:38,1:52,0:120,1:4,0:103,1:82,0:179,1:68,0:80,1:71,0:178,1:74,0:85,1:62,0:178,1:76,0:94,1:50,0:179,1:78,0:103,1:38,0:180,1:5,0:1,1:74,0:113,1:24,0:182,1:7,0:1,1:74,0:124,1:8,0:185,1:9,0:1,1:74,0:315,1:11,0:1,1:74,0:314,1:12,0:1,1:73,0:314,1:13,0:1,1:72,0:313,1:15,0:1,1:72,0:312,1:16,0:1,1:71,0:312,1:17,0:1,1:70,0:312,1:88,0:312,1:88,0:312,1:88,0:313,1:86,0:314,1:86,0:314,1:86,0:315,1:84,0:317,1:82,0:319,1:80,0:321,1:78,0:323,1:76,0:325,1:74,0:329,1:68,0:27383,1:10,0:358,1:10,0:20,1:14,0:354,1:14,0:16,1:18,0:350,1:18,0:13,1:20,0:348,1:20,0:11,1:22,0:346,1:22,0:9,1:24,0:344,1:24,0:7,1:26,0:342,1:26,0:6,1:26,0:342,1:26,0:5,1:28,0:340,1:28,0:4,1:28,0:340,1:28,0:3,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:2,1:30,0:338,1:30,0:3,1:28,0:340,1:28,0:4,1:28,0:68,1:18,0:254,1:28,0:5,1:26,0:62,1:32,0:248,1:26,0:6,1:26,0:58,1:40,0:244,1:26,0:7,1:24,0:55,1:48,0:241,1:24,0:9,1:22,0:53,1:54,0:239,1:22,0:11,1:20,0:51,1:60,0:237,1:20,0:13,1:18,0:50,1:64,0:236,1:18,0:16,1:14,0:50,1:68,0:236,1:14,0:20,1:10,0:50,1:72,0:236,1:10,0:80,1:32,0:12,1:32,0:322,1:26,0:28,1:26,0:318,1:24,0:36,1:24,0:315,1:21,0:44,1:21,0:312,1:20,0:50,1:20,0:309,1:19,0:54,1:19,0:306,1:18,0:60,1:18,0:303,1:17,0:64,1:17,0:301,1:16,0:68,1:16,0:299,1:15,0:72,1:15,0:296,1:16,0:29,1:11,0:34,1:16,0:293,1:15,0:28,1:17,0:33,1:15,0:291,1:15,0:26,1:23,0:31,1:15,0:289,1:14,0:26,1:27,0:31,1:14,0:287,1:14,0:25,1:31,0:30,1:14,0:285,1:14,0:25,1:33,0:30,1:14,0:58,1:17,0:208,1:13,0:26,1:35,0:31,1:13,0:19,1:56,0:206,1:13,0:26,1:38,0:30,1:88,0:205,1:12,0:26,1:41,0:29,1:88,0:203,1:12,0:26,1:45,0:27,1:87,0:202,1:12,0:25,1:49,0:26,1:86,0:201,1:12,0:25,1:51,0:26,1:85,0:200,1:12,0:24,1:55,0:25,1:84,0:200,1:11,0:23,1:59,0:24,1:83,0:199,1:12,0:22,1:61,0:15,1:2,0:6,1:83,0:198,1:12,0:22,1:63,0:12,1:6,0:5,1:82,0:198,1:11,0:21,1:67,0:9,1:8,0:5,1:14,0:1,1:66,0:197,1:11,0:21,1:69,0:7,1:10,0:5,1:14,0:1,1:65,0:197,1:11,0:20,1:71,0:6,1:10,0:5,1:15,0:1,1:64,0:196,1:11,0:20,1:73,0:4,1:12,0:5,1:15,0:1,1:63,0:195,1:11,0:20,1:75,0:3,1:12,0:6,1:15,0:1,1:62,0:195,1:11,0:19,1:64,0:1,1:12,0:3,1:10,0:7,1:16,0:1,1:61,0:194,1:11,0:19,1:65,0:2,1:12,0:1,1:11,0:7,1:78,0:194,1:11,0:19,1:66,0:3,1:21,0:8,1:78,0:193,1:11,0:19,1:67,0:4,1:19,0:9,1:78,0:193,1:11,0:18,1:10,0:1,1:57,0:5,1:12,0:2,1:2,0:11,1:78,0:188,1:15,0:18,1:10,0:2,1:57,0:6,1:10,0:16,1:78,0:120,1:6,0:60,1:17,0:18,1:10,0:2,1:57,0:6,1:10,0:16,1:78,0:118,1:10,0:56,1:18,0:18,1:10,0:3,1:57,0:7,1:10,0:15,1:78,0:116,1:14,0:53,1:19,0:17,1:10,0:4,1:57,0:5,1:13,0:14,1:78,0:114,1:17,0:51,1:20,0:17,1:10,0:4,1:57,0:4,1:14,0:14,1:78,0:112,1:20,0:49,1:24,0:13,1:10,0:5,1:57,0:3,1:16,0:13,1:78,0:109,1:24,0:47,1:354,0:45,1:356,0:42,1:360,0:38,1:364,0:33,1:370,0:26,1:378,0:18,1:386,0:10,1:394,0:2,1:30800", "live": { "frames": [{ "id": "rpm", "slot": "rpm", "key": "rpm", "x": 299, "y": 222, "w": 10, "h": 8, "n": 51, "sy": 0 }, { "id": "fuel", "slot": "fuel", "key": "fuel", "x": 336, "y": 222, "w": 10, "h": 8, "n": 51, "sy": 8 }, { "id": "cooling", "slot": "cooling", "key": "cooling", "x": 299, "y": 247, "w": 10, "h": 8, "n": 51, "sy": 16 }, { "id": "power", "slot": "power", "key": "core", "x": 336, "y": 247, "w": 10, "h": 8, "n": 51, "sy": 24 }, { "id": "heading", "slot": "nav", "key": "heading", "x": 130, "y": 196, "w": 32, "h": 32, "n": 96, "sy": 32, "h0": -0.55 }, { "id": "mine", "slot": "mining", "key": "mining", "x": 271, "y": 245, "w": 3, "h": 3, "n": 3, "sy": 64 }, { "id": "pause", "slot": "switches", "key": "pause", "x": 301, "y": 279, "w": 2, "h": 2, "n": 3, "sy": 67 }, { "id": "refit", "slot": "switches", "key": "refit", "x": 324, "y": 279, "w": 2, "h": 2, "n": 3, "sy": 69 }, { "id": "repair", "slot": "switches", "key": "repair", "x": 349, "y": 279, "w": 2, "h": 2, "n": 3, "sy": 71 }, { "id": "gun", "slot": "weapons", "key": "gun", "x": 393, "y": 227, "w": 2, "h": 2, "n": 3, "sy": 73 }, { "id": "beam", "slot": "weapons", "key": "beam", "x": 397, "y": 227, "w": 2, "h": 2, "n": 3, "sy": 75 }, { "id": "msl", "slot": "weapons", "key": "msl", "x": 401, "y": 227, "w": 2, "h": 2, "n": 3, "sy": 77 }, { "id": "arm", "slot": "weapons", "key": "arm", "x": 383, "y": 263, "w": 3, "h": 3, "n": 3, "sy": 79 }, { "id": "caution-fire", "slot": "caution", "key": "FIRE", "x": 189, "y": 5, "w": 24, "h": 8, "n": 3, "sy": 82 }, { "id": "caution-breach", "slot": "caution", "key": "BREACH", "x": 214, "y": 5, "w": 28, "h": 8, "n": 3, "sy": 90 }, { "id": "caution-hull", "slot": "caution", "key": "HULL", "x": 243, "y": 5, "w": 24, "h": 8, "n": 3, "sy": 98 }, { "id": "caution-air", "slot": "caution", "key": "AIR", "x": 268, "y": 5, "w": 16, "h": 8, "n": 3, "sy": 106 }, { "id": "caution-engine", "slot": "caution", "key": "ENGINE", "x": 189, "y": 14, "w": 24, "h": 8, "n": 3, "sy": 114 }, { "id": "caution-weapons", "slot": "caution", "key": "WEAPONS", "x": 214, "y": 14, "w": 28, "h": 8, "n": 3, "sy": 122 }, { "id": "caution-police", "slot": "caution", "key": "POLICE", "x": 243, "y": 14, "w": 24, "h": 8, "n": 3, "sy": 130 }, { "id": "caution-lock", "slot": "caution", "key": "LOCK", "x": 268, "y": 14, "w": 16, "h": 8, "n": 3, "sy": 138 }, { "id": "switch-master", "key": "master", "x": 223, "y": 276, "w": 4, "h": 12, "n": 3, "sy": 146 }, { "id": "switch-wipe", "key": "wipe", "x": 244, "y": 276, "w": 4, "h": 12, "n": 3, "sy": 158 }, { "id": "switch-pause", "key": "pause", "x": 294, "y": 276, "w": 4, "h": 12, "n": 3, "sy": 170 }, { "id": "switch-refit", "key": "refit", "x": 317, "y": 276, "w": 4, "h": 12, "n": 3, "sy": 182 }, { "id": "switch-repair", "key": "repair", "x": 342, "y": 276, "w": 4, "h": 12, "n": 3, "sy": 194 }, { "id": "lamp-knob", "key": "lamp", "x": 261, "y": 276, "w": 8, "h": 10, "n": 2, "sy": 206 }, { "id": "key", "key": "masterGuard", "x": 277, "y": 278, "w": 7, "h": 7, "n": 3, "sy": 216 }, { "id": "gear", "key": "throttle", "x": 168, "y": 243, "w": 18, "h": 5, "n": 4, "sy": 223 }, { "id": "selector", "key": "selector", "x": 379, "y": 243, "w": 4, "h": 10, "n": 4, "sy": 228 }, { "id": "switch-arm", "key": "arm", "x": 374, "y": 263, "w": 2, "h": 6, "n": 3, "sy": 238 }, { "id": "arm-guard", "key": "armGuard", "x": 371, "y": 254, "w": 9, "h": 9, "n": 3, "sy": 244 }, { "id": "visor-left", "key": "visorL", "x": 37, "y": 0, "w": 151, "h": 49, "n": 3, "sy": 253, "layer": "top" }, { "id": "visor-right", "key": "visorR", "x": 284, "y": 0, "w": 150, "h": 55, "n": 3, "sy": 302, "layer": "top" }, { "id": "shifter", "key": "throttle", "x": 149, "y": 192, "w": 60, "h": 52, "n": 13, "sy": 357, "layer": "top" }, { "id": "wheel", "key": "stick", "x": 72, "y": 164, "w": 154, "h": 136, "n": 41, "sy": 409, "layer": "top" }, { "id": "wipers", "key": "wipe", "x": 131, "y": 92, "w": 266, "h": 117, "n": 21, "sy": 545, "layer": "out" }], "screens": [{ "id": "radar", "slot": "radar", "x": 213, "y": 197, "w": 64, "h": 44, "mask": "0:4,1:56,0:6,1:60,0:3,1:3,0:1,1:58,0:2,1:4,0:1,1:57,0:1,1:6,0:1,1:64,0:1,1:64,0:1,1:64,0:1,1:2102,0:1,1:62,0:2,1:62,0:3,1:60,0:6,1:56,0:4" }, { "id": "target", "slot": "target", "x": 46, "y": 147, "w": 22, "h": 22, "mask": "0:8,1:6,0:13,1:12,0:9,1:14,0:7,1:1,0:1,1:14,0:5,1:3,0:1,1:14,0:3,1:5,0:1,1:14,0:2,1:6,0:1,1:13,0:2,1:7,0:1,1:12,0:1,1:132,0:1,1:20,0:2,1:20,0:2,1:20,0:3,1:18,0:5,1:16,0:7,1:14,0:9,1:12,0:13,1:6,0:8" }, { "id": "ownship", "slot": "ownship", "x": 414, "y": 147, "w": 22, "h": 22, "mask": "0:8,1:6,0:13,1:12,0:9,1:14,0:7,1:1,0:1,1:14,0:5,1:3,0:1,1:14,0:3,1:5,0:1,1:14,0:2,1:6,0:1,1:13,0:2,1:7,0:1,1:12,0:1,1:132,0:1,1:20,0:2,1:20,0:2,1:20,0:3,1:18,0:5,1:16,0:7,1:14,0:9,1:12,0:13,1:6,0:8" }, { "id": "weapons", "slot": "weapons", "x": 372, "y": 227, "w": 18, "h": 5, "mask": "1:90" }], "lid": { "x": 0, "y": 0, "w": 1, "h": 1 }, "controls": [{ "id": "masterGuard", "kind": "guard", "x": 275, "y": 277, "w": 10, "h": 19 }, { "id": "master", "kind": "toggle", "x": 220, "y": 275, "w": 10, "h": 14 }, { "id": "wipe", "kind": "toggle", "x": 241, "y": 275, "w": 10, "h": 14 }, { "id": "lamp", "kind": "toggle", "x": 260, "y": 275, "w": 10, "h": 12 }, { "id": "pause", "kind": "toggle", "x": 291, "y": 275, "w": 10, "h": 14 }, { "id": "refit", "kind": "toggle", "x": 314, "y": 275, "w": 10, "h": 14 }, { "id": "repair", "kind": "toggle", "x": 339, "y": 275, "w": 10, "h": 14 }, { "id": "range", "kind": "knob", "x": 229, "y": 253, "w": 36, "h": 9, "n": 2 }, { "id": "selector", "kind": "knob", "x": 369, "y": 240, "w": 14, "h": 13, "n": 4 }, { "id": "armGuard", "kind": "guard", "x": 370, "y": 254, "w": 11, "h": 7 }, { "id": "arm", "kind": "toggle", "x": 370, "y": 261, "w": 11, "h": 9 }, { "id": "throttle", "kind": "lever", "x": 149, "y": 192, "w": 60, "h": 52, "n": 4, "notchY": [198, 203, 209, 216], "notch": [[189, 198], [194, 203], [198, 209], [202, 216]] }, { "id": "stick", "kind": "stick", "x": 73, "y": 165, "w": 150, "h": 136, "cx": 148, "cy": 233 }, { "id": "visorL", "kind": "toggle", "x": 39, "y": 10, "w": 148, "h": 36 }, { "id": "visorR", "kind": "toggle", "x": 286, "y": 12, "w": 146, "h": 36 }], "defaults": { "masterGuard": 1, "selector": 0, "throttle": 1, "visorL": 1, "visorR": 1 }, "wipers": { "pivots": [[120, 203], [247, 203]], "max": 1.6580627893946132, "reach": [18, 110], "drop": 14 } } } };
@@ -522,7 +810,7 @@ function createKit(env, labels = {}, opts = {}) {
     return toCanvases(env, P, only);
   };
   function slab(P, x0, y0, w, h, R, o = {}) {
-    const r = o.r ?? 3, bev = o.bev ?? 2, sd = o.sd || sdBox(x0, y0, w, h, r), sh = o.shadow ?? 3, fa = o.fa ?? 2, fb = o.fb ?? 4, t0 = o.t0 ?? 0.8, t1 = o.t1 ?? 0.25;
+    const r = Math.max(0, (o.r ?? 3) + (o.r === 0 ? 0 : st.soft || 0)), bev = o.bev ?? 2, sd = o.sd || sdBox(x0, y0, w, h, r), sh = o.shadow ?? 3, fa = o.fa ?? 2, fb = o.fb ?? 4, t0 = o.t0 ?? 0.8, t1 = o.t1 ?? 0.25;
     const face = R.slice(fa, fb + 1);
     for (let y = y0 - 1; y < y0 + h + sh + 1; y++) for (let x = x0 - 1; x < x0 + w + sh + 1; x++) {
       const cx = x + 0.5, cy = y + 0.5, s = sd(cx, cy);
@@ -681,6 +969,41 @@ function createKit(env, labels = {}, opts = {}) {
   }
   const glareSprite = (w, h, inside) => sprite2(w, h, (P) => glare(P, 0, 0, w, h, inside), "on").on;
   function toggleSprites(big) {
+    if (st.toggle === "rocker") {
+      const w2 = 7, h2 = big ? 14 : 10, ox2 = 3, oy2 = h2 >> 1, n2 = 5, S2 = st.S, half = h2 - 2 >> 1, lit = rgb(LAMP[st.lamp][1]);
+      const strip2 = sprite2(w2 * n2, h2, (P) => {
+        for (let f = 0; f < n2; f++) {
+          const t = f / (n2 - 1), x0 = f * w2 + 1;
+          for (let j = 0; j < h2 - 2; j++) for (let i = 0; i < 5; i++) {
+            const top = j < half, edge = i === 0 || i === 4 || j === 0 || j === h2 - 3, out = t === 0.5 ? null : top !== t > 0.5;
+            P.set(x0 + i, 1 + j, edge ? S2[0] : out === null ? S2[4] : out ? j === 1 || j === half ? S2[6] : S2[5] : S2[2]);
+          }
+          if (t > 0.5) {
+            P.set(x0 + 2, 1 + (half >> 1), lit);
+            P.set(x0 + 2, 2 + (half >> 1), lit);
+          }
+          for (let j = 2; j < h2; j++) P.set(x0 + 5, j, 328710);
+        }
+      });
+      return { ...strip2, w: w2, h: h2, ox: ox2, oy: oy2, n: n2 };
+    }
+    if (st.toggle === "push") {
+      const w2 = 7, h2 = big ? 10 : 8, ox2 = 3, oy2 = h2 >> 1, n2 = 5, S2 = st.S, L2 = LAMP[st.lamp].map(rgb);
+      const strip2 = sprite2(w2 * n2, h2, (P) => {
+        for (let f = 0; f < n2; f++) {
+          const t = f / (n2 - 1), x0 = f * w2 + 1, dy = t > 0.5 ? 1 : 0, ch = h2 - 4;
+          for (let j = 0; j < ch; j++) for (let i = 0; i < 5; i++) {
+            const edge = i === 0 || i === 4 || j === 0 || j === ch - 1;
+            P.set(x0 + i, 1 + dy + j, edge ? S2[0] : t > 0.5 ? j === 1 && i === 1 ? L2[2] : L2[1] : j === 1 ? S2[6] : i === 3 ? S2[3] : S2[5]);
+          }
+          if (!dy) for (let i = 0; i < 5; i++) {
+            P.set(x0 + i, 1 + ch, S2[1]);
+            P.set(x0 + i + 1, 2 + ch, 328710);
+          }
+        }
+      });
+      return { ...strip2, w: w2, h: h2, ox: ox2, oy: oy2, n: n2 };
+    }
     const up = big ? 9 : 5, dn = big ? 6 : 3, bw = big ? 3 : 2, w = 7, h = up + dn + 5, ox = 3, oy = up + 2, n = 5, S = st.S;
     const strip = sprite2(w * n, h, (P) => {
       for (let f = 0; f < n; f++) {
@@ -770,13 +1093,13 @@ function createKit(env, labels = {}, opts = {}) {
     });
     return { ...strip, w: sz, h: sz, ox: c, oy: c, n };
   }
-  function stickSprites(w, h, base) {
+  function stickSprites(w, h, base, curve) {
     const n = 9, S = st.S, R = st.knobR;
     const strip = sprite2(w * n, h, (P) => {
       for (let f = 0; f < n; f++) {
         const lean = f / (n - 1) * 2 - 1, ox = f * w, bx = w / 2, tx = w / 2 + lean * 6, ty = 15;
         for (let y = ty; y <= base; y++) {
-          const t = (y - ty) / (base - ty), x = Math.round(tx + (bx - tx) * t);
+          const t = (y - ty) / (base - ty), x = Math.round(tx + (bx - tx) * t + (curve ? Math.sin(t * Math.PI) * 4 : 0));
           P.set(ox + x - 1, y, S[6]);
           P.set(ox + x, y, S[4]);
           P.set(ox + x + 1, y, S[2]);
@@ -815,6 +1138,64 @@ function createKit(env, labels = {}, opts = {}) {
         P.set(m - 1, j, S[5]);
         P.set(m, j, S[2]);
       }
+    });
+  }
+  function wheelSprites(kind, w, h) {
+    const n = 9, S = st.S, R = st.knobR, F = st.FR, cx = w / 2, hubY = Math.round(h * (kind === "yoke" ? 0.4 : 0.47)), RM = Math.min(cx - 1.5, hubY - 1.5), turn = kind === "wheel" ? 1.1 : kind === "helm" ? 0.8 : 0.55;
+    const seg = (px, py, ax, ay, bx, by) => {
+      const vx = bx - ax, vy = by - ay, t = clamp01(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1));
+      return Math.hypot(px - ax - vx * t, py - ay - vy * t);
+    };
+    const strip = sprite2(w * n, h, (P) => {
+      for (let f = 0; f < n; f++) {
+        const a = (f / (n - 1) * 2 - 1) * turn, ca = Math.cos(a), sa = Math.sin(a), ox = f * w;
+        for (let y = hubY; y < h; y++) [S[6], S[4], S[2], S[0]].forEach((c, i) => P.set(ox + cx - 2 + i, y, c));
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const px = x + 0.5 - cx, py = y + 0.5 - hubY, d = Math.hypot(px, py), lit = (px * LV[0] + py * LV[1]) / RM;
+          const rx = px * ca + py * sa, ry = -px * sa + py * ca;
+          let c = -1;
+          if (kind === "wheel") {
+            const rim = Math.abs(d - (RM - 2.2));
+            for (const k of [Math.PI / 2, Math.PI / 2 + 2.2, Math.PI / 2 - 2.2]) {
+              const e = seg(px, py, 0, 0, Math.cos(a + k) * (RM - 3), Math.sin(a + k) * (RM - 3));
+              if (e < 1.7) c = e > 1 ? S[1] : pick(S.slice(3, 7), 0.5 + lit, x, y);
+            }
+            if (rim <= 2.2) c = rim > 1.4 ? R[0] : pick(R.slice(1, 6), 0.45 + 0.8 * lit, x, y);
+          } else if (kind === "helm") {
+            const Rr = RM * 0.66, rim = Math.abs(d - Rr), th = Math.atan2(ry, rx), near = Math.abs((th / (Math.PI / 4) % 1 + 1.5) % 1 - 0.5) * (Math.PI / 4) * d;
+            if (d > 3 && d < RM && near < (d > Rr + 2 ? 1.6 : 1)) c = d > RM - 1 || near > (d > Rr + 2 ? 0.9 : 0.6) ? F[1] : pick(F.slice(3, 7), 0.5 + lit, x, y);
+            if (rim <= 1.9) c = rim > 1.1 ? F[0] : pick(F.slice(2, 7), 0.5 + 0.8 * lit, x, y);
+          } else {
+            const Rw = RM - 2, bar = seg(rx, ry, -Rw, 0, Rw, 0), grip = Math.min(seg(rx, ry, -Rw, 1, -Rw, -Rw * 0.75), seg(rx, ry, Rw, 1, Rw, -Rw * 0.75));
+            if (bar < 1.8) c = bar > 1 ? S[1] : pick(S.slice(3, 7), 0.5 + lit, x, y);
+            if (grip < 2.6) c = grip > 1.7 ? R[0] : pick(R.slice(1, 6), 0.45 + 0.8 * lit, x, y);
+          }
+          if (d < 4.6) c = d > 3.7 ? S[0] : pick(S.slice(2, 7), 0.5 + 0.9 * ((px * LV[0] + py * LV[1]) / 4.6), x, y);
+          if (c >= 0) P.set(ox + x, y, c);
+        }
+      }
+    });
+    return { ...strip, w, h, n, hubY };
+  }
+  function quadHandle() {
+    const S = st.S, R = st.knobR;
+    return sprite2(19, 10, (P) => {
+      for (const x0 of [0, 12]) {
+        for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
+          if ((i === 0 || i === 5) && (j === 0 || j === 5)) continue;
+          const e = i === 0 || i === 5 || j === 0 || j === 5;
+          P.set(x0 + i, j, e ? R[0] : j === 1 ? R[6] : i < 3 ? R[5] : R[3]);
+        }
+        for (let j = 6; j < 10; j++) {
+          P.set(x0 + 2, j, S[5]);
+          P.set(x0 + 3, j, S[2]);
+        }
+      }
+      for (let i = 6; i < 12; i++) {
+        P.set(i, 2, S[5]);
+        P.set(i, 3, S[2]);
+      }
+      for (let i = 1; i < 18; i++) if (P.get(i, 6) < 0) P.set(i + 1, 6, 328710);
     });
   }
   function annSprite(text, tw, th, lvl) {
@@ -865,7 +1246,7 @@ function createKit(env, labels = {}, opts = {}) {
     return null;
   };
   B.mfd = (P, s, o) => {
-    const R = st.body, { x, y, w, h } = s, sx = x + 7, sy = y + 6, sw = w - 14, sh = 46;
+    const R = st.body, { x, y, w, h } = s, look = s.look || "keys", sx = x + (look === "side" && s.flip ? 18 : 7), sy = y + 6, sw = 68, sh = 46;
     slab(P, x, y, w, h, R, { r: 4 });
     const sd = sdBox(sx, sy, sw, sh, 2);
     well(P, sd, sx, sy, sw, sh, R, deadGlass(sx, sy, sw, sh));
@@ -873,10 +1254,10 @@ function createKit(env, labels = {}, opts = {}) {
     for (const [bx, by] of [[x + 3, y + 3], [x + w - 4, y + 3], [x + 3, y + h - 4], [x + w - 4, y + h - 4]]) bolt(P, bx, by);
     const pre = s.id === "target" ? "targetBtn" : "ownBtn";
     for (let k = 0; k < 5; k++) {
-      const bx = x + 10 + k * 13, by = y + 57;
-      slab(P, bx, by, 10, 8, st.bez, { r: 2, bev: 1, shadow: 2, seam: false, wear: false, fa: 3, fb: 5 });
-      for (let i = 3; i < 7; i++) P.set(bx + i, by + 4, st.bez[1]);
-      o.ctl.push({ id: pre + k, kind: "button", x: bx, y: by, w: 10, h: 8 });
+      const [bx, by, bw, bh] = look === "tab" ? [x + 9 + k * 13, y + 55, 11, 5] : look === "side" ? [s.flip ? x + 5 : x + 80, y + 5 + k * 10, 9, 8] : [x + 10 + k * 13, y + 57, 10, 8];
+      slab(P, bx, by, bw, bh, st.bez, { r: look === "tab" ? 1 : 2, bev: 1, shadow: look === "tab" ? 1 : 2, seam: false, wear: false, fa: 3, fb: 5 });
+      if (look !== "tab") for (let i = 3; i < bw - 3; i++) P.set(bx + i, by + 4, st.bez[1]);
+      o.ctl.push({ id: pre + k, kind: "button", x: bx, y: by, w: bw, h: bh });
     }
     if (st.hood) slab(P, x - 1, y - 5, w + 2, 9, R, { r: 2, t0: 0.7, t1: 0.4 });
     const id = s.id === "target" ? "target" : "ownship";
@@ -885,19 +1266,33 @@ function createKit(env, labels = {}, opts = {}) {
     return { t: "mfd", cx: sx + sw / 2, cy: sy + sh / 2, rad: 30, kg: (a, b) => sd(a + 0.5, b + 0.5) <= 0, scr: id };
   };
   B.radar = (P, s, o) => {
-    const R = st.body, { x, y, w, h } = s, cx = x + 40, cy = y + 38;
-    slab(P, x, y, w, h, R, { r: 7 });
-    for (const [bx, by] of [[x + 5, y + 5], [x + w - 6, y + 5], [x + 5, y + h - 6], [x + w - 6, y + h - 6]]) bolt(P, bx, by);
-    ring(P, cx, cy, 30, 35.5, st.bez);
-    const sd = sdCircle(cx, cy, 30);
-    for (let j = -30; j < 30; j++) for (let i = -30; i < 30; i++) {
-      const X = cx + i, Y = cy + j;
-      if (sd(X + 0.5, Y + 0.5) <= 0) P.set(X, Y, deadGlass(cx - 30, cy - 30, 60, 60)(X, Y), 2);
+    const R = st.body, { x, y, w, h } = s, r = (Math.min(w, h) >> 1) - 8, cx = x + (w >> 1), cy = y + (h >> 1);
+    if (s.look === "port") {
+      ring(P, cx, cy, r, r + 7.5, st.FR);
+      for (let q = 0; q < 8; q++) bolt(P, Math.round(cx + Math.cos(q * Math.PI / 4 + 0.39) * (r + 4)), Math.round(cy + Math.sin(q * Math.PI / 4 + 0.39) * (r + 4)));
+    } else {
+      slab(P, x, y, w, h, R, { r: 7 });
+      for (const [bx, by] of [[x + 5, y + 5], [x + w - 6, y + 5], [x + 5, y + h - 6], [x + w - 6, y + h - 6]]) bolt(P, bx, by);
+      ring(P, cx, cy, r, r + 5.5, st.bez);
     }
-    glare(P, cx - 30, cy - 30, 60, 60, (a, b) => sd(a + 0.5, b + 0.5) <= -1);
-    o.scr.push({ id: "radar", x: cx - 30, y: cy - 30, w: 60, h: 60, round: true });
-    o.glass.push({ id: "radar", x: cx - 30, y: cy - 30, w: 60, h: 60, round: true });
-    return { t: "radar", cx, cy, rad: 32, kg: (a, b) => sd(a + 0.5, b + 0.5) <= 0, scr: "radar" };
+    const sd = sdCircle(cx, cy, r);
+    for (let j = -r; j < r; j++) for (let i = -r; i < r; i++) {
+      const X = cx + i, Y = cy + j;
+      if (sd(X + 0.5, Y + 0.5) <= 0) P.set(X, Y, deadGlass(cx - r, cy - r, r * 2, r * 2)(X, Y), 2);
+    }
+    glare(P, cx - r, cy - r, r * 2, r * 2, (a, b) => sd(a + 0.5, b + 0.5) <= -1);
+    if (s.look === "hood") slab(P, cx - r - 6, cy - r - 8, r * 2 + 12, 9, R, { r: 3, t0: 0.7, t1: 0.4 });
+    o.scr.push({ id: "radar", x: cx - r, y: cy - r, w: r * 2, h: r * 2, round: true });
+    o.glass.push({ id: "radar", x: cx - r, y: cy - r, w: r * 2, h: r * 2, round: true });
+    return { t: "radar", cx, cy, rad: r + 2, kg: (a, b) => sd(a + 0.5, b + 0.5) <= 0, scr: "radar" };
+  };
+  B.panel = (P, s) => {
+    slab(P, s.x, s.y, s.w, s.h, st.body, { r: 3, fa: 1, fb: 3, t0: 0.7, t1: 0.2 });
+    if (s.w > 20 && s.h > 12) {
+      bolt(P, s.x + 4, s.y + 4);
+      bolt(P, s.x + s.w - 5, s.y + 4);
+    }
+    return null;
   };
   B.range = (P, s, o) => {
     const R = st.body, { x, y, w, h } = s, kx = x + 13, ky = y + 17;
@@ -912,8 +1307,18 @@ function createKit(env, labels = {}, opts = {}) {
     return null;
   };
   B.stick = (P, s, o) => {
-    const R = st.body, { x, y, w, h } = s, bx = x + 13, by = y + 50;
-    slab(P, x, y + 36, w, h - 36, R, { r: 3 });
+    const R = st.body, { x, y, w, h } = s, kind = st.steer || "stick", bx = x + (w >> 1);
+    if (kind === "wheel" || kind === "helm" || kind === "yoke") {
+      SPR.stick = wheelSprites(kind, w, h);
+      const hy = y + SPR.stick.hubY;
+      slab(P, bx - 9, y + h - 8, 18, 8, R, { r: 2 });
+      o.ctl.push({ id: "stick", kind: "stick", x: x + 2, y: y + 2, w: w - 4, h: h - 4, cx: bx, cy: hy });
+      o.parts.push({ k: "stick", x, y });
+      return { t: "stick", cx: bx, cy: hy, rad: 14, kg: () => false };
+    }
+    const by = y + h - 16;
+    SPR.stick = stickSprites(w, h - 14, h - 16, kind === "cyclic");
+    slab(P, x, y + h - 30, w, 30, R, { r: 3 });
     for (let j = -7; j <= 7; j++) for (let i = -11; i <= 11; i++) {
       const d = Math.hypot(i / 11, j / 7);
       if (d > 1) continue;
@@ -923,19 +1328,20 @@ function createKit(env, labels = {}, opts = {}) {
     bolt(P, x + w - 4, y + h - 4);
     o.ctl.push({ id: "stick", kind: "stick", x: x + 2, y: y + 6, w: w - 4, h: h - 8, cx: bx, cy: by });
     o.parts.push({ k: "stick", x, y, base: by - y });
-    return { t: "stick", cx: bx, cy: y + 40, rad: 14, kg: () => false };
+    return { t: "stick", cx: bx, cy: y + h - 26, rad: 14, kg: () => false };
   };
   B.switchbank = (P, s, o) => {
     const R = st.body, { x, y, w, h } = s;
     slab(P, x, y, w, h, R, { r: 3 });
     ["PAUSE", "REFIT", "REPAIR"].forEach((t, i) => {
-      const cx = x + 14 + i * 26, id = t.toLowerCase();
-      labelC(P, L(id, t), cx, y + 10);
-      for (let j = -1; j <= 1; j++) for (let k = -2; k <= 2; k++) P.set(cx - 3 + k, y + 6 + j, j < 0 ? st.S[5] : j > 0 ? st.S[1] : st.S[3]);
-      lampSocket(P, cx + 3, y + 4, id === "pause" ? "a" : id === "refit" ? "b" : "g");
-      o.ctl.push({ id, kind: "toggle", x: x + 3 + i * 26, y: y + 2, w: 24, h: h - 4 });
-      o.parts.push({ k: "toggle", key: id, x: cx - 3, y: y + 6, spr: "tog" });
-      o.parts.push({ k: "lamp", key: id, x: cx + 3, y: y + 4, col: id === "pause" ? "a" : id === "refit" ? "b" : "g" });
+      const id = t.toLowerCase(), col = id === "pause" ? "a" : id === "refit" ? "b" : "g", cx = s.v ? x + 11 : x + 14 + i * 26, ty = s.v ? y + i * 17 : y;
+      if (s.v) label(P, L(id, t), x + 20, ty + 7);
+      else labelC(P, L(id, t), cx, y + 10);
+      for (let j = -1; j <= 1; j++) for (let k = -2; k <= 2; k++) P.set(cx - 3 + k, ty + 6 + j, j < 0 ? st.S[5] : j > 0 ? st.S[1] : st.S[3]);
+      lampSocket(P, cx + 3, ty + 4, col);
+      o.ctl.push(s.v ? { id, kind: "toggle", x: x + 3, y: ty + 2, w: w - 6, h: 15 } : { id, kind: "toggle", x: x + 3 + i * 26, y: y + 2, w: 24, h: h - 4 });
+      o.parts.push({ k: "toggle", key: id, x: cx - 3, y: ty + 6, spr: "tog" });
+      o.parts.push({ k: "lamp", key: id, x: cx + 3, y: ty + 4, col });
     });
     return { t: "switchbank", cx: x + w / 2, cy: y + h / 2, rad: 12, kg: () => false };
   };
@@ -991,8 +1397,9 @@ function createKit(env, labels = {}, opts = {}) {
   B.caution = (P, s, o) => {
     const R = st.body, { x, y, w, h } = s, tiles = [];
     slab(P, x, y, w, h, R, { r: 3 });
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) {
-      const tx = x + 3 + i * 29, ty = y + 3 + j * 10, t = CAUTIONS[j * 4 + i];
+    const cols = s.cols || 4;
+    for (let j = 0; j < 8 / cols; j++) for (let i = 0; i < cols; i++) {
+      const tx = x + 3 + i * 29, ty = y + 3 + j * 10, t = CAUTIONS[j * cols + i];
       for (let b = -1; b <= 9; b++) for (let a = -1; a <= 28; a++) P.set(tx + a, ty + b, R[0]);
       for (let b = 0; b < 9; b++) for (let a = 0; a < 28; a++) P.set(tx + a, ty + b, b === 0 ? 2762274 : pick([920587, 1446671, 1972757], 0.55 - b / 18, tx + a, ty + b), 2);
       glyphs(t, tx + Math.round((28 - textWidth(t)) / 2), ty + 2, (a, b) => P.set(a, b, 6971474, 2));
@@ -1002,18 +1409,40 @@ function createKit(env, labels = {}, opts = {}) {
     return { t: "caution", cx: x + w / 2, cy: y + h / 2, rad: 30, kg: (a, b) => a >= x + 3 && a < x + w - 3 && b >= y + 3 && b < y + h - 3 };
   };
   B.throttle = (P, s, o) => {
-    const R = st.body, { x, y, w, h } = s, dc = [x + 11, y + 11];
+    const R = st.body, { x, y, w, h } = s, kind = st.throttle || "slot";
     slab(P, x, y, w, h, R, { r: 3 });
-    const d = dial(P, dc[0], dc[1], 6, -200, 20);
-    const sx = x + 12, sy = y + 24, sl = 42, ssd = sdBox(sx, sy, 2, sl, 0);
-    well(P, ssd, sx, sy, 2, sl, R, () => 263173, { ring: 2 });
-    const notchY = [0, 1, 2, 3].map((i) => Math.round(y + 62 - i * 12));
+    if (kind === "telegraph") {
+      const cx = x + (w >> 1), cy = y + 22, face = rgb(st.face), ink = rgb(st.tick), ang = [135, 180, 225, 270];
+      for (let j = -17; j <= 17; j++) for (let i = -17; i <= 17; i++) {
+        const dd = Math.hypot(i + 0.5, j + 0.5);
+        if (dd > 17) continue;
+        const th = Math.atan2(j + 0.5, i + 0.5) * 180 / Math.PI;
+        P.set(cx + i, cy + j, dd > 14 && ang.some((q) => Math.abs((th + 360) % 360 - q) < 4) ? ink : face, 2);
+      }
+      ["0", "S", "C", "F"].forEach((t, q) => {
+        const a = ang[q] * Math.PI / 180;
+        glyphs(t, Math.round(cx + Math.cos(a) * 10 - 1.5), Math.round(cy + Math.sin(a) * 10 - 2.5), (a2, b2) => P.set(a2, b2, ink, 2));
+      });
+      ring(P, cx, cy, 17.3, 20, st.bez, { shadow: 1 });
+      const d2 = dial(P, cx, y + h - 11, 6, -200, 20), notchY2 = ang.map((q) => Math.round(cy + Math.sin(q * Math.PI / 180) * 12));
+      o.ctl.push({ id: "throttle", kind: "lever", n: 4, x: x + 2, y: y + 2, w: w - 4, h: 42, notchY: notchY2 });
+      o.parts.push({ k: "knob", key: "throttle", x: cx, y: cy, spr: "tele", ang }, { k: "needle", key: "rpm", x: d2.cx, y: d2.cy, spr: "ndl5", a0: -200, a1: 20, r: 6 });
+      return { t: "throttle", cx: d2.cx, cy: d2.cy, rad: 10, kg: (a, b) => Math.hypot(a + 0.5 - d2.cx, b + 0.5 - d2.cy) <= 6 };
+    }
+    const quad = kind === "quad", mid = x + (w >> 1), d = dial(P, quad ? mid : x + 11, y + 11, 6, -200, 20);
+    const sy = y + 24, sl = h - 28, slots = quad ? [mid - 6, mid + 6] : [x + 12];
+    for (const sx of slots) well(P, sdBox(sx, sy, 2, sl, 0), sx, sy, 2, sl, R, () => 263173, { ring: 2 });
+    const notchY = [0, 1, 2, 3].map((i) => Math.round(y + h - 8 - i * (h - 34) / 3));
     ["0", "S", "C", "F"].forEach((t, i) => {
-      label(P, t, x + 3, notchY[i] - 2);
-      for (let k = 7; k <= 9; k++) P.set(x + k, notchY[i], st.paintC);
+      if (quad) label(P, t, mid - 2, notchY[i] - 2);
+      else {
+        label(P, t, x + 3, notchY[i] - 2);
+        for (let k = 7; k <= 9; k++) P.set(x + k, notchY[i], st.paintC);
+      }
     });
+    if (quad) SPR.handle = quadHandle();
     o.ctl.push({ id: "throttle", kind: "lever", n: 4, x: x + 2, y: y + 20, w: w - 4, h: h - 22, notchY });
-    o.parts.push({ k: "lever", key: "throttle", x: sx + 1, notchY }, { k: "needle", key: "rpm", x: d.cx, y: d.cy, spr: "ndl5", a0: -200, a1: 20, r: 6 });
+    o.parts.push(quad ? { k: "lever", key: "throttle", x: mid, dx: 8, notchY } : { k: "lever", key: "throttle", x: slots[0] + 1, notchY }, { k: "needle", key: "rpm", x: d.cx, y: d.cy, spr: "ndl5", a0: -200, a1: 20, r: 6 });
     return { t: "throttle", cx: d.cx, cy: d.cy + 6, rad: 10, kg: (a, b) => Math.hypot(a + 0.5 - d.cx, b + 0.5 - d.cy) <= 6 };
   };
   B.cooling = (P, s, o) => {
@@ -1086,8 +1515,9 @@ function createKit(env, labels = {}, opts = {}) {
       ndl6: needleSprites(6, st.needle, true),
       guardPwr: guardSprites(14, 15, st.guard.length === 2 ? [st.guard[1], st.guard[0], st.guard[0]] : st.guard, true),
       guardArm: guardSprites(13, 13, st.arm, false),
-      stick: stickSprites(26, 52, 50),
+      stick: null,
       handle: handleSprite(10),
+      tele: st.throttle === "telegraph" ? knobSprites(9) : null,
       ann: Object.fromEntries(CAUTIONS.map((t) => [t, [annSprite(t, 28, 9, 1), annSprite(t, 28, 9, 2)]]))
     };
   }
@@ -1603,7 +2033,7 @@ function createKit(env, labels = {}, opts = {}) {
       } else if (p.k === "lever") {
         const v = clamp01((A.throttle ?? 0) / 3) * 3, k0 = Math.min(2, Math.floor(v)), y = p.notchY[k0] + (p.notchY[k0 + 1] - p.notchY[k0]) * (v - k0);
         const img = dark2 ? SPR.handle.off : SPR.handle.on;
-        vx.drawImage(img, p.x - 5, Math.round(y) - 3);
+        vx.drawImage(img, p.x - (p.dx ?? 5), Math.round(y) - 3);
       } else if (p.k === "stick") {
         const spr = SPR.stick, f = Math.round(clamp01(((A.stick ?? 0) + 1) / 2) * (spr.n - 1));
         blit(vx, spr, f, p.x, p.y, dark2);
@@ -3245,7 +3675,7 @@ function createAnnihilation(K) {
   function cutRows(n) {
     const C2 = A.cut;
     if (!C2 || C2.y >= H) return;
-    const { cols, rows, cw, ch, sx, sy, own: own3, clear, WX, WY, J } = C2;
+    const { cols, rows, cw, ch, sx, sy, own: own4, clear, WX, WY, J } = C2;
     for (const y1 = Math.min(H, C2.y + n); C2.y < y1; C2.y++) {
       const y = C2.y;
       for (let x = X0, j = y * VW; x < X1; x++, j++) {
@@ -3260,7 +3690,7 @@ function createAnnihilation(K) {
             best = k;
           }
         }
-        own3[j] = best;
+        own4[j] = best;
       }
     }
   }
@@ -3276,7 +3706,7 @@ function createAnnihilation(K) {
     cutRows(H);
     const snap = A.snap || K.canvasOf(VW, H), sxc = snap.getContext("2d");
     if (!A.snap) sxc.drawImage(K.canvas, 0, 0);
-    const src = sxc.getImageData(0, 0, VW, H).data, { own: own3, N } = A.cut, r = A.sr;
+    const src = sxc.getImageData(0, 0, VW, H).data, { own: own4, N } = A.cut, r = A.sr;
     const box = new Int16Array(N * 4);
     for (let k = 0; k < N; k++) {
       box[k * 4] = X1;
@@ -3285,7 +3715,7 @@ function createAnnihilation(K) {
       box[k * 4 + 3] = -1;
     }
     for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) {
-      const k = own3[j];
+      const k = own4[j];
       if (k < 0 || src[j * 4 + 3] < 8) continue;
       const b = k * 4;
       if (x < box[b]) box[b] = x;
@@ -3301,12 +3731,12 @@ function createAnnihilation(K) {
       made[k] = { c, cx, im, d: im.data, g, gx, gm, gd: gm.data, n: 0 };
     }
     for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) {
-      const k = own3[j];
+      const k = own4[j];
       if (k < 0 || src[j * 4 + 3] < 8) continue;
       const m = made[k], d = m.d;
       m.n++;
-      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own3[j - 1] !== k || own3[j + 1] !== k || own3[j - VW] !== k || own3[j + VW] !== k;
-      const t = edge ? 0.75 : own3[j - 2] !== k || own3[j + 2] !== k || own3[j - 2 * VW] !== k || own3[j + 2 * VW] !== k ? 0.25 : 0;
+      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own4[j - 1] !== k || own4[j + 1] !== k || own4[j - VW] !== k || own4[j + VW] !== k;
+      const t = edge ? 0.75 : own4[j - 2] !== k || own4[j + 2] !== k || own4[j - 2 * VW] !== k || own4[j + 2 * VW] !== k ? 0.25 : 0;
       d[o] = src[j * 4] + (60 - src[j * 4]) * t;
       d[o + 1] = src[j * 4 + 1] + (22 - src[j * 4 + 1]) * t;
       d[o + 2] = src[j * 4 + 2] + (14 - src[j * 4 + 2]) * t;
@@ -3409,8 +3839,10 @@ function createAnnihilation(K) {
     const fall = A.down ? A.down() || [0, 1] : null;
     for (const p of A.pieces) {
       p.age++;
-      p.vx += p.ux * p.push;
-      p.vy += p.uy * p.push;
+      if (!fall || p.age < 30) {
+        p.vx += p.ux * p.push;
+        p.vy += p.uy * p.push;
+      }
       if (fall) {
         p.vx += fall[0] * GRAVITY;
         p.vy += fall[1] * GRAVITY;
@@ -3782,6 +4214,27 @@ function createCockpit(o = {}) {
     else c.drawImage(imgOut, 0, 0, W, H);
   };
   let frame = 0, onA = 1, flick = 0, acc = 0;
+  const repainted = (img, map) => {
+    const c = env.createCanvas(img.width, img.height), x = c.getContext("2d");
+    x.drawImage(img, 0, 0);
+    const id = x.getImageData(0, 0, img.width, img.height), d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] !== 255) continue;
+      const to = map.get(d[i] << 16 | d[i + 1] << 8 | d[i + 2]);
+      if (to != null) {
+        d[i] = to >> 16;
+        d[i + 1] = to >> 8 & 255;
+        d[i + 2] = to & 255;
+      }
+    }
+    x.putImageData(id, 0, 0);
+    return c;
+  };
+  const middle = (img) => {
+    const c = env.createCanvas(W, H), x = c.getContext("2d");
+    x.drawImage(img, (img.width - W) / 2, 0, W, H, 0, 0, W, H);
+    return c;
+  };
   function loadShip(k) {
     if (!own(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
     const was = ck;
@@ -3844,7 +4297,7 @@ function createCockpit(o = {}) {
         q.push(k2);
       }
     }
-    const src = wide ? (given || ART[k]).wide : given || ART[k], front = (given || ART[k]).front || null;
+    const A = given || ART[k], crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null;
     frontOn = frontOff = carArt = null;
     if (given) {
       setArt(src.on, src.off, src.out);
@@ -3859,6 +4312,14 @@ function createCockpit(o = {}) {
       const im = (u) => u ? env.loadImage(u) : null;
       ready = Promise.all([src.on, src.off, src.out, front && front.on, front && front.off, front && front.live && front.live.on, front && front.live && front.live.off, front && front.lid && front.lid.on, front && front.lid && front.lid.off].map(im)).then(([a, b, c, f0, f1, l0, l1, d0, d1]) => {
         if (ck === k) {
+          if (A.repaint) {
+            a = repainted(a, A.repaint.on);
+            b = repainted(b, A.repaint.off);
+          }
+          if (crop) {
+            a = middle(a);
+            b = middle(b);
+          }
           setArt(a, b, c);
           frontOn = f0;
           frontOff = f1;
@@ -3924,7 +4385,7 @@ function createCockpit(o = {}) {
     }
   }
   let S;
-  const G = (x, y, c) => {
+  const G2 = (x, y, c) => {
     const p = paneAt(x, y);
     if (p >= 0 && !S.blown.has(p)) put(L.glass, x, y, c);
   };
@@ -3954,8 +4415,8 @@ function createCockpit(o = {}) {
       x += Math.cos(a);
       y += Math.sin(a);
       if (!glassAt(x, y)) return [x, y];
-      G(x, y, CR);
-      G(x + 1, y + 1, CS);
+      G2(x, y, CR);
+      G2(x + 1, y + 1, CS);
       if (branchy && r() < 0.035) crack(x, y, a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.6), len * (0.25 + r() * 0.3), false, r);
     }
     return [x, y];
@@ -3967,7 +4428,7 @@ function createCockpit(o = {}) {
     }
   }
   function hole(x, y, s, r) {
-    G(x, y, HOLE);
+    G2(x, y, HOLE);
     ring(x, y, 1.3 * s, DARK, 1, r);
     ring(x, y, 2.3 * s, [235, 240, 250, 230], 0.9, r);
     ring(x, y, 3.3 * s, CS, 0.6, r);
@@ -3978,15 +4439,15 @@ function createCockpit(o = {}) {
       for (let s = 0; s < L2; s++) {
         const X = cx + Math.cos(t) * (Rr + s), Y = cy + Math.sin(t) * (Rr + s);
         if (!glassAt(X, Y)) break;
-        G(X, Y, s ? CS : [150, 156, 170, 175]);
+        G2(X, Y, s ? CS : [150, 156, 170, 175]);
       }
     }
   }
   function crater(x, y, R2, r) {
     for (let j = -R2 - 1; j <= R2 + 1; j++) for (let i = -R2 - 1; i <= R2 + 1; i++) {
       const d = Math.hypot(i, j);
-      if (d < R2) G(x + i, y + j, HOLE);
-      else if (d < R2 + 1 && r() < 0.8) G(x + i, y + j, CHIP);
+      if (d < R2) G2(x + i, y + j, HOLE);
+      else if (d < R2 + 1 && r() < 0.8) G2(x + i, y + j, CHIP);
     }
   }
   const markA = (m) => m.a ?? m.seed % 6283 / 1e3;
@@ -4010,7 +4471,7 @@ function createCockpit(o = {}) {
       }
     }
   }
-  const ring = (x, y, rad, c, keep, r, w = G) => {
+  const ring = (x, y, rad, c, keep, r, w = G2) => {
     for (let t = 0; t < Math.PI * 2; t += 0.6 / Math.max(1, rad)) if (r() < keep) w(x + Math.cos(t) * rad, y + Math.sin(t) * rad, c);
   };
   const MARKS = {
@@ -4021,7 +4482,7 @@ function createCockpit(o = {}) {
         hole(m.x, m.y, 1, r);
       } else if (v === "punch") {
         const R1 = 4 + r() * 2;
-        film(G, Math.round(m.x), Math.round(m.y), Math.round(R1), Math.round(R1), [214, 222, 236, 130], 0.7);
+        film(G2, Math.round(m.x), Math.round(m.y), Math.round(R1), Math.round(R1), [214, 222, 236, 130], 0.7);
         ring(m.x, m.y, R1, CR, 0.85, r);
         ring(m.x, m.y, R1 + 1, CS, 0.6, r);
         rays(m.x, m.y, 2 + (r() * 2 | 0), 3, 9, r, R1, 0);
@@ -4030,10 +4491,10 @@ function createCockpit(o = {}) {
         const len = 8 + r() * 9;
         for (let s = 0; s <= len; s++) {
           const x = m.x - ux * s, y = m.y - uy * s, q = s / len;
-          G(x, y, q < 0.8 ? CHIP : CR);
+          G2(x, y, q < 0.8 ? CHIP : CR);
           if (q < 0.7) {
-            G(x - uy, y + ux, DARK);
-            G(x + uy, y - ux, CS);
+            G2(x - uy, y + ux, DARK);
+            G2(x + uy, y - ux, CS);
           }
           if (s > 2 && r() < 0.22) {
             const sd = r() < 0.5 ? 1 : -1;
@@ -4056,10 +4517,10 @@ function createCockpit(o = {}) {
         for (const [x, y] of pts) hole(x, y, 0.85, r);
       } else {
         const R1 = 5 + r() * 3;
-        film(G, Math.round(m.x), Math.round(m.y), Math.round(R1), Math.round(R1 * (0.8 + r() * 0.3)), [205, 215, 232, 150], 0.95);
+        film(G2, Math.round(m.x), Math.round(m.y), Math.round(R1), Math.round(R1 * (0.8 + r() * 0.3)), [205, 215, 232, 150], 0.95);
         for (let k = 0; k < 8 + r() * 6; k++) {
           const t = r() * 6.28, d = R1 + r() * 3;
-          G(m.x + Math.cos(t) * d, m.y + Math.sin(t) * d, r() < 0.5 ? CHIP : CS);
+          G2(m.x + Math.cos(t) * d, m.y + Math.sin(t) * d, r() < 0.5 ? CHIP : CS);
         }
         rays(m.x, m.y, 5 + (r() * 4 | 0), 3, 9, r, R1 * 0.6, 0.1);
         hole(m.x, m.y, 1.15, r);
@@ -4073,14 +4534,14 @@ function createCockpit(o = {}) {
         for (let y = -e; y <= e; y++) for (let x = -e; x <= e; x++) {
           const d = Math.hypot(x, y) / (Rr * (0.85 + 0.22 * Math.sin(Math.atan2(y, x) * 3 + m.seed))), X = Math.round(cx + x), Y = Math.round(cy + y);
           if (d < 0.4) {
-            G(X, Y, r() < 0.25 ? BUBBLE : SLAG);
+            G2(X, Y, r() < 0.25 ? BUBBLE : SLAG);
             m.glow.push([X, Y, d]);
           } else if (d < 0.75) {
-            G(X, Y, r() < 0.18 ? [96, 84, 76, 220] : MELT);
+            G2(X, Y, r() < 0.18 ? [96, 84, 76, 220] : MELT);
             m.glow.push([X, Y, d]);
           } else if (d < 1) {
-            if (BAYER[Y & 3][X & 3] < 10) G(X, Y, [150, 156, 170, 175]);
-          } else if (d < 1.7 && r() < (1.7 - d) * 0.35) G(X, Y, HAZE);
+            if (BAYER[Y & 3][X & 3] < 10) G2(X, Y, [150, 156, 170, 175]);
+          } else if (d < 1.7 && r() < (1.7 - d) * 0.35) G2(X, Y, HAZE);
         }
         heatChecks(cx, cy, Rr, 3 + (r() * 4 | 0), r);
       };
@@ -4092,16 +4553,16 @@ function createCockpit(o = {}) {
           for (let o2 = -Math.ceil(w) - 1; o2 <= Math.ceil(w) + 1; o2++) {
             const X = Math.round(x - uy * o2), Y = Math.round(y + ux * o2), q = Math.abs(o2) / w;
             if (q < 0.5) {
-              G(X, Y, SLAG);
+              G2(X, Y, SLAG);
               m.glow.push([X, Y, 0.2]);
             } else if (q <= 1) {
-              G(X, Y, MELT);
+              G2(X, Y, MELT);
               m.glow.push([X, Y, 0.5]);
-            } else if (r() < 0.4) G(X, Y, HAZE);
+            } else if (r() < 0.4) G2(X, Y, HAZE);
           }
           if (r() < 0.1) {
             const sd = r() < 0.5 ? 1 : -1, t = a + sd * Math.PI / 2 + (r() - 0.5) * 0.4;
-            for (let k = 0, n = 1 + (r() * 3 | 0); k < n; k++) G(x - uy * (w + 1) * sd + Math.cos(t) * k, y + ux * (w + 1) * sd + Math.sin(t) * k, CS);
+            for (let k = 0, n = 1 + (r() * 3 | 0); k < n; k++) G2(x - uy * (w + 1) * sd + Math.cos(t) * k, y + ux * (w + 1) * sd + Math.sin(t) * k, CS);
           }
         }
         burn(m.x - ux * half, m.y - uy * half, 2.5 + r());
@@ -4117,20 +4578,20 @@ function createCockpit(o = {}) {
       const v = choose(r, MARK_VARIANTS.glass.missile, m.v);
       for (let k = 0; k < 12 + r() * 14; k++) {
         const t = r() * 6.28, d = 10 + r() * 34, x = m.x + Math.cos(t) * d, y = m.y + Math.sin(t) * d;
-        G(x, y, CHIP);
-        G(x + 1, y + 1, DARK);
-        if (r() < 0.3) G(x + Math.cos(t), y + Math.sin(t), CS);
+        G2(x, y, CHIP);
+        G2(x + 1, y + 1, DARK);
+        if (r() < 0.3) G2(x + Math.cos(t), y + Math.sin(t), CS);
       }
       if (v === "web") {
-        film(G, Math.round(m.x), Math.round(m.y), 16 + (r() * 6 | 0), 14 + (r() * 6 | 0), [150, 146, 142, 110], 0.8);
+        film(G2, Math.round(m.x), Math.round(m.y), 16 + (r() * 6 | 0), 14 + (r() * 6 | 0), [150, 146, 142, 110], 0.8);
         for (let k = 0; k < 90; k++) {
           const t = r() * 6.28, d = 3 + r() * 14;
-          G(m.x + Math.cos(t) * d, m.y + Math.sin(t) * d, [30, 26, 26, 120 + r() * 80]);
+          G2(m.x + Math.cos(t) * d, m.y + Math.sin(t) * d, [30, 26, 26, 120 + r() * 80]);
         }
         rays(m.x, m.y, 8 + (r() * 5 | 0), 25, 75, r, 0, 1);
         ring(m.x, m.y, 6, CR, 0.6, r);
         ring(m.x, m.y, 12, CS, 0.5, r);
-        for (let k = 0; k < 14; k++) G(m.x + r() * 6 - 3, m.y + r() * 6 - 3, CHIP);
+        for (let k = 0; k < 14; k++) G2(m.x + r() * 6 - 3, m.y + r() * 6 - 3, CHIP);
       } else if (v === "bullseye") {
         const n = 3 + (r() * 3 | 0);
         let rad = 5 + r() * 2;
@@ -4143,7 +4604,7 @@ function createCockpit(o = {}) {
         crater(m.x, m.y, 3, r);
       } else {
         const rx = 20 + r() * 10, ry = 15 + r() * 8;
-        film(G, Math.round(m.x), Math.round(m.y), Math.round(rx), Math.round(ry), [214, 222, 236, 120], 1.2);
+        film(G2, Math.round(m.x), Math.round(m.y), Math.round(rx), Math.round(ry), [214, 222, 236, 120], 1.2);
         for (let k = 0; k < 34; k++) {
           const t = r() * 6.28, d = Math.sqrt(r());
           crack(m.x + Math.cos(t) * rx * d, m.y + Math.sin(t) * ry * d, r() * 6.28, 3 + r() * 6, false, r);
@@ -4167,7 +4628,7 @@ function createCockpit(o = {}) {
         y += sb * 2;
       }
       const chips = (n) => {
-        for (let k = 0; k < n; k++) G(x + r() * 6 - 3, y + r() * 6 - 3, k % 3 ? CS : CHIP);
+        for (let k = 0; k < n; k++) G2(x + r() * 6 - 3, y + r() * 6 - 3, k % 3 ? CS : CHIP);
       };
       if (v === "run") {
         chips(12);
@@ -4180,8 +4641,8 @@ function createCockpit(o = {}) {
           for (let s = 0; s < L2; s++) {
             const X = sx + Math.cos(aa) * s, Y = sy + Math.sin(aa) * s;
             if (!glassAt(X, Y) || r() < 0.12) continue;
-            G(X, Y, r() < 0.25 ? CHIP : CR);
-            if (r() < 0.06) G(X + 1, Y + 1, DARK);
+            G2(X, Y, r() < 0.25 ? CHIP : CR);
+            if (r() < 0.06) G2(X + 1, Y + 1, DARK);
           }
         }
         crack(x, y, back + (r() - 0.5) * 0.6, 20 + r() * 30, true, r);
@@ -4201,8 +4662,8 @@ function createCockpit(o = {}) {
             Y += Math.sin(a0);
             g--;
           }
-          G(X, Y, r() < 0.5 ? CHIP : CR);
-          if (r() < 0.5) G(X + cb, Y + sb, CS);
+          G2(X, Y, r() < 0.5 ? CHIP : CR);
+          if (r() < 0.5) G2(X + cb, Y + sb, CS);
           if (r() < 0.12) crack(X, Y, back + (r() - 0.5) * 0.8, 3 + r() * 9, false, r);
         }
         for (const sd of [0, Math.PI]) crack(x + cb * 5, y + sb * 5, t + sd + (r() - 0.5) * 0.3, L2, false, r);
@@ -4211,16 +4672,16 @@ function createCockpit(o = {}) {
         chips(8);
         const [fx, fy] = crack(x, y, back + (r() - 0.5) * 0.2, 15 + r() * 25, false, r);
         for (const sd of [-1, 1]) crack(fx, fy, back + sd * (0.35 + r() * 0.35), 40 + r() * 60, true, r);
-        for (let k = 0; k < 5; k++) G(fx + r() * 4 - 2, fy + r() * 4 - 2, CHIP);
+        for (let k = 0; k < 5; k++) G2(fx + r() * 4 - 2, fy + r() * 4 - 2, CHIP);
       }
     },
     chip(m, r) {
       const x = Math.round(m.x), y = Math.round(m.y), d = [[1, 0], [0, 1], [-1, 0], [0, -1]][r() * 4 | 0];
-      G(x, y, CHIP);
-      G(x + d[0], y + d[1], CR);
-      if (r() < 0.5) G(x - d[1], y + d[0], CR);
+      G2(x, y, CHIP);
+      G2(x + d[0], y + d[1], CR);
+      if (r() < 0.5) G2(x - d[1], y + d[0], CR);
       for (const [bx, by] of [[1, 1], [0, 1], [1, 0]]) if (!(bx === d[0] && by === d[1])) {
-        G(x + bx, y + by, [24, 24, 32, 170]);
+        G2(x + bx, y + by, [24, 24, 32, 170]);
         break;
       }
       const n = 1 + (r() < 0.5 ? 1 : 0), a0 = markA(m);
@@ -4229,19 +4690,19 @@ function createCockpit(o = {}) {
         for (let s = 2; s < 2 + len; s++) {
           const rx = Math.round(x + Math.cos(a) * s), ry = Math.round(y + Math.sin(a) * s);
           if (!glassAt(rx, ry)) break;
-          G(rx, ry, s === 2 ? CR : CS);
+          G2(rx, ry, s === 2 ? CR : CS);
         }
       }
     },
     scrape(m, r) {
-      streak(m, r, 6 + r() * 8, G, CR, CHIP, [24, 24, 32, 170], glassAt);
+      streak(m, r, 6 + r() * 8, G2, CR, CHIP, [24, 24, 32, 170], glassAt);
     }
   };
   function craze(p) {
     const r = mulberry(p * 977 + 3);
     for (const j of paneList[p]) {
       const x = xOf(j), y = yOf(j);
-      if ((x * 7 + y * 3) % 5 === 0) G(x, y, [215, 225, 240, 70]);
+      if ((x * 7 + y * 3) % 5 === 0) G2(x, y, [215, 225, 240, 70]);
     }
     for (let k = 0; k < Math.max(12, paneList[p].length / 900); k++) {
       const j = paneList[p][r() * paneList[p].length | 0];
@@ -5227,12 +5688,12 @@ function createCockpit(o = {}) {
   };
   const webPx = ([x, y, , k]) => {
     if (k === 0) {
-      G(x, y, CR);
-      G(x + 1, y + 1, CS);
-    } else if (k === 1) G(x, y, CR);
+      G2(x, y, CR);
+      G2(x + 1, y + 1, CS);
+    } else if (k === 1) G2(x, y, CR);
     else {
-      G(x, y, [228, 236, 255, 220]);
-      G(x, y + 1, CS);
+      G2(x, y, [228, 236, 255, 220]);
+      G2(x, y + 1, CS);
     }
   };
   function fail(p, x, y) {
@@ -7081,9 +7542,49 @@ function createCockpit(o = {}) {
   return api;
 }
 
+// src/fleet.js
+var own2 = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+var num2 = (h) => parseInt(h.slice(1), 16);
+function offOf(c, rim) {
+  let d = [Math.round((c >> 16) * 0.42 + 3), Math.round((c >> 8 & 255) * 0.46 + 5), Math.round((c & 255) * 0.56 + 12)];
+  if (rim) {
+    const [s, t] = rim === 2 ? [[150, 172, 212], 0.55] : [[86, 100, 132], 0.35];
+    d = d.map((v, i) => Math.round(v + (s[i] - v) * t));
+  }
+  return d[0] << 16 | d[1] << 8 | d[2];
+}
+function repaintMaps(type, side) {
+  const a = cabinPaint(type), b = cabinPaint(type, side), on = /* @__PURE__ */ new Map(), off = /* @__PURE__ */ new Map();
+  for (const ramp3 of ["frame", "hull"]) a[ramp3].forEach((h, i) => {
+    const from = num2(h), to = num2(b[ramp3][i]);
+    if (!on.has(from)) on.set(from, to);
+    for (const rim of [0, 1, 2]) {
+      const f = offOf(from, rim);
+      if (!off.has(f)) off.set(f, offOf(to, rim));
+    }
+  });
+  return { on, off };
+}
+function addShip(pack, o = {}) {
+  const id = pack && pack.id;
+  if (!own2(FLEET, id) || !pack.data || !pack.art) throw new Error("cockpit-gen: not a ship pack");
+  const want = o.side == null ? null : String(o.side);
+  if (want != null && want !== "police" && !factionId(want)) throw new Error("cockpit-gen: unknown side " + want);
+  const paint = paintId(id, want), key = paint === paintId(id) ? id : id + "@" + paint;
+  if (own2(SHIP_DATA, key)) return key;
+  SHIP_DATA[key] = pack.data;
+  SHIPS[key] = { ...FLEET[id], paint };
+  KIT[key] = KIT[id];
+  PHOS[key] = PHOS[id];
+  KIT_STYLE[key] = fleetStyle(id, paint);
+  ART[key] = key === id ? pack.art : { ...pack.art, repaint: repaintMaps(id, paint) };
+  return key;
+}
+var FLEET_IDS = Object.keys(SHIP_TYPES);
+
 // src/popout.js
 var CACHE_MAX = 24;
-var own2 = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
+var own3 = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
 var LV2 = [-0.55, -0.83];
 var INSET = 4;
 var OUT = 4;
@@ -7102,7 +7603,7 @@ function createPopout(o = {}) {
     c.height = h;
     return c;
   } };
-  let ship = own2(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
+  let ship = own3(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
   const VW = Math.max(W, Math.min(MAX_W, Math.round(+o.width) || W));
   const cache = /* @__PURE__ */ new Map(), scratch = env.createCanvas(VW, H), sx = scratch.getContext("2d");
   const pal = () => {
@@ -7133,7 +7634,7 @@ function createPopout(o = {}) {
       const qx = Math.abs(px + 0.5 - w / 2) - w / 2 + r, qy = Math.abs(py + 0.5 - h / 2) - h / 2 + r;
       return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
     };
-    const G = OUT + INSET, scr = (px, py) => px >= G && px < w - G && py >= G && py < h - G;
+    const G2 = OUT + INSET, scr = (px, py) => px >= G2 && px < w - G2 && py >= G2 && py < h - G2;
     for (let py = 0; py < ch; py++) for (let px = 0; px < cw; px++) {
       if (sd(px, py) <= 0) continue;
       if (sd(px - SHADOW + 1, py - SHADOW + 1) <= 0 && dz5(px, py) < 0.6) set(px, py, P.H[0]);
@@ -7145,7 +7646,7 @@ function createPopout(o = {}) {
       if (s > -1.2) set(px, py, P.H[0]);
       else if (s > -3.2) set(px, py, P.B[lit > 0.35 ? 6 : lit > -0.35 ? 4 : 2]);
       else if (scr(px, py)) set(px, py, [4, 6, 10]);
-      else if (scr(px - 1, py - 1) || scr(px + 1, py + 1) || scr(px - 1, py + 1) || scr(px + 1, py - 1)) set(px, py, px < G + 1 || py < G + 1 ? P.H[0] : P.B[5]);
+      else if (scr(px - 1, py - 1) || scr(px + 1, py + 1) || scr(px - 1, py + 1) || scr(px + 1, py - 1)) set(px, py, px < G2 + 1 || py < G2 + 1 ? P.H[0] : P.B[5]);
       else set(px, py, pick2(P.B.slice(2, 6), 0.62 - py / (h * 3) - px / (w * 7), px, py));
     }
     const bolt = (bx, by) => {
@@ -7178,7 +7679,7 @@ function createPopout(o = {}) {
       return ship;
     },
     setShip(k) {
-      if (own2(KIT_STYLE, k)) ship = k;
+      if (own3(KIT_STYLE, k)) ship = k;
     },
     /** The glass of a monitor placed at { x, y, w, h }: where the game paints its picture. */
     screen(r) {
@@ -7248,15 +7749,38 @@ function dark(ctx, x, y, w, h, e) {
   ctx.fillStyle = "#03030a";
   for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) if (dz5(px, py) < a) ctx.fillRect(px, py, 1, 1);
 }
+
+// src/cuts.js
+var SILL = 0.8;
+var CUTS = {
+  shuttle: { w: 72, h: 40, sill: SILL, rows: "56.14e2./26.12b3.31e/10.29b2.31e/8.31b.32e/7.32b.32e/7.31b4.14e16./7.25b10.29d./9.6b24.33d/27.8c3.34d/11.14a.10c2.34d/7.18a11c2.34d/6.20a10c2.34d/6.20a10c.35d/6.20a10c.35d/6.20a10c.35d/6.20a9c2.35d/6.20a9c2.35d/6.20a9c2.35d/5.21a9c.36d/5.21a9c.36d/5.21a9c.36d/5.21a9c.36d/5.21a8c2.36d/5.21a8c2.36d/5.21a8c.37d/5.21a8c2.36d/5.20a.8c3.33d2./5.20a2.5c7.15d18./7.11a54./72./72./72./72./72./72./72./72./72./72./72." },
+  courier: { w: 72, h: 40, sill: SILL, rows: "53.18d./52.20d/51.21d/51.21d/51.21d/43.5b2.22c/26.24b21ce/15.9a.24b21c2e/4.21a23b21c3e/2.23a22b21c4e/2.23a21b21c5e/2.23a21b20c6e/2.23a20b21c6e/2.23a19b21c7e/2.23a18b21c8e/2.23a17b21c9e/2.23a16b21c10e/2.23a15b21c11e/2.23a15b20c12e/2.23a14b20c13e/2.23a13b21c13e/3.22a12b21c14e/4.21a11b21c15e/5.20a10b21c16e/6.19a9b21c17e/7.18a9b20c18e/9.14a5.b5.19c19e/72./72./72./72./72./72./72./72./72./72./72./72./72." },
+  tug: { w: 72, h: 40, sill: SILL, rows: "72./72./72./68.4e/62.10e/46.6d7.13e/43.12d2.15e/32.5c5.14d.15e/29.11c.16d15e/17.7b4.13c16d15e/6.2a7.11b.14c16d15e/2.9a3.13b15c15d15e/.12a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/.12a.12b2.13c.14d2.14e/72./72./72./72./72./72./72./72./72./72./72./72./72." },
+  fighter: { w: 72, h: 40, sill: SILL, rows: "22.b2.46e./16.9b46e./10.15b44e2g./4.21b34e13g/2.23b29e18g/2.24b2c22e22g/2.23b5c17e25g/2.23b7c13e27g/2.23b9c8e30g/2.23b11c5e30gh/2.23b13c.25g8h/2.23b12c4d19g3f9h/2.23b11c7d15g6f8h/2.22b.10c10d11g7f9h/4.5b16a9c13d7g9f9h/2.23a7c17d4g10f9h/2.23a6c20d.11f9h/2.23a6c20d12f9h/2.23a5c20d13f9h/2.24a3c20d14f9h/2.24a3.20d14f9h/2.24a2.20d14f10h/2.24a2.20d14f10h/2.24a2.19d15f10h/2.24a2.19d15f10h/2.24a.20d15f10h/3.22a3.18d2.13f.10h/72./72./72./72./72./72./72./72./72./72./72./72./72." },
+  cutter: { w: 72, h: 40, sill: SILL, rows: "39.32f./38.34f/38.34f/37.35f/38.33f./37.34e./17.6a11.38e/6.19a.6c.39e/3.22a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a7c40e/2.23a7c40e/2.23a7c40e/.24a7c40e/2.23a7c40e/2.23a7c2.38e/3.22a7c4.36e/3.22a6c7.34e/4.21a5c10.32e/5.20a18.29e/5.19a21.27e/7.15a25.24e./37.7d28./11.13b4.18d26./7.18b.20d26./6.20b21d25./6.20b21d25./7.19b21d25./7.19b21d25./7.19b21d25./8.18b21d25./8.18b22d24./9.16b.21d25./10.14b3.19d26." },
+  interceptor: { w: 72, h: 40, sill: SILL, rows: "25.42b5./16.8a.42b5./11.14a40b7c/6.19a32b15c/2.23a28b19c/25a25b22c/25a22b25c/25a19b28c/25a17b30c/25a15b32c/25a13b26c8d/25a12b23c12d/25a11b21c15d/25a9b21c17d/25a8b20c19d/25a7b19c21d/25a6b19c22d/25a6b18c23d/25a5b18c24d/26a3b18c25d/26a3.18c25d/26a2.18c26d/26a2.18c26d/26a2.17c27d/26a2.17c27d/25a2.18c27d/2.22a4.16c.27d/72./72./72./72./72./72./72./72./72./72./72./72./72." },
+  hauler: { w: 72, h: 40, sill: SILL, rows: "72./39.15e2.15g./30.5d3.17e17g/26.10d.18e17g/12.13b12d18e17g/7.18b11d.18e17g/6.19b11d2.16e2.15g./6.19b11d36./6.19b10d4.30f3./6.19b2.5d5.35f/7.13b6.8c2.36f/7.18a10c.36f/5.20a10c.36f/5.20a10c.36f/5.20a10c.36f/5.20a10c.36f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a.8c2.35f./6.17a49./72./72./72./72./72./72./72./72./72./72./72./72./72." },
+  gunship: { w: 72, h: 40, sill: SILL, rows: "72./56.2e.13g/49.10e13g/42.17e13g/40.19e13g/39.20e13g/39.20e13g/39.20e.12g/19.6b14.14e6d13f/13.13b13.7e13d13f/8.18b13.20d13f/6.20b9.2c.21d13f/6.20b5.7c21d13f/6.19b3.10c21d13f/6.15b3a.12c22d13f/7.18a12c22d13f/5.20a11c23d13f/5.20a11c23d13f/5.20a11c22d14f/5.20a10c23d14f/5.20a10c23d14f/5.20a9c24d14f/5.20a9c24d14f/5.20a9c24d14f/5.20a8c25d14f/5.20a8c25d14f/5.20a8c.17d21./6.18a48./72./72./72./72./72./72./72./72./72./72./72./72." },
+  freighter: { w: 72, h: 40, sill: SILL, rows: "72./59.12g./48.24g/47.25g/47.25g/47.25g/48.18g6./50.2g20./61.2f2.7h/52.13f7h/42.8d14f8h/35.15d14f8h/23.11b16d14f8h/19.15b16d14f8h/18.16b15d15f8h/17.16b16d15f8h/16.16b17d15f8h/15.17b16d16f8h/14.17b17d16f8h/13.18b17d16f8h/13.17b17d16f9h/12.18b17d16f.8h/12.17b.16d4.11e11./12.14a.20c15e10./11.16a21c15e9./11.16a21c15e9./11.16a22c14e9./11.16a21c2.12e10./12.13a47./72./72./72./72./72./72./72./72./72./72./72." },
+  corvette: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./72./3.a68./.13a.4b53./.13a13b.4c40./.13a13b13c6d26./.14a12b13c13d.4e14./.14a13b12c13d13e6f/2.13a13b12c13d13e6f/2.13a13b13c12d13e6f/2.14a12b13c12d13e6f/2.14a12b13c12d13e6f/3.13a12b13c12d13e6f/3.13a12b13c12d13e6f/3.13a13b12c12d13e6f/3.13a13b12c13d12e6f/3.14a12b12c13d12e6f/4.13a12b12c13d12e6f/4.13a12b13c12d12e6f/4.13a12b13c12d12e6f/4.13a13b12c12d12e6f/4.14a12b12c12d12e.5f/5.13a12b12c9d21./5.13a12b.2c39./6.10a56./72./72./72./72./72./72./72./72./72./72./72./72." },
+  destroyer: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./35.11c2.24e/32.15c25e/31.15c.25e/31.15c26e/30.15c.26e/29.15c3.24e./30.7c8.27d/32.7b5.28d/21.a4.14b2.30d/7.18a14b2.31d/2.23a13b2.32d/.24a12b.34d/.24a11b.35d/.24a9b2.36d/.24a9b.37d/.24a7b.39d/.24a6b.40d/.24a5b.41d/.23a7.41d/4.9a19.40d/33.39d/34.38d/36.36d/72./72./72./72./72./72./72./72./72./72./72./72./72." },
+  tanker: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./72./43.12e11g6j/42.13e11g6j/42.13e11g6j/40.2d13e11g6j/35.8d12e11g6j/29.5c9d12f11h6i/26.9c8d12f11h6i/19.7b9c8d12f11h6i/14.3a9b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b8c2.d35./9.9a7b47./11.a60./72./72./72./72./72./72./72./72./72./72./72." },
+  bulker: { w: 72, h: 40, sill: SILL, rows: "72./72./72./30.3b7.32c/11.12a3.9b3.34c/6.19a10b2.35c/5.20a10b2.35c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/6.19a10b.36c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/7.18a9b.37c/7.18a9b2.36c/7.18a.7b5.34c/8.16a4.2b42./10.6a56./72./72./72./72./72./72./72./72./72." },
+  frigate: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./55.6d11./45.18d9./39.24d9./32.6c25d9./27.12c24d9./26.13c21d12./26.13c.10d16.4e2./26.13c10.23e/26.10c2b3.31e/27.4c9b32e/22.2a3.13b32e/11.15a14b32e/8.18a13b33e/7.19a13b33e/7.19a13b33e/7.19a12b34e/7.19a12b34e/8.18a12b34e/8.18a11b35e/8.18a11b35e/8.18a11b35e/8.18a10b2.33e./9.13a50./72./72./72./72./72./72./72./72./72./72./72./72./72." },
+  cruiser: { w: 72, h: 40, sill: SILL, rows: "72./72./72./60.12i/42.16f14i/30.28f14i/21.3c.33f14i/14.11c33f14i/7.18c33f14i/2.23c33f14i/.24c25f22g/.24c12f5d2.28g/.23c2.17d29g/.18c24d29g/2.9c2.30d29g/4.9a30d29g/2.11a30d29g/.12a30d29g/.12a30d29g/.11a31d13g3.13h/.11a28d17e15h/.11a17d28e15h/.11a9d3.33e15h/2.9a2.10b34e15h/3.4a16b34e15h/2.21b34e15h/.22b25e24./.22b12e37./.21b50./.17b54./2.8b62./72./72./72./72./72./72./72./72./72." }
+};
 export {
   ANNIHILATIONS,
   CAUTIONS,
   COCKPITS,
   COCKPIT_PAINT,
   CONDITIONS,
+  CUTS,
   FACTIONS,
   FACTION_ALIAS,
   FLAVOURS,
+  FLEET,
+  FLEET_IDS,
   FLUID_VARIANTS,
   FUELS,
   KIT,
@@ -7272,16 +7796,21 @@ export {
   SHIPS,
   SHIP_COCKPITS,
   SHIP_IDS,
+  SHIP_PAINT,
   SHIP_TYPES,
+  TYPE_COCKPITS,
   UNIVERSE,
   VERSION as UNIVERSE_VERSION,
   WEAPONS,
+  addShip,
+  cabinPaint,
   createBlasts,
   createCockpit,
   createPopout,
   decksIn,
   factionId,
   factionOf,
+  paintId,
   placesOf,
   regionOf,
   shipOf,

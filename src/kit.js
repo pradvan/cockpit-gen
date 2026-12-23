@@ -80,7 +80,7 @@ export function createKit(env, labels = {}, opts = {}) {
   // ---------- recipe pieces ----------
   /** A raised housing: outline, a two-pixel chamfer lit by its normal, a dark seam, a dithered face lighter at the top, a cast shadow. */
   function slab(P, x0, y0, w, h, R, o = {}) {
-    const r = o.r ?? 3, bev = o.bev ?? 2, sd = o.sd || sdBox(x0, y0, w, h, r), sh = o.shadow ?? 3, fa = o.fa ?? 2, fb = o.fb ?? 4, t0 = o.t0 ?? 0.8, t1 = o.t1 ?? 0.25;
+    const r = Math.max(0, (o.r ?? 3) + (o.r === 0 ? 0 : st.soft || 0)), bev = o.bev ?? 2, sd = o.sd || sdBox(x0, y0, w, h, r), sh = o.shadow ?? 3, fa = o.fa ?? 2, fb = o.fb ?? 4, t0 = o.t0 ?? 0.8, t1 = o.t1 ?? 0.25;
     const face = R.slice(fa, fb + 1);
     for (let y = y0 - 1; y < y0 + h + sh + 1; y++) for (let x = x0 - 1; x < x0 + w + sh + 1; x++) {
       const cx = x + 0.5, cy = y + 0.5, s = sd(cx, cy);
@@ -171,6 +171,23 @@ export function createKit(env, labels = {}, opts = {}) {
   // ---------- sprites for the moving parts ----------
   /** A bat toggle: frames 0 (down) .. 4 (up), drawn round its nut at (c, c+?). Returns { img, w, h, ox, oy, n }. */
   function toggleSprites(big) {
+    if (st.toggle === "rocker") { // a rocker: the half that is out catches the light, a lamp dot shows on the half pressed in when it is on
+      const w = 7, h = big ? 14 : 10, ox = 3, oy = h >> 1, n = 5, S = st.S, half = (h - 2) >> 1, lit = rgb(LAMP[st.lamp][1]);
+      const strip = sprite(w * n, h, (P) => { for (let f = 0; f < n; f++) { const t = f / (n - 1), x0 = f * w + 1;
+        for (let j = 0; j < h - 2; j++) for (let i = 0; i < 5; i++) { const top = j < half, edge = i === 0 || i === 4 || j === 0 || j === h - 3, out = t === 0.5 ? null : top !== t > 0.5;
+          P.set(x0 + i, 1 + j, edge ? S[0] : out === null ? S[4] : out ? (j === 1 || j === half ? S[6] : S[5]) : S[2]); }
+        if (t > 0.5) { P.set(x0 + 2, 1 + (half >> 1), lit); P.set(x0 + 2, 2 + (half >> 1), lit); }
+        for (let j = 2; j < h; j++) P.set(x0 + 5, j, 0x050406); } });
+      return { ...strip, w, h, ox, oy, n };
+    }
+    if (st.toggle === "push") { // a push button: out and grey, or in and lit
+      const w = 7, h = big ? 10 : 8, ox = 3, oy = h >> 1, n = 5, S = st.S, L2 = LAMP[st.lamp].map(rgb);
+      const strip = sprite(w * n, h, (P) => { for (let f = 0; f < n; f++) { const t = f / (n - 1), x0 = f * w + 1, dy = t > 0.5 ? 1 : 0, ch = h - 4;
+        for (let j = 0; j < ch; j++) for (let i = 0; i < 5; i++) { const edge = i === 0 || i === 4 || j === 0 || j === ch - 1;
+          P.set(x0 + i, 1 + dy + j, edge ? S[0] : t > 0.5 ? (j === 1 && i === 1 ? L2[2] : L2[1]) : j === 1 ? S[6] : i === 3 ? S[3] : S[5]); }
+        if (!dy) for (let i = 0; i < 5; i++) { P.set(x0 + i, 1 + ch, S[1]); P.set(x0 + i + 1, 2 + ch, 0x050406); } } });
+      return { ...strip, w, h, ox, oy, n };
+    }
     const up = big ? 9 : 5, dn = big ? 6 : 3, bw = big ? 3 : 2, w = 7, h = up + dn + 5, ox = 3, oy = up + 2, n = 5, S = st.S;
     const strip = sprite(w * n, h, (P) => { for (let f = 0; f < n; f++) {
       const a = (f / (n - 1)) * 2 - 1, len = a > 0 ? a * up : a * dn, x0 = f * w + ox - (bw >> 1), tip = Math.round(oy - len);
@@ -240,11 +257,11 @@ export function createKit(env, labels = {}, opts = {}) {
     return { ...strip, w: sz, h: sz, ox: c, oy: c, n };
   }
   /** The yaw stick at nine leans: shaft out of the boot, a rubber grip with a red button and a hat on top. */
-  function stickSprites(w, h, base) {
+  function stickSprites(w, h, base, curve) {
     const n = 9, S = st.S, R = st.knobR;
     const strip = sprite(w * n, h, (P) => { for (let f = 0; f < n; f++) {
       const lean = (f / (n - 1)) * 2 - 1, ox = f * w, bx = w / 2, tx = w / 2 + lean * 6, ty = 15;
-      for (let y = ty; y <= base; y++) { const t = (y - ty) / (base - ty), x = Math.round(tx + (bx - tx) * t);
+      for (let y = ty; y <= base; y++) { const t = (y - ty) / (base - ty), x = Math.round(tx + (bx - tx) * t + (curve ? Math.sin(t * Math.PI) * 4 : 0));
         P.set(ox + x - 1, y, S[6]); P.set(ox + x, y, S[4]); P.set(ox + x + 1, y, S[2]); P.set(ox + x + 2, y, S[0]); }
       const gx = Math.round(tx) - 4, gy = 1; // the grip: a rounded rubber column, ridged for the fingers
       for (let j = 0; j < 16; j++) for (let i = 0; i < 9; i++) {
@@ -268,6 +285,42 @@ export function createKit(env, labels = {}, opts = {}) {
         const e = i === 0 || i === hw - 1 || j === 0 || j === 5; P.set(i, j, e ? R[0] : j === 1 ? R[6] : j === 2 ? R[5] : j === 4 ? R[2] : pick(R.slice(2, 5), 0.6 - i / hw * 0.4, i, j)); }
       P.set(1, 1, S[6]); for (let i = 1; i <= hw; i++) P.set(i, 6, 0x050406);
       const m = hw >> 1; for (let j = 6; j < 9; j++) { P.set(m - 1, j, S[5]); P.set(m, j, S[2]); }
+    });
+  }
+  /**
+   * A wheel on its column at nine turns: "wheel" (a road wheel: a rubber rim, three spokes), "helm" (a ship's wheel: a
+   * rim and eight spokes that run out past it into handles) or "yoke" (a bar with two grips). The hub is at w / 2, hubY.
+   */
+  function wheelSprites(kind, w, h) {
+    const n = 9, S = st.S, R = st.knobR, F = st.FR, cx = w / 2, hubY = Math.round(h * (kind === "yoke" ? 0.4 : 0.47)), RM = Math.min(cx - 1.5, hubY - 1.5), turn = kind === "wheel" ? 1.1 : kind === "helm" ? 0.8 : 0.55;
+    const seg = (px, py, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, t = clamp01(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)); return Math.hypot(px - ax - vx * t, py - ay - vy * t); };
+    const strip = sprite(w * n, h, (P) => { for (let f = 0; f < n; f++) { const a = ((f / (n - 1)) * 2 - 1) * turn, ca = Math.cos(a), sa = Math.sin(a), ox = f * w;
+      for (let y = hubY; y < h; y++) [S[6], S[4], S[2], S[0]].forEach((c, i) => P.set(ox + cx - 2 + i, y, c)); // the column
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const px = x + 0.5 - cx, py = y + 0.5 - hubY, d = Math.hypot(px, py), lit = (px * LV[0] + py * LV[1]) / RM;
+        const rx = px * ca + py * sa, ry = -px * sa + py * ca; let c = -1; // the pixel in the wheel's own turn
+        if (kind === "wheel") { const rim = Math.abs(d - (RM - 2.2));
+          for (const k of [Math.PI / 2, Math.PI / 2 + 2.2, Math.PI / 2 - 2.2]) { const e = seg(px, py, 0, 0, Math.cos(a + k) * (RM - 3), Math.sin(a + k) * (RM - 3)); if (e < 1.7) c = e > 1 ? S[1] : pick(S.slice(3, 7), 0.5 + lit, x, y); }
+          if (rim <= 2.2) c = rim > 1.4 ? R[0] : pick(R.slice(1, 6), 0.45 + 0.8 * lit, x, y);
+        } else if (kind === "helm") { const Rr = RM * 0.66, rim = Math.abs(d - Rr), th = Math.atan2(ry, rx), near = Math.abs(((th / (Math.PI / 4)) % 1 + 1.5) % 1 - 0.5) * (Math.PI / 4) * d; // how far from the nearest of eight spokes
+          if (d > 3 && d < RM && near < (d > Rr + 2 ? 1.6 : 1.0)) c = d > RM - 1 || near > (d > Rr + 2 ? 0.9 : 0.6) ? F[1] : pick(F.slice(3, 7), 0.5 + lit, x, y);
+          if (rim <= 1.9) c = rim > 1.1 ? F[0] : pick(F.slice(2, 7), 0.5 + 0.8 * lit, x, y);
+        } else { const Rw = RM - 2, bar = seg(rx, ry, -Rw, 0, Rw, 0), grip = Math.min(seg(rx, ry, -Rw, 1, -Rw, -Rw * 0.75), seg(rx, ry, Rw, 1, Rw, -Rw * 0.75));
+          if (bar < 1.8) c = bar > 1 ? S[1] : pick(S.slice(3, 7), 0.5 + lit, x, y);
+          if (grip < 2.6) c = grip > 1.7 ? R[0] : pick(R.slice(1, 6), 0.45 + 0.8 * lit, x, y); }
+        if (d < 4.6) c = d > 3.7 ? S[0] : pick(S.slice(2, 7), 0.5 + 0.9 * ((px * LV[0] + py * LV[1]) / 4.6), x, y); // the hub
+        if (c >= 0) P.set(ox + x, y, c); }
+    } });
+    return { ...strip, w, h, n, hubY };
+  }
+  /** A thrust quadrant's handle: two round knobs on their stems, a bar joining them. */
+  function quadHandle() {
+    const S = st.S, R = st.knobR;
+    return sprite(19, 10, (P) => {
+      for (const x0 of [0, 12]) { for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { if ((i === 0 || i === 5) && (j === 0 || j === 5)) continue; const e = i === 0 || i === 5 || j === 0 || j === 5;
+          P.set(x0 + i, j, e ? R[0] : j === 1 ? R[6] : i < 3 ? R[5] : R[3]); }
+        for (let j = 6; j < 10; j++) { P.set(x0 + 2, j, S[5]); P.set(x0 + 3, j, S[2]); } }
+      for (let i = 6; i < 12; i++) { P.set(i, 2, S[5]); P.set(i, 3, S[2]); }
+      for (let i = 1; i < 18; i++) if (P.get(i, 6) < 0) P.set(i + 1, 6, 0x050406);
     });
   }
   /** An annunciator tile lit amber (1) or red (2), its legend dark on the glow. */
@@ -305,36 +358,41 @@ export function createKit(env, labels = {}, opts = {}) {
     bolt(P, s.x + 4, s.y + 4); bolt(P, s.x + s.w - 5, s.y + 4);
     return null;
   };
-  B.mfd = (P, s, o) => {
-    const R = st.body, { x, y, w, h } = s, sx = x + 7, sy = y + 6, sw = w - 14, sh = 46;
+  B.mfd = (P, s, o) => { // look: the keys in a row under the screen (the first), "tab" small ones in the bezel, "side" a column beside it (flip: on the left)
+    const R = st.body, { x, y, w, h } = s, look = s.look || "keys", sx = x + (look === "side" && s.flip ? 18 : 7), sy = y + 6, sw = 68, sh = 46;
     slab(P, x, y, w, h, R, { r: 4 });
     const sd = sdBox(sx, sy, sw, sh, 2);
     well(P, sd, sx, sy, sw, sh, R, deadGlass(sx, sy, sw, sh));
     glare(P, sx, sy, sw, sh, (a, b) => sd(a + 0.5, b + 0.5) <= 0);
     for (const [bx, by] of [[x + 3, y + 3], [x + w - 4, y + 3], [x + 3, y + h - 4], [x + w - 4, y + h - 4]]) bolt(P, bx, by);
     const pre = s.id === "target" ? "targetBtn" : "ownBtn";
-    for (let k = 0; k < 5; k++) { const bx = x + 10 + k * 13, by = y + 57;
-      slab(P, bx, by, 10, 8, st.bez, { r: 2, bev: 1, shadow: 2, seam: false, wear: false, fa: 3, fb: 5 });
-      for (let i = 3; i < 7; i++) P.set(bx + i, by + 4, st.bez[1]);
-      o.ctl.push({ id: pre + k, kind: "button", x: bx, y: by, w: 10, h: 8 }); }
+    for (let k = 0; k < 5; k++) { const [bx, by, bw, bh] = look === "tab" ? [x + 9 + k * 13, y + 55, 11, 5] : look === "side" ? [s.flip ? x + 5 : x + 80, y + 5 + k * 10, 9, 8] : [x + 10 + k * 13, y + 57, 10, 8];
+      slab(P, bx, by, bw, bh, st.bez, { r: look === "tab" ? 1 : 2, bev: 1, shadow: look === "tab" ? 1 : 2, seam: false, wear: false, fa: 3, fb: 5 });
+      if (look !== "tab") for (let i = 3; i < bw - 3; i++) P.set(bx + i, by + 4, st.bez[1]);
+      o.ctl.push({ id: pre + k, kind: "button", x: bx, y: by, w: bw, h: bh }); }
     if (st.hood) slab(P, x - 1, y - 5, w + 2, 9, R, { r: 2, t0: 0.7, t1: 0.4 }); // a sun hood over the screen
     const id = s.id === "target" ? "target" : "ownship";
     o.scr.push({ id, x: sx, y: sy, w: sw, h: sh });
     o.glass.push({ id, x: sx, y: sy, w: sw, h: sh, round: false });
     return { t: "mfd", cx: sx + sw / 2, cy: sy + sh / 2, rad: 30, kg: (a, b) => sd(a + 0.5, b + 0.5) <= 0, scr: id };
   };
-  B.radar = (P, s, o) => {
-    const R = st.body, { x, y, w, h } = s, cx = x + 40, cy = y + 38;
-    slab(P, x, y, w, h, R, { r: 7 });
-    for (const [bx, by] of [[x + 5, y + 5], [x + w - 6, y + 5], [x + 5, y + h - 6], [x + w - 6, y + h - 6]]) bolt(P, bx, by);
-    ring(P, cx, cy, 30, 35.5, st.bez);
-    const sd = sdCircle(cx, cy, 30);
-    for (let j = -30; j < 30; j++) for (let i = -30; i < 30; i++) { const X = cx + i, Y = cy + j; if (sd(X + 0.5, Y + 0.5) <= 0) P.set(X, Y, deadGlass(cx - 30, cy - 30, 60, 60)(X, Y), 2); }
-    glare(P, cx - 30, cy - 30, 60, 60, (a, b) => sd(a + 0.5, b + 0.5) <= -1);
-    o.scr.push({ id: "radar", x: cx - 30, y: cy - 30, w: 60, h: 60, round: true });
-    o.glass.push({ id: "radar", x: cx - 30, y: cy - 30, w: 60, h: 60, round: true });
-    return { t: "radar", cx, cy, rad: 32, kg: (a, b) => sd(a + 0.5, b + 0.5) <= 0, scr: "radar" };
+  B.radar = (P, s, o) => { // as big as its slot; look "hood": a visor over it, "port": no housing, a heavy ring bolted to the desk
+    const R = st.body, { x, y, w, h } = s, r = (Math.min(w, h) >> 1) - 8, cx = x + (w >> 1), cy = y + (h >> 1);
+    if (s.look === "port") { ring(P, cx, cy, r, r + 7.5, st.FR); for (let q = 0; q < 8; q++) bolt(P, Math.round(cx + Math.cos(q * Math.PI / 4 + 0.39) * (r + 4)), Math.round(cy + Math.sin(q * Math.PI / 4 + 0.39) * (r + 4))); }
+    else { slab(P, x, y, w, h, R, { r: 7 });
+      for (const [bx, by] of [[x + 5, y + 5], [x + w - 6, y + 5], [x + 5, y + h - 6], [x + w - 6, y + h - 6]]) bolt(P, bx, by);
+      ring(P, cx, cy, r, r + 5.5, st.bez); }
+    const sd = sdCircle(cx, cy, r);
+    for (let j = -r; j < r; j++) for (let i = -r; i < r; i++) { const X = cx + i, Y = cy + j; if (sd(X + 0.5, Y + 0.5) <= 0) P.set(X, Y, deadGlass(cx - r, cy - r, r * 2, r * 2)(X, Y), 2); }
+    glare(P, cx - r, cy - r, r * 2, r * 2, (a, b) => sd(a + 0.5, b + 0.5) <= -1);
+    if (s.look === "hood") slab(P, cx - r - 6, cy - r - 8, r * 2 + 12, 9, R, { r: 3, t0: 0.7, t1: 0.4 });
+    o.scr.push({ id: "radar", x: cx - r, y: cy - r, w: r * 2, h: r * 2, round: true });
+    o.glass.push({ id: "radar", x: cx - r, y: cy - r, w: r * 2, h: r * 2, round: true });
+    return { t: "radar", cx, cy, rad: r + 2, kg: (a, b) => sd(a + 0.5, b + 0.5) <= 0, scr: "radar" };
   };
+  B.panel = (P, s) => { slab(P, s.x, s.y, s.w, s.h, st.body, { r: 3, fa: 1, fb: 3, t0: 0.7, t1: 0.2 }); // a desk or a shelf the instruments stand on
+    if (s.w > 20 && s.h > 12) { bolt(P, s.x + 4, s.y + 4); bolt(P, s.x + s.w - 5, s.y + 4); }
+    return null; };
   B.range = (P, s, o) => {
     const R = st.body, { x, y, w, h } = s, kx = x + 13, ky = y + 17;
     slab(P, x, y, w, h, R, { r: 3 });
@@ -345,27 +403,35 @@ export function createKit(env, labels = {}, opts = {}) {
     o.parts.push({ k: "knob", key: "range", x: kx, y: ky, spr: "knob6", ang: [90, -90] });
     return null;
   };
-  B.stick = (P, s, o) => {
-    const R = st.body, { x, y, w, h } = s, bx = x + 13, by = y + 50;
-    slab(P, x, y + 36, w, h - 36, R, { r: 3 });
+  B.stick = (P, s, o) => { // what she is steered with (the style's steer): a stick in a boot, a cyclic, a short side stick, or a wheel, a helm or a yoke on a column
+    const R = st.body, { x, y, w, h } = s, kind = st.steer || "stick", bx = x + (w >> 1);
+    if (kind === "wheel" || kind === "helm" || kind === "yoke") {
+      SPR.stick = wheelSprites(kind, w, h); const hy = y + SPR.stick.hubY;
+      slab(P, bx - 9, y + h - 8, 18, 8, R, { r: 2 });
+      o.ctl.push({ id: "stick", kind: "stick", x: x + 2, y: y + 2, w: w - 4, h: h - 4, cx: bx, cy: hy });
+      o.parts.push({ k: "stick", x, y });
+      return { t: "stick", cx: bx, cy: hy, rad: 14, kg: () => false };
+    }
+    const by = y + h - 16; SPR.stick = stickSprites(w, h - 14, h - 16, kind === "cyclic");
+    slab(P, x, y + h - 30, w, 30, R, { r: 3 });
     for (let j = -7; j <= 7; j++) for (let i = -11; i <= 11; i++) { const d = Math.hypot(i / 11, j / 7); if (d > 1) continue; // the rubber boot, in rings
       P.set(bx + i, by + j, d > 0.88 ? st.H[0] : ((Math.round(d * 6) & 1) ? st.H[2] : st.H[4]) ); }
     bolt(P, x + 3, y + h - 4); bolt(P, x + w - 4, y + h - 4);
     o.ctl.push({ id: "stick", kind: "stick", x: x + 2, y: y + 6, w: w - 4, h: h - 8, cx: bx, cy: by });
     o.parts.push({ k: "stick", x, y, base: by - y });
-    return { t: "stick", cx: bx, cy: y + 40, rad: 14, kg: () => false };
+    return { t: "stick", cx: bx, cy: y + h - 26, rad: 14, kg: () => false };
   };
-  B.switchbank = (P, s, o) => {
+  B.switchbank = (P, s, o) => { // v: the three one over the other, each with its name beside it
     const R = st.body, { x, y, w, h } = s;
     slab(P, x, y, w, h, R, { r: 3 });
     ["PAUSE", "REFIT", "REPAIR"].forEach((t, i) => {
-      const cx = x + 14 + i * 26, id = t.toLowerCase();
-      labelC(P, L(id, t), cx, y + 10);
-      for (let j = -1; j <= 1; j++) for (let k = -2; k <= 2; k++) P.set(cx - 3 + k, y + 6 + j, j < 0 ? st.S[5] : j > 0 ? st.S[1] : st.S[3]); // the nut
-      lampSocket(P, cx + 3, y + 4, id === "pause" ? "a" : id === "refit" ? "b" : "g");
-      o.ctl.push({ id, kind: "toggle", x: x + 3 + i * 26, y: y + 2, w: 24, h: h - 4 });
-      o.parts.push({ k: "toggle", key: id, x: cx - 3, y: y + 6, spr: "tog" });
-      o.parts.push({ k: "lamp", key: id, x: cx + 3, y: y + 4, col: id === "pause" ? "a" : id === "refit" ? "b" : "g" });
+      const id = t.toLowerCase(), col = id === "pause" ? "a" : id === "refit" ? "b" : "g", cx = s.v ? x + 11 : x + 14 + i * 26, ty = s.v ? y + i * 17 : y;
+      if (s.v) label(P, L(id, t), x + 20, ty + 7); else labelC(P, L(id, t), cx, y + 10);
+      for (let j = -1; j <= 1; j++) for (let k = -2; k <= 2; k++) P.set(cx - 3 + k, ty + 6 + j, j < 0 ? st.S[5] : j > 0 ? st.S[1] : st.S[3]); // the nut
+      lampSocket(P, cx + 3, ty + 4, col);
+      o.ctl.push(s.v ? { id, kind: "toggle", x: x + 3, y: ty + 2, w: w - 6, h: 15 } : { id, kind: "toggle", x: x + 3 + i * 26, y: y + 2, w: 24, h: h - 4 });
+      o.parts.push({ k: "toggle", key: id, x: cx - 3, y: ty + 6, spr: "tog" });
+      o.parts.push({ k: "lamp", key: id, x: cx + 3, y: ty + 4, col });
     });
     return { t: "switchbank", cx: x + w / 2, cy: y + h / 2, rad: 12, kg: () => false };
   };
@@ -410,8 +476,9 @@ export function createKit(env, labels = {}, opts = {}) {
   B.caution = (P, s, o) => {
     const R = st.body, { x, y, w, h } = s, tiles = [];
     slab(P, x, y, w, h, R, { r: 3 });
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) {
-      const tx = x + 3 + i * 29, ty = y + 3 + j * 10, t = CAUTIONS[j * 4 + i];
+    const cols = s.cols || 4; // 4: two rows (121 x 25), 2: four rows (63 x 45), 8: one strip (237 x 15)
+    for (let j = 0; j < 8 / cols; j++) for (let i = 0; i < cols; i++) {
+      const tx = x + 3 + i * 29, ty = y + 3 + j * 10, t = CAUTIONS[j * cols + i];
       for (let b = -1; b <= 9; b++) for (let a = -1; a <= 28; a++) P.set(tx + a, ty + b, R[0]); // the grid between tiles
       for (let b = 0; b < 9; b++) for (let a = 0; a < 28; a++) P.set(tx + a, ty + b, b === 0 ? 0x2a2622 : pick([0x0e0c0b, 0x16130f, 0x1e1a15], 0.55 - b / 18, tx + a, ty + b), 2);
       glyphs(t, tx + Math.round((28 - textWidth(t)) / 2), ty + 2, (a, b) => P.set(a, b, 0x6a6052, 2));
@@ -420,16 +487,27 @@ export function createKit(env, labels = {}, opts = {}) {
     o.parts.push({ k: "caution", tiles });
     return { t: "caution", cx: x + w / 2, cy: y + h / 2, rad: 30, kg: (a, b) => a >= x + 3 && a < x + w - 3 && b >= y + 3 && b < y + h - 3 };
   };
-  B.throttle = (P, s, o) => {
-    const R = st.body, { x, y, w, h } = s, dc = [x + 11, y + 11];
+  B.throttle = (P, s, o) => { // the style's throttle: a lever in a slot, "quad" two levers side by side, "telegraph" a ship's engine order dial
+    const R = st.body, { x, y, w, h } = s, kind = st.throttle || "slot";
     slab(P, x, y, w, h, R, { r: 3 });
-    const d = dial(P, dc[0], dc[1], 6, -200, 20);
-    const sx = x + 12, sy = y + 24, sl = 42, ssd = sdBox(sx, sy, 2, sl, 0);
-    well(P, ssd, sx, sy, 2, sl, R, () => 0x040405, { ring: 2 });
-    const notchY = [0, 1, 2, 3].map((i) => Math.round(y + 62 - i * 12));
-    ["0", "S", "C", "F"].forEach((t, i) => { label(P, t, x + 3, notchY[i] - 2); for (let k = 7; k <= 9; k++) P.set(x + k, notchY[i], st.paintC); });
+    if (kind === "telegraph") { const cx = x + (w >> 1), cy = y + 22, face = rgb(st.face), ink = rgb(st.tick), ang = [135, 180, 225, 270];
+      for (let j = -17; j <= 17; j++) for (let i = -17; i <= 17; i++) { const dd = Math.hypot(i + 0.5, j + 0.5); if (dd > 17) continue; const th = Math.atan2(j + 0.5, i + 0.5) * 180 / Math.PI;
+        P.set(cx + i, cy + j, dd > 14 && ang.some((q) => Math.abs(((th + 360) % 360) - q) < 4) ? ink : face, 2); }
+      ["0", "S", "C", "F"].forEach((t, q) => { const a = ang[q] * Math.PI / 180; glyphs(t, Math.round(cx + Math.cos(a) * 10 - 1.5), Math.round(cy + Math.sin(a) * 10 - 2.5), (a2, b2) => P.set(a2, b2, ink, 2)); });
+      ring(P, cx, cy, 17.3, 20, st.bez, { shadow: 1 });
+      const d = dial(P, cx, y + h - 11, 6, -200, 20), notchY = ang.map((q) => Math.round(cy + Math.sin(q * Math.PI / 180) * 12));
+      o.ctl.push({ id: "throttle", kind: "lever", n: 4, x: x + 2, y: y + 2, w: w - 4, h: 42, notchY });
+      o.parts.push({ k: "knob", key: "throttle", x: cx, y: cy, spr: "tele", ang }, { k: "needle", key: "rpm", x: d.cx, y: d.cy, spr: "ndl5", a0: -200, a1: 20, r: 6 });
+      return { t: "throttle", cx: d.cx, cy: d.cy, rad: 10, kg: (a, b) => Math.hypot(a + 0.5 - d.cx, b + 0.5 - d.cy) <= 6 };
+    }
+    const quad = kind === "quad", mid = x + (w >> 1), d = dial(P, quad ? mid : x + 11, y + 11, 6, -200, 20);
+    const sy = y + 24, sl = h - 28, slots = quad ? [mid - 6, mid + 6] : [x + 12];
+    for (const sx of slots) well(P, sdBox(sx, sy, 2, sl, 0), sx, sy, 2, sl, R, () => 0x040405, { ring: 2 });
+    const notchY = [0, 1, 2, 3].map((i) => Math.round(y + h - 8 - (i * (h - 34)) / 3));
+    ["0", "S", "C", "F"].forEach((t, i) => { if (quad) label(P, t, mid - 2, notchY[i] - 2); else { label(P, t, x + 3, notchY[i] - 2); for (let k = 7; k <= 9; k++) P.set(x + k, notchY[i], st.paintC); } });
+    if (quad) SPR.handle = quadHandle();
     o.ctl.push({ id: "throttle", kind: "lever", n: 4, x: x + 2, y: y + 20, w: w - 4, h: h - 22, notchY });
-    o.parts.push({ k: "lever", key: "throttle", x: sx + 1, notchY }, { k: "needle", key: "rpm", x: d.cx, y: d.cy, spr: "ndl5", a0: -200, a1: 20, r: 6 });
+    o.parts.push(quad ? { k: "lever", key: "throttle", x: mid, dx: 8, notchY } : { k: "lever", key: "throttle", x: slots[0] + 1, notchY }, { k: "needle", key: "rpm", x: d.cx, y: d.cy, spr: "ndl5", a0: -200, a1: 20, r: 6 });
     return { t: "throttle", cx: d.cx, cy: d.cy + 6, rad: 10, kg: (a, b) => Math.hypot(a + 0.5 - d.cx, b + 0.5 - d.cy) <= 6 };
   };
   B.cooling = (P, s, o) => {
@@ -482,7 +560,7 @@ export function createKit(env, labels = {}, opts = {}) {
   function sprites() { // painted once per ship (their colours follow the ship)
     return { tog: toggleSprites(false), togBig: toggleSprites(true), knob6: knobSprites(6), ndl5: needleSprites(5, st.needle, false), ndl6: needleSprites(6, st.needle, true),
       guardPwr: guardSprites(14, 15, st.guard.length === 2 ? [st.guard[1], st.guard[0], st.guard[0]] : st.guard, true), guardArm: guardSprites(13, 13, st.arm, false),
-      stick: stickSprites(26, 52, 50), handle: handleSprite(10),
+      stick: null, handle: handleSprite(10), tele: st.throttle === "telegraph" ? knobSprites(9) : null,
       ann: Object.fromEntries(CAUTIONS.map((t) => [t, [annSprite(t, 28, 9, 1), annSprite(t, 28, 9, 2)]])) };
   }
   // ---------- the space car: its instruments are drawn into its own art (car.cjs); here they are found and their faces marked ----------
@@ -767,7 +845,7 @@ export function createKit(env, labels = {}, opts = {}) {
       else if (p.k === "knob") { const v = A[p.key] ?? 0, k0 = Math.floor(v), k1 = Math.min(p.ang.length - 1, k0 + 1), a = p.ang[Math.max(0, k0)] + (p.ang[k1] - p.ang[Math.max(0, k0)]) * (v - k0), spr = SPR[p.spr];
         const f = ((Math.round(((a % 360) + 360) % 360 / 360 * spr.n)) % spr.n); blit(vx, spr, f, p.x - spr.ox, p.y - spr.oy, dark); }
       else if (p.k === "lever") { const v = clamp01((A.throttle ?? 0) / 3) * 3, k0 = Math.min(2, Math.floor(v)), y = p.notchY[k0] + (p.notchY[k0 + 1] - p.notchY[k0]) * (v - k0);
-        const img = dark ? SPR.handle.off : SPR.handle.on; vx.drawImage(img, p.x - 5, Math.round(y) - 3); }
+        const img = dark ? SPR.handle.off : SPR.handle.on; vx.drawImage(img, p.x - (p.dx ?? 5), Math.round(y) - 3); }
       else if (p.k === "stick") { const spr = SPR.stick, f = Math.round((clamp01(((A.stick ?? 0) + 1) / 2)) * (spr.n - 1)); blit(vx, spr, f, p.x, p.y, dark); }
       else if (p.k === "needle") { const spr = SPR[p.spr], base = live ? C.value(p.key, i) : 0, v = live ? needleVal(C, p, base) : 0;
         if (i) { i.v ??= 0; i.v += ((i.stuck ?? v) - i.v) * 0.12; } const vv = clamp01((i ? i.v : v) + (s === 1 && live ? (C.rnd() - 0.5) * 0.08 : 0));

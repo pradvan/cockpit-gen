@@ -114,13 +114,13 @@ export const WIRE = ["#d23a2a", "#e8c030", "#3a7ad8", "#3aa856", "#e8e8e8"];
 /** The shared list's paint for a cockpit in this kit's keys: H hull, FR frame, S steel, haz the hazard stripes, face the dials. */
 const paintOf = (id) => { const p = COCKPIT_PAINT[id]; return { H: p.hull, FR: p.frame, S: p.steel, haz: p.accent, face: p.face }; };
 export const KIT_STYLE = {
-  cockpit1: { ...paintOf("cockpit1"), name: "civilian", bolt: "rivet", paint: "#ffc070", ph: "amber", tick: "#ffd8a0", red: "#ff4a3a", needle: "#ffffff", guard: ["#f0b828", "#201810"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "a",
+  cockpit1: { ...paintOf("cockpit1"), name: "civilian", toggle: "rocker", bolt: "rivet", paint: "#ffc070", ph: "amber", tick: "#ffd8a0", red: "#ff4a3a", needle: "#ffffff", guard: ["#f0b828", "#201810"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "a",
     body: "S", bez: "S", knob: "H" },
-  cockpit6: { ...paintOf("cockpit6"), name: "utility", bolt: "hex", rivets: true, paint: "#d8f0dc", ph: "green", tick: "#c8f0d0", red: "#ff4a3a", needle: "#ffe8a0", guard: ["#e8b020", "#14161c"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "g",
+  cockpit6: { ...paintOf("cockpit6"), name: "utility", steer: "yoke", throttle: "quad", bolt: "hex", rivets: true, paint: "#d8f0dc", ph: "green", tick: "#c8f0d0", red: "#ff4a3a", needle: "#ffe8a0", guard: ["#e8b020", "#14161c"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "g",
     body: "S", bez: "FR", knob: "H" },
-  cockpit4: { ...paintOf("cockpit4"), name: "military", bolt: "hex", hood: true, paint: "#e8dcd0", ph: "red", tick: "#ff8070", red: "#ffd0a0", needle: "#ff9070", guard: ["#e89a20", "#0b090a"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "r",
+  cockpit4: { ...paintOf("cockpit4"), name: "military", steer: "cyclic", toggle: "push", bolt: "hex", hood: true, paint: "#e8dcd0", ph: "red", tick: "#ff8070", red: "#ffd0a0", needle: "#ff9070", guard: ["#e89a20", "#0b090a"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "r",
     body: "M", bez: "FR", knob: "H" },
-  cockpit5: { ...paintOf("cockpit5"), name: "luxury", bolt: "hex", paint: "#f4dc90", ph: "warm", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a",
+  cockpit5: { ...paintOf("cockpit5"), name: "luxury", steer: "helm", toggle: "rocker", bolt: "hex", paint: "#f4dc90", ph: "warm", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a",
     body: "FR", bez: "S", knob: "FR" },
   car: { ...paintOf("car"), name: "civilian", bolt: "rivet", paint: "#f8f2e2", ph: "green", tick: "#e8dec4", red: "#e2503e", needle: "#c02428", guard: ["#c02428", "#2a0808"], arm: ["#5c1012", "#c02428", "#e2503e"], lamp: "g",
     body: "S", bez: "FR", knob: "FR" },
@@ -140,7 +140,6 @@ export function fleetStyle(k, paint) {
 }
 /** What tells one type's fittings from another's of her trim. */
 export const FLEET_LOOK = {};
-for (const k in FLEET) KIT_STYLE[k] = fleetStyle(k);
 
 /** The caution panel's lamps, in grid order (two rows of four). */
 export const CAUTIONS = ["FIRE", "BREACH", "HULL", "AIR", "ENGINE", "WEAPONS", "POLICE", "LOCK"];
@@ -149,44 +148,10 @@ export const CAUTIONS = ["FIRE", "BREACH", "HULL", "AIR", "ENGINE", "WEAPONS", "
  * The kit slots per ship: where each module sits, measured from the glass masks so that overhead and strut modules sit
  * on the frame (the console, the radar and the corner monitors stand in front of the lower glass). kind picks the
  * drawing; v = the narrow upright version; mod = the module that feeds it (null = a
- * part of the ship). Every ship shares the bottom row: target monitor, console with stick, range knob, radar, switch
- * bank, throttle, own-ship monitor.
+ * part of the ship). Every ship has the same parts (a target monitor, a console with what she is steered with, a range knob, a radar, a switch
+ * bank, a throttle, an own-ship monitor), each in a place and a housing of her own: the ships are further down.
  */
-const BOTTOM = (wing) => [
-  { id: "console", mod: null, kind: "console", x: 86, y: 238, w: 228, h: 62, mount: "console" },
-  { id: "target", mod: "cpu", kind: "mfd", x: 2, y: 226, w: 82, h: 74, mount: "corner-l" },
-  { id: "ownship", mod: "ownship", kind: "mfd", x: 316, y: 226, w: 82, h: 74, mount: "corner-r" },
-  { id: "radar", mod: "scanner", kind: "radar", x: 160, y: 206, w: 80, h: 76, mount: "console" },
-  { id: "range", mod: "scanner", kind: "range", x: 132, y: 236, w: 26, h: 34, mount: "console" },
-  { id: "stick", mod: null, kind: "stick", x: 104, y: 232, w: 26, h: 66, mount: "console" },
-  { id: "switches", mod: null, kind: "switchbank", x: 160, y: 282, w: 80, h: 18, mount: "console" },
-  { id: "throttle", mod: "engine", kind: "throttle", x: 244, y: 228, w: 22, h: 70, mount: "console" },
-  { id: "cooling", mod: "cooling", kind: "cooling", x: 89, y: 244, w: 12, h: 52, mount: "console" },
-  { id: "mining", mod: "mining_laser", kind: "mining", x: 133, y: 273, w: 24, h: 24, mount: "console" },
-  ...(wing ? [{ id: "weapons", mod: "weapon", kind: "weapons", v: true, x: 266, y: 228, w: 48, h: 72, mount: "console" }] : [{ id: "grille", mod: null, kind: "grille", x: 271, y: 246, w: 41, h: 50, mount: "console" }]),
-];
 export const KIT = {
-  cockpit1: [
-    { id: "caution", mod: null, kind: "caution", x: 139, y: 3, w: 121, h: 25, mount: "overhead" },
-    { id: "power", mod: "power_core", kind: "power", v: true, x: 47, y: 112, w: 30, h: 52, mount: "strut-l" },
-    { id: "nav", mod: "navigation", kind: "nav", v: true, x: 324, y: 116, w: 30, h: 42, mount: "strut-r" },
-    ...BOTTOM(true)],
-  cockpit6: [
-    { id: "power", mod: "power_core", kind: "power", x: 30, y: 4, w: 40, h: 28, mount: "overhead" },
-    { id: "nav", mod: "navigation", kind: "nav", x: 74, y: 4, w: 44, h: 28, mount: "overhead" },
-    { id: "caution", mod: null, kind: "caution", x: 139, y: 4, w: 121, h: 25, mount: "overhead" },
-    { id: "weapons", mod: "weapon", kind: "weapons", x: 265, y: 3, w: 92, h: 40, mount: "overhead" },
-    ...BOTTOM(false)],
-  cockpit4: [
-    { id: "power", mod: "power_core", kind: "power", x: 96, y: 3, w: 40, h: 28, mount: "overhead" },
-    { id: "caution", mod: null, kind: "caution", x: 139, y: 3, w: 121, h: 25, mount: "overhead" },
-    { id: "nav", mod: "navigation", kind: "nav", x: 263, y: 3, w: 42, h: 28, mount: "overhead" },
-    ...BOTTOM(true)],
-  cockpit5: [
-    { id: "power", mod: "power_core", kind: "power", x: 82, y: 8, w: 40, h: 28, mount: "overhead" },
-    { id: "caution", mod: null, kind: "caution", x: 139, y: 8, w: 121, h: 25, mount: "overhead" },
-    { id: "nav", mod: "navigation", kind: "nav", x: 278, y: 8, w: 44, h: 28, mount: "overhead" },
-    ...BOTTOM(true)],
   // The space car draws its own instruments (car.cjs); these are where they sit, in box x (the car's x - 40), and the
   // face each one shows: c = centre, r = a round face's radius, f = a square face [x, y, w, h].
   car: [
@@ -206,4 +171,119 @@ export const KIT = {
     { id: "throttle", mod: "engine", kind: "car-lever", x: 105, y: 197, w: 64, h: 52, mount: "column", c: [132, 222] },
     { id: "switches", mod: null, kind: "car-switches", x: 145, y: 266, w: 168, h: 32, mount: "dash" }],
 };
-for (const k in FLEET) KIT[k] = KIT.cockpit5; // FLEET-KIT
+
+// ---------- the ship types' own instruments ----------
+// Each type's dash is her own: what she is steered with, her throttle, her switches, how her screens are housed, and
+// where each thing stands. The top of a canopy ship is all glass, so her instruments are in her dash (a shelf from y 206
+// and a row under it); a ship with a roof carries some of them overhead, on the frame.
+const part = (id, mod, kind, w, h, y, more) => ({ id, mod, kind, w, h, y, mount: y + h <= 110 ? "overhead" : "console", ...more });
+const G = {
+  console: (y, w, h) => part("console", null, "console", w, h, y),
+  target: (y, look, flip) => part("target", "cpu", "mfd", look === "side" ? 93 : 82, look === "side" ? 58 : look === "tab" ? 62 : 74, y, look ? { look, flip: !!flip } : null),
+  ownship: (y, look, flip) => part("ownship", "ownship", "mfd", look === "side" ? 93 : 82, look === "side" ? 58 : look === "tab" ? 62 : 74, y, look ? { look, flip: !!flip } : null),
+  radar: (y, d, look) => part("radar", "scanner", "radar", d, d, y, look ? { look } : null),
+  range: (y) => part("range", "scanner", "range", 26, 34, y), mining: (y) => part("mining", "mining_laser", "mining", 24, 24, y),
+  stick: (y, w, h) => part("stick", null, "stick", w, h, y), throttle: (y, w, h) => part("throttle", "engine", "throttle", w, h, y),
+  cooling: (y, h = 52) => part("cooling", "cooling", "cooling", 12, h, y),
+  weapons: (y, v) => part("weapons", "weapon", "weapons", v ? 48 : 92, v ? 72 : 40, y, v ? { v: true } : null),
+  caution: (y, cols = 4) => part("caution", null, "caution", cols === 4 ? 121 : cols === 2 ? 63 : 237, cols === 4 ? 25 : cols === 2 ? 45 : 15, y, cols === 4 ? null : { cols }),
+  power: (y, v) => part("power", "power_core", "power", v ? 30 : 40, v ? 52 : 28, y, v ? { v: true } : null),
+  nav: (y, v) => part("nav", "navigation", "nav", v ? 30 : 44, v ? 42 : 28, y, v ? { v: true } : null),
+  switches: (y, v) => part("switches", null, "switchbank", v ? 46 : 80, v ? 54 : 18, y, v ? { v: true } : null),
+};
+/** Stand parts in a row from x, a pixel apart: a number is a wider gap, a list is a column. */
+const row = (x, ...items) => { const out = [];
+  for (const it of items) { if (typeof it === "number") { x += it; continue; } const col = Array.isArray(it) ? it : [it], w = Math.max(...col.map((c) => c.w));
+    for (const c of col) out.push({ ...c, x: x + ((w - c.w) >> 1) }); x += w + 1; }
+  return out; };
+const one = (x, p) => ({ ...p, x });
+
+/** What tells one type's fittings from another's of her trim: steer, throttle, toggle (see kit.js), soft (rounder housings), and any of a style's own keys. */
+Object.assign(FLEET_LOOK, {
+  shuttle: { steer: "wheel", toggle: "rocker", soft: 2, body: "FR", bez: "S", knob: "H", face: "#e8e0c8", printed: true, tick: "#1a1410", needle: "#b02010" },
+  courier: { steer: "yoke", throttle: "quad", rivets: true },
+  tug: { steer: "helm", throttle: "telegraph", soft: 1, body: "FR", bez: "FR", face: "#e8dcc0", printed: true, tick: "#1a1410", needle: "#1a1410" },
+  fighter: { soft: -1 },
+  cutter: { steer: "cyclic", toggle: "push", body: "S", bez: "S" },
+  interceptor: { steer: "side", throttle: "quad", toggle: "push", soft: -2 },
+  hauler: { steer: "wheel", toggle: "rocker", body: "FR", bez: "S", face: "#e8e0c8", printed: true, tick: "#1a1410", needle: "#b02010" },
+  gunship: { steer: "cyclic", soft: -2 },
+  freighter: { steer: "yoke", throttle: "quad", body: "S" },
+  corvette: { steer: "helm", throttle: "quad", toggle: "push", body: "FR", bez: "S" },
+  destroyer: { steer: "side", toggle: "push", soft: 2, body: "S", bez: "S", hood: false },
+  tanker: { steer: "helm", throttle: "telegraph", toggle: "rocker", body: "FR", face: "#e8dcc0", printed: true, tick: "#1a1410", needle: "#1a1410" },
+  bulker: { steer: "wheel", toggle: "rocker", soft: 3, body: "FR", bez: "S", knob: "H" },
+  frigate: { steer: "yoke", throttle: "quad", toggle: "push" },
+  cruiser: { steer: "helm", throttle: "telegraph", soft: -2 },
+});
+for (const k in FLEET) KIT_STYLE[k] = fleetStyle(k);
+
+Object.assign(KIT, {
+  // PC-17: her dials on the struts between the round windows; a porthole scope, the stick at the right hand of it
+  cockpit1: [one(139, G.caution(3)),
+    { id: "power", mod: "power_core", kind: "power", v: true, x: 47, y: 112, w: 30, h: 52, mount: "strut-l" },
+    { id: "nav", mod: "navigation", kind: "nav", v: true, x: 324, y: 116, w: 30, h: 42, mount: "strut-r" },
+    one(86, G.console(238, 228, 62)), { id: "plinth", mod: null, kind: "panel", x: 164, y: 212, w: 76, h: 30, mount: "console" },
+    ...row(7, G.target(238, "tab"), G.weapons(228, true), G.throttle(228, 22, 70), [G.radar(218, 64, "port"), G.switches(282)], G.stick(232, 26, 66), [G.range(236), G.mining(273)], G.cooling(244), G.ownship(238, "tab"))],
+  // DE-32: a yoke and a thrust quadrant, screens with their keys down the side, the weapons panel overhead
+  cockpit6: [...row(30, G.power(4), 3, G.nav(4)), one(139, G.caution(4)), one(265, G.weapons(3, false)), one(86, G.console(238, 228, 62)),
+    ...row(3, G.target(240, "side", true), [G.range(236), G.mining(273)], G.stick(239, 54, 60), [G.radar(206, 76), G.switches(282)], G.throttle(228, 30, 70), G.cooling(244), G.ownship(240, "side"))],
+  // FF-37: a cyclic at the right of a hooded scope, the weapons panel at the left hand
+  cockpit4: [...row(96, G.power(3), 2, G.caution(3), 2, G.nav(3)), one(86, G.console(238, 228, 62)),
+    ...row(7, G.target(226), G.weapons(228, true), G.throttle(228, 22, 70), [G.radar(206, 76, "hood"), G.switches(282)], G.stick(232, 26, 66), [G.range(236), G.mining(273)], G.cooling(244), G.ownship(226))],
+  // PG-27: a helm, the range switch up with her dials, brass round everything
+  cockpit5: [...row(83, G.range(4), G.power(8), G.caution(8), G.nav(8)), one(86, G.console(238, 228, 62)),
+    ...row(1, G.target(226), [G.mining(224), G.cooling(250, 48)], G.throttle(228, 22, 70), [G.radar(206, 76), G.switches(282)], G.stick(238, 54, 60), G.weapons(228, true), G.ownship(226))],
+  // a minibus: the wheel at the left, the dials on a shelf over it, the screens along the dash
+  shuttle: [one(2, G.console(234, 396, 66)),
+    ...row(4, G.power(206), G.nav(206), 40, G.caution(207), 6, G.switches(212)),
+    ...row(2, G.stick(239, 58, 60), G.throttle(238, 22, 62), G.cooling(244), [G.range(238), G.mining(274)], G.radar(240, 56), G.target(238, "tab"), G.ownship(238, "tab"), G.weapons(228, true))],
+  // a bush plane: a yoke, a thrust quadrant on the pedestal, two dials up in the corners of the roof
+  courier: [one(30, G.power(5)), one(326, G.nav(5)), one(50, G.console(234, 300, 66)),
+    ...row(140, G.caution(207), 4, G.switches(212)),
+    ...row(2, G.weapons(228, true), G.target(238, "tab"), G.stick(239, 54, 60), G.radar(242, 52), G.throttle(238, 30, 62), [G.range(238), G.mining(274)], G.cooling(244), G.ownship(238, "tab"))],
+  // a harbour tug: the helm and the engine telegraph in the middle, a hooded scope, a band of instruments over the arches
+  tug: [...row(4, G.range(2), G.power(4), G.mining(6)), one(139, G.caution(2)), ...row(270, G.nav(4), G.switches(9)), one(86, G.console(236, 228, 64)),
+    ...row(2, G.target(226), G.cooling(244), G.throttle(234, 44, 64), G.stick(238, 62, 62), G.radar(238, 60, "hood"), G.weapons(228, true), G.ownship(226))],
+  // a birdcage fighter: the stick between her knees, the scope a porthole bolted to the desk
+  fighter: [one(86, G.console(234, 228, 66)),
+    ...row(2, G.power(206), G.nav(206), G.mining(208), 4, G.caution(207), 4, G.switches(212)),
+    ...row(8, G.target(238, "tab"), 4, G.throttle(236, 22, 64), G.cooling(244), 6, G.radar(238, 62, "port"), 6, G.stick(234, 26, 66), G.range(238), 6, G.ownship(238, "tab"), G.weapons(228, true))],
+  // a police helicopter: a narrow pedestal between the chin windows, two dials up in the corners of the roof
+  cutter: [one(4, G.power(4)), one(352, G.nav(4)), one(58, G.console(234, 284, 66)), ...row(76, G.caution(207), 6, G.switches(211)),
+    one(2, G.weapons(228, true)), ...row(60, G.target(238, "tab"), G.throttle(236, 22, 64), G.stick(234, 26, 66), G.radar(240, 56), G.ownship(238, "tab")), ...row(340, [G.range(238), G.mining(274)], G.cooling(244))],
+  // a jet: a short stick at the right hand, the throttles at the left of it, screens with their keys down the side
+  interceptor: [one(50, G.console(236, 300, 64)),
+    ...row(52, G.power(206), G.nav(206), 8, G.caution(207), 4, G.switches(212)),
+    ...row(2, G.weapons(228, true), G.target(242, "side", true), G.radar(238, 62), G.ownship(242, "side"), G.throttle(238, 30, 62), [G.range(238), G.mining(274)], G.cooling(244), G.stick(250, 22, 50))],
+  // a cab-over truck: a deep shelf with the weapons panel on it, the wheel, and the right corner left clear for the kerb window
+  hauler: [one(2, G.console(234, 352, 66)),
+    ...row(4, G.weapons(195, false), G.power(204), G.caution(200), G.nav(204)), one(308, G.switches(196)),
+    ...row(2, G.target(238, "tab"), G.stick(239, 58, 60), G.throttle(236, 22, 64), G.cooling(244), [G.range(238), G.mining(274)], G.radar(238, 62), G.ownship(238, "tab"))],
+  // an attack helicopter: the cyclic, a hooded scope, the weapons panel at the left hand
+  gunship: [one(86, G.console(236, 228, 64)),
+    ...row(54, G.caution(207), 3, G.power(206), G.nav(206), 3, G.switches(212), G.mining(208)),
+    ...row(2, G.weapons(228, true), G.target(238, "tab"), 4, G.cooling(244), G.stick(234, 26, 66), 6, G.radar(238, 62, "hood"), 6, G.throttle(236, 22, 64), G.range(238), 4, G.ownship(238, "tab"))],
+  // a cargo plane: the scope on a pedestal that stands up between the knee windows, dials and warnings in the corners of the roof
+  freighter: [one(6, G.power(6)), one(50, G.mining(8)), one(8, G.caution(36, 2)), one(348, G.nav(6)), one(356, G.range(40)), one(86, G.console(236, 228, 64)),
+    one(160, G.radar(168, 76)), one(156, G.switches(250)),
+    ...row(2, G.target(226), G.stick(239, 54, 60), G.cooling(244)), ...row(237, G.throttle(228, 30, 70), G.weapons(228, true), G.ownship(226))],
+  // a patrol boat: everything that is not steering is in the deckhead over the windows
+  corvette: [...row(4, G.weapons(6, false), G.power(8), 4, G.caution(6), 4, G.nav(8), G.switches(12)), one(86, G.console(236, 228, 64)),
+    ...row(2, G.target(226), G.cooling(244), [G.range(236), G.mining(272)], G.throttle(228, 30, 70), G.stick(240, 56, 58), G.radar(224, 76)), one(316, G.ownship(226))],
+  // a high speed train: one long desk, the controller at the right hand, the warnings in a strip over the windshield
+  destroyer: [one(82, G.caution(6, 8)), one(2, G.console(236, 396, 64)), ...row(8, G.power(208), G.nav(208)), one(312, G.switches(212)),
+    ...row(6, G.target(242, "side", true), G.throttle(236, 22, 64), G.cooling(244), G.radar(238, 62), G.stick(250, 22, 50), [G.range(238), G.mining(274)], G.weapons(228, true), G.ownship(242, "side"))],
+  // a supertanker: the helm and the telegraph, a small hooded scope, the rest in the deckhead
+  tanker: [...row(4, G.range(3), G.mining(6), G.power(6)), one(139, G.caution(6)), ...row(266, G.nav(6), G.switches(11)), one(98, G.console(236, 220, 64)),
+    ...row(2, G.cooling(244), G.target(226), G.weapons(228, true), G.throttle(234, 44, 64), G.stick(238, 62, 62), G.radar(242, 54, "hood"), G.ownship(226))],
+  // a combine harvester: the wheel and the throttle at the left, the screens round a porthole scope, the warnings in a strip over the glass
+  bulker: [one(30, G.caution(4, 8)), one(300, G.switches(3)), one(2, G.console(234, 396, 66)), one(4, G.power(206)), one(48, G.mining(208)), one(300, G.nav(206)),
+    ...row(2, G.stick(239, 58, 60), G.throttle(238, 22, 62), G.target(238, "tab"), G.radar(240, 56, "port"), G.ownship(238, "tab"), G.range(238), G.cooling(244), G.weapons(228, true))],
+  // an airliner: the yoke, the thrust levers on the pedestal, a glareshield row over the windshield
+  frigate: [...row(96, G.power(4), 2, G.caution(4), 2, G.nav(4), 2, G.switches(8)), one(96, G.console(236, 200, 64)), one(4, G.weapons(196, false)),
+    ...row(2, G.target(242, "side", true), G.stick(239, 54, 60), G.radar(226, 72), G.throttle(228, 30, 70), [G.range(236), G.mining(272)], G.cooling(244), G.ownship(242, "side"))],
+  // a battleship: an armoured desk, the helm, the telegraph and a hooded scope, the warnings in a strip in the deckhead
+  cruiser: [one(82, G.caution(4, 8)), one(86, G.console(236, 228, 64)), ...row(2, G.power(206), G.nav(206), G.mining(208)), one(316, G.switches(212)),
+    ...row(1, G.target(238, "tab"), G.throttle(234, 44, 64), G.stick(238, 58, 60), G.radar(244, 52, "hood"), [G.range(206), G.cooling(246, 50)], G.weapons(228, true), G.ownship(238, "tab"))],
+});

@@ -8,3 +8,4 @@ export { ANNIHILATIONS } from "./annihilate.js";
 export { createBlasts, FLAVOURS, RECIPE_NAMES, RADII } from "./blast.js";
 // The shared list this kit is held to (factions, cockpit ships, ship types, rooms, places), as every kit of the family exports it.
 export { UNIVERSE, VERSION as UNIVERSE_VERSION, FACTIONS, FACTION_ALIAS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, PLACES, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, ROLES, cabinPaint, paintId, factionId, factionOf, shipOf, placesOf, decksIn, whereIs, regionOf, upper } from "./universe.mjs";
+export { CUTS } from "./cuts.js";

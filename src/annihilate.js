@@ -448,7 +448,7 @@ export function createAnnihilation(K) {
     const fall = A.down ? A.down() || [0, 1] : null; // on the ground: gravity takes every piece toward it
     for (const p of A.pieces) {
       p.age++;
-      p.vx += p.ux * p.push; p.vy += p.uy * p.push; if (fall) { p.vx += fall[0] * GRAVITY; p.vy += fall[1] * GRAVITY; }
+      if (!fall || p.age < 30) { p.vx += p.ux * p.push; p.vy += p.uy * p.push; } /* on the ground a piece is thrown, then only falls */ if (fall) { p.vx += fall[0] * GRAVITY; p.vy += fall[1] * GRAVITY; }
       if (p.drag !== 1) { const s = hyp(p.vx, p.vy); if (s > p.keep) { const f = Math.max(p.drag, p.keep / s); p.vx *= f; p.vy *= f; } p.va *= p.cls === "stay" ? 0.99 : 0.998; }
       p.x += p.vx; p.y += p.vy; p.a += p.va; p.s = Math.min(2.6, p.s + p.vs);
       if (p.heat > 0) p.heat = Math.max(0, p.heat - 0.011);

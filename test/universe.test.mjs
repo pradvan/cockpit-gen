@@ -22,8 +22,8 @@ test("the cockpits: the list's ids in its order, each with the list's designatio
   }
 });
 
-test("every table keyed by cockpit has the list's cockpits and no other", () => {
-  const ids = Object.keys(U.COCKPITS).sort();
+test("every table keyed by cockpit has the list's cockpits and its ship types, and no other", () => {
+  const ids = [...Object.keys(U.COCKPITS), ...Object.keys(U.SHIP_TYPES)].sort();
   for (const [name, table] of Object.entries({ KIT_STYLE, KIT })) assert.deepEqual(Object.keys(table).sort(), ids, name);
 });
 

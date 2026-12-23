@@ -1,0 +1,43 @@
+# The outside glass of each ship type, cut from her inside: the port half of her wide window mask (the wing's end to the
+# middle of her windshield) laid along her side, aft to nose. Writes src/cuts.js, which a ship drawing kit copies.
+#   python cuts.py [dir]      (dir: where src/cuts.js goes; this folder if not given)
+# A cut is a grid GW x GH of pane ids ('.' = hull; a to z = a pane, one letter per pane of the inside); the ship kit draws
+# the frames where one pane meets the next. Rows are run-length coded ("12.5a" = twelve hull, five of pane a).
+import os, sys, numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+HERE = os.path.dirname(os.path.abspath(__file__)); OX, MID = 160, 360; GW, GH, EDGE = 72, 40, 7
+NAMES = ["shuttle", "courier", "tug", "fighter", "cutter", "interceptor", "hauler", "gunship", "freighter", "corvette", "destroyer", "tanker", "bulker", "frigate", "cruiser"]
+def rle(row):
+    out, i = "", 0
+    while i < len(row):
+        j = i
+        while j < len(row) and row[j] == row[i]: j += 1
+        out += (str(j - i) if j - i > 1 else "") + row[i]; i = j
+    return out
+# One rule for every ship: the same frame (the fleet's own bounds: the furthest wing end, the highest and the lowest glass)
+# is laid on each, so a pane is as big outside, next to another ship's, as it is inside. Every pane is kept.
+HALF = {n: np.asarray(Image.open(os.path.join(HERE, "masks", n + "_wide.png")).convert("L"))[:, :MID] > 127 for n in NAMES}
+X0 = min(np.nonzero(h)[1].min() for h in HALF.values()) - EDGE
+Y0 = max(0, min(np.nonzero(h)[0].min() for h in HALF.values()) - EDGE); Y1 = max(np.nonzero(h)[0].max() for h in HALF.values()) + EDGE
+print("frame x", X0 - OX, "to", MID - OX, "y", Y0, "to", Y1)
+lines = []
+for name in NAMES:
+    half = HALF[name]; lab, n = nd.label(half)
+    d, (iy, ix) = nd.distance_transform_edt(~half, return_indices=True)
+    order = sorted(range(1, n + 1), key=lambda l: (np.nonzero(lab == l)[1].mean(), np.nonzero(lab == l)[0].mean()))  # panes lettered aft to nose
+    letter = {l: chr(97 + i) for i, l in enumerate(order)}
+    rows, seen = [], set()
+    for r in range(GH):
+        y = min(half.shape[0] - 1, int(Y0 + (r + 0.5) / GH * (Y1 - Y0 + 1))); row = ""
+        for c in range(GW):
+            x = int(X0 + (c + 0.5) / GW * (MID - X0))
+            row += "." if x < 0 or d[y, x] > EDGE else letter[lab[iy[y, x], ix[y, x]]]
+        seen |= set(row); rows.append(rle(row))
+    assert len(seen - {"."}) == n, (name, "a pane fell through the grid")
+    lines.append(f'  {name}: {{ w: {GW}, h: {GH}, sill: SILL, rows: "{"/".join(rows)}" }},')
+    print(name, "panes", n)
+src = ["// Generated from the cockpit kit's window masks: do not edit by hand.", "// Each type's cockpit glass from outside, cut as it is from inside: the port half of her canopy laid along her side, aft to nose.",
+       "// A grid w x h of pane ids, row by row, run-length coded (\"12.5a\" = twelve cells of hull, five of pane a; \"/\" ends a row).", "// sill: how far down her side the glass runs, as GLASS has it.",
+       "const SILL = 0.8;", "export const CUTS = {", *lines, "};", ""]
+p = os.path.join(sys.argv[1] if len(sys.argv) > 1 else HERE, "src", "cuts.js"); open(p + ".tmp", "w", newline="\n").write("\n".join(src)); os.replace(p + ".tmp", p); print("wrote", p, os.path.getsize(p), "bytes")

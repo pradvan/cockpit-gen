@@ -1,7 +1,32 @@
 // Types for cockpit-gen (src/index.js, bundle/cockpit.mjs, bundle/cockpit.js as window.CockpitGen).
 
 /** The four ships, and "car": the HC-5 space car (480 wide at home: its box is its middle 400, so give it width 480 to see all of it). */
-export type ShipKey = "cockpit1" | "cockpit4" | "cockpit5" | "cockpit6" | "car";
+/** The five cockpits the engine carries. */
+export type BuiltInShip = "cockpit1" | "cockpit4" | "cockpit5" | "cockpit6" | "car";
+/** The ship types, each with a cockpit of her own in a pack (see addShip). */
+export type ShipType = "shuttle" | "courier" | "tug" | "fighter" | "cutter" | "interceptor" | "hauler" | "gunship" | "freighter" | "corvette" | "destroyer" | "tanker" | "bulker" | "frigate" | "cruiser";
+/** A side's paint: a faction's id, or the police's. */
+export type PaintId = FactionId | "police";
+/** A ship createCockpit() knows: one of the five, or a type once her pack is added, as herself or as "<type>@<paint>" in another side's colours. */
+export type ShipKey = BuiltInShip | ShipType | `${ShipType}@${PaintId}`;
+/** A ship type's cockpit: her glass maps and her wide art, lit and unlit. One of bundle/ships/<type>.mjs, or of bundle/fleet.mjs. */
+export interface ShipPack { id: ShipType; data: { rle: string; panes: unknown[]; wide: unknown }; art: { wide: { on: string; off: string } } }
+/**
+ * Add a ship type's cockpit from her pack. Returns her ship key for createCockpit({ ship }) and setShip(): the type's id, or
+ * "<type>@<paint>" when `side` (a faction's id or one of its old names, or "police") flies her in colours that are not her
+ * maker's: the same windows and dash, repainted. Adding her again is harmless. Throws for what is not a pack or a side.
+ */
+export function addShip(pack: ShipPack, o?: { side?: string }): ShipKey;
+/** The ship types there are packs for, smallest first. */
+export const FLEET_IDS: ShipType[];
+/** Each type's cockpit as SHIPS has the five: what she is named and cut after (`after`: the working vehicle her windows are drawn from). */
+export const FLEET: Record<ShipType, { craft: "ship"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: ShipType; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; maker: FactionId; after: string }>;
+/**
+ * Each type's cockpit glass from outside, cut from the same windows: the port half of her canopy (the wing's end to the middle of
+ * her windshield) laid aft to nose as a grid w x h of pane ids ("." hull, "a".. a pane), rows run-length coded ("12.5a") and joined
+ * by "/". One frame for the whole fleet, so a small ship's canopy is small in it. A ship drawing kit copies src/cuts.js.
+ */
+export const CUTS: Record<ShipType, { w: number; h: number; sill: number; rows: string }>;
 export type ModuleType = "scanner" | "cpu" | "power_core" | "engine" | "weapon" | "cooling" | "mining_laser" | "navigation" | "cargo" | "beam_weapon" | "ownship";
 export type ScreenId = "radar" | "target" | "ownship" | "weapons";
 export type CautionName = "FIRE" | "BREACH" | "HULL" | "AIR" | "ENGINE" | "WEAPONS" | "POLICE" | "LOCK";
@@ -334,7 +359,7 @@ export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
  * (PC-17 a patrol craft, 17.7 m); type spells it out; trim: this cockpit's fit; hull: her hull's id in ship-gen (the car's is "hardtop");
  * family, glass, door: her lines, canopy and airlock; ink: her instruments' colour; maker: whose lines she has.
  */
-export const SHIPS: Record<ShipKey, { craft: "ship" | "car"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double" | "hinged"; ink: string; maker: FactionId }>;
+export const SHIPS: Record<BuiltInShip, { craft: "ship" | "car"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double" | "hinged"; ink: string; maker: FactionId }> & Partial<Record<ShipKey, { craft: "ship"; name: string; type: string; hull: string; len: number; ink: string; maker: FactionId; after: string; paint: PaintId }>>;
 
 // ---- the shared list (universe-gen), as every kit of the family exports it ----
 export type FactionId = "settlers" | "corp" | "pirates" | "cult" | "nomads" | "independent";
@@ -350,13 +375,21 @@ export const UNIVERSE: Record<string, any>;
 export const FACTIONS: Record<FactionId, Faction>;
 export const FACTION_ALIAS: Record<string, FactionId>;
 /** The list's own cockpit records (sentence-case type, role, field); SHIPS is the same five in this kit's words. */
-export const COCKPITS: Record<ShipKey, { craft: "ship" | "car"; name: string; type: string; trim: string; hull: string; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; role: RoleId; maker: FactionId; field: FactionId[] }>;
+export const COCKPITS: Record<BuiltInShip, { craft: "ship" | "car"; name: string; type: string; trim: string; hull: string; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; role: RoleId; maker: FactionId; field: FactionId[] }>;
 export const PLACES: Record<string, Place>;
 export const SHIP_TYPES: Record<string, ListedShip>;
 /** What each cockpit is painted in, dark to light (seven shades; accent three): the cabin, the frame (her plating from outside), the fittings, the trim, the dials. */
-export const COCKPIT_PAINT: Record<ShipKey, { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face: string }>;
+export const COCKPIT_PAINT: Record<BuiltInShip, { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face: string }>;
 /** The cockpits that are ships: the four, not the car. */
-export const SHIP_COCKPITS: Exclude<ShipKey, "car">[];
+export const SHIP_COCKPITS: Exclude<BuiltInShip, "car">[];
+/** What each side paints a ship in, outside and in: her plating dark to light (seven), her trim (three), her lamp. */
+export const SHIP_PAINT: Record<PaintId, { plating: string[]; trim: string[]; lamp: string }>;
+/** Each type's cockpit: the working vehicle she is cut after, her trim, her screens' ink, and a tint her maker gives her frames. */
+export const TYPE_COCKPITS: Record<ShipType, { after: string; trim: "civilian" | "utility" | "military" | "luxury"; ink: string; tint?: [string, number] }>;
+/** Whose paint a type wears when `side` flies her: the side's, her maker's with no side, the police's on a ship in their livery. */
+export function paintId(type: string, side?: string | null): PaintId;
+/** A type's cabin in a side's paint, as COCKPIT_PAINT has the five. */
+export function cabinPaint(type: string, side?: string | null): { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face: string };
 /** Every ship: the fifteen types, then the four cockpit ships by cockpit id (a car is not a ship). */
 export const SHIP_IDS: string[];
 export const ROLES: Record<RoleId, string>;

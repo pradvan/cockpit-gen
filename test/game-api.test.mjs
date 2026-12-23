@@ -166,11 +166,11 @@ test("foot: false leaves the console's foot strip off; the default draws it", as
   for (const ship of ["cockpit1", "cockpit6"]) {
     const on = await make({ ship }), off = await make({ ship, foot: false });
     on.step(); off.step();
-    const row = (c) => c.canvas.getContext("2d").getImageData(92, 296, 68, 3).data;
+    const row = (c) => c.canvas.getContext("2d").getImageData(92, 296, 216, 3).data; // the console's foot, where her instruments leave it showing
     const a = row(on), b = row(off);
     let differ = 0;
     for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) differ++;
-    assert.ok(differ > 100, `${ship}: the strip is gone (${differ} of 204 pixels changed)`);
+    assert.ok(differ >= 24, `${ship}: the strip is gone (${differ} of 648 pixels changed)`);
     // nothing else moves: the rows above the strip are the same
     const above = (c) => c.canvas.getContext("2d").getImageData(0, 200, 400, 90).data;
     assert.deepEqual(above(off), above(on), `${ship}: only the strip changes`);

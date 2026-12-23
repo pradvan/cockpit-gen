@@ -5,4 +5,16 @@ const base = { entryPoints: ["src/index.js"], bundle: true, target: "es2020", le
 await build({ ...base, format: "esm", outfile: "bundle/cockpit.mjs" });
 await build({ ...base, format: "iife", globalName: "CockpitGen", outfile: "bundle/cockpit.js" });
 fs.copyFileSync("src/index.d.ts", "bundle/cockpit.d.ts");
-console.log("bundle/cockpit.mjs, bundle/cockpit.js");
+// The ship types' cockpits are not in the engine's file: a game copies the packs of the ships it flies (bundle/ships/<type>.mjs,
+// about 65 KB each) or all of them (bundle/fleet.mjs, or bundle/fleet.js for a plain script: window.CockpitGenFleet), and adds each with addShip().
+const pack = { bundle: true, target: "es2020", legalComments: "none", banner: { js: "// cockpit-gen (github.com/pradvan/cockpit-gen): a ship's cockpit pack for addShip(); copy this file into a game, do not edit it there" } };
+fs.mkdirSync("bundle/ships", { recursive: true });
+const types = fs.readdirSync("src/fleet").filter((f) => f.endsWith(".js") && f !== "all.js").map((f) => f.slice(0, -3));
+for (const t of types) await build({ ...pack, entryPoints: [`src/fleet/${t}.js`], format: "esm", outfile: `bundle/ships/${t}.mjs` });
+for (const f of fs.readdirSync("bundle/ships")) if (!types.includes(f.replace(/\.(mjs|d\.mts)$/, ""))) fs.unlinkSync("bundle/ships/" + f);
+await build({ ...pack, entryPoints: ["src/fleet/all.js"], format: "esm", outfile: "bundle/fleet.mjs" });
+await build({ ...pack, entryPoints: ["src/fleet/all.js"], format: "iife", globalName: "CockpitGenFleet", footer: { js: "CockpitGenFleet = CockpitGenFleet.default;" }, outfile: "bundle/fleet.js" });
+const dts = 'import type { ShipPack } from "PATH";\n';
+for (const t of types) fs.writeFileSync(`bundle/ships/${t}.d.mts`, dts.replace("PATH", "../cockpit.js") + "declare const pack: ShipPack;\nexport default pack;\n");
+fs.writeFileSync("bundle/fleet.d.mts", dts.replace("PATH", "./cockpit.js") + "/** Every ship type's cockpit pack, in the list's order. */\ndeclare const packs: ShipPack[];\nexport default packs;\n");
+console.log("bundle/cockpit.mjs, bundle/cockpit.js, bundle/fleet.mjs, bundle/fleet.js, bundle/ships/ (" + types.length + ")");
