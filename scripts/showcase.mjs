@@ -5,7 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createCanvas, ImageData, loadImage } from "canvas";
-import { createCockpit, createPopout, SHIPS } from "../src/index.js";
+import { createCockpit, createPopout, SHIPS, addShip } from "../src/index.js";
+import PACKS from "../src/fleet/all.js";
 import { paintSky } from "./sky.mjs";
 import { gif } from "./gif.mjs";
 
@@ -27,6 +28,12 @@ function sheet(frames, cols, name) {
 // 1. the four ships, powered and clean
 const ships = []; for (const ship of SHIP_KEYS) ships.push(snap(await make({ ship })));
 sheet(ships, 2, "ships.png");
+
+// 1b. the fifteen ship types, each in her own cockpit, as her maker paints her; and one cockpit flown by four sides
+{ const fleet = []; for (const p of PACKS) fleet.push(snap(await make({ ship: addShip(p) })));
+  sheet(fleet, 5, "fleet.png");
+  const sides = []; for (const [id, list] of [["freighter", ["corp", "settlers", "pirates", "cult"]], ["tug", ["pirates", "nomads", "corp", "police"]]]) for (const side of list) sides.push(snap(await make({ ship: addShip(PACKS.find((p) => p.id === id), { side }) })));
+  sheet(sides, 4, "sides.png"); }
 
 // 2. damage on one ship: clean, a few hits, a hard fight, nearly lost
 { const c = await make({ ship: "cockpit6", ownHull: true }), f = [snap(c)];

@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Four ship cockpits and a retro space car, hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, instruments that fail one by one, a console of real switches and screens that boots from cold, a repair rig that welds it back, and five ways for the ship to end. One file, no dependencies, drop it over any 2D game.
+**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Nineteen ship cockpits and a retro space car, every one with her own windows and her own dash, hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, instruments that fail one by one, a console of real switches and screens that boots from cold, a repair rig that welds it back, and five ways for the ship to end. One file, no dependencies, drop it over any 2D game.
 
 ![A cockpit in a fight: guns firing, lasers and missiles landing on the glass, the radar lost, the engine on fire](docs/fight.gif)
 
@@ -21,6 +21,20 @@ Four warships and a car, each drawn from its own palette and frame style: the co
 ![The four ship cockpits](docs/ships.png)
 
 The glass is see-through. The engine draws the cockpit and what happens to it; your game draws its own world behind it.
+
+## Fifteen ship types, each her own cockpit
+
+Every ship type of the fleet has a cockpit of her own, from the 10 m shuttle to the 86 m cruiser, and each is cut like a working vehicle you know: the shuttle is a minibus, the tug a harbour tug with arched windows, the hauler a cab-over truck, the gunship an attack helicopter, the freighter a cargo plane, the destroyer a high speed train, the bulker a combine harvester, the cruiser a battleship's bridge.
+
+![The fifteen ship types, each in her own cockpit](docs/fleet.png)
+
+No two share a dash. Each has what her kind is steered with (a wheel, a yoke, a ship's helm, a cyclic, a side stick), her own throttle (a lever in a slot, a thrust quadrant, an engine telegraph), her own switches and her own housings for the screens, laid out for her windows: a ship with a roof carries instruments overhead, a canopy ship keeps them all in the dash. They take damage, boot from cold, go wide and come apart like the rest.
+
+**The same cockpit, whoever flies her.** A ship's cockpit is her type's, and a side that did not build her repaints it: the same windows and dash in that side's plating and trim.
+
+![One cockpit flown by four sides: the freighter and the tug, each repainted](docs/sides.png)
+
+**The same windows from outside.** `CUTS` is each type's glass as seen from outside, cut from the very window shapes the cockpit is painted from, so a ship drawn by [ship-gen](https://github.com/pradvan/ship-gen) shows the canopy you sit in.
 
 ## Damage where it lands
 
@@ -127,8 +141,8 @@ reads her state as it changes. Keys: `1`-`6` weapon, `R` repair, `B` blow out, `
 ## Use it in a game
 
 Copy `bundle/cockpit.mjs` (an ES module) or `bundle/cockpit.js` (a plain script that sets `window.CockpitGen`)
-into your game, with `bundle/cockpit.d.ts` for types. That one file holds the engine, every ship's glass map and all
-its art. Your game does not need to depend on this repo. When you swap in a newer copy, read
+into your game, with `bundle/cockpit.d.ts` for types. That one file holds the engine and the five cockpits above, glass maps and art. The fifteen ship types come in packs
+of their own ([below](#the-ship-types)), so a game carries only the ships it flies. Your game does not need to depend on this repo. When you swap in a newer copy, read
 [CHANGELOG.md](CHANGELOG.md) first: it says what changed for a game.
 
 ```js
@@ -181,6 +195,29 @@ How it behaves:
 - **Runs in Node too.** Pass `env: { createCanvas, createImageData, loadImage }` from the `canvas` package.
 
 The whole API, with a comment on every call, is in [`src/index.d.ts`](src/index.d.ts).
+
+### The ship types
+
+Each ship type's cockpit is a pack: `bundle/ships/<type>.mjs` (about 65 KB), or all fifteen in `bundle/fleet.mjs`
+(1 MB; `bundle/fleet.js` for a plain script, `window.CockpitGenFleet`). Copy the ones your game flies and add each
+with `addShip()`: it returns the ship key to make her with.
+
+```js
+import { createCockpit, addShip } from "./cockpit.mjs";
+import hauler from "./ships/hauler.mjs";
+
+const cockpit = createCockpit({ ship: addShip(hauler) });            // "hauler", as her maker paints her
+await cockpit.ready;
+
+await cockpit.setShip(addShip(hauler, { side: "pirates" }));         // "hauler@pirates": the same cockpit, repainted
+```
+
+The types are `shuttle`, `courier`, `tug`, `fighter`, `cutter`, `interceptor`, `hauler`, `gunship`, `freighter`,
+`corvette`, `destroyer`, `tanker`, `bulker`, `frigate` and `cruiser` (`FLEET_IDS`; `FLEET[type]` says what each is, and
+`after` names the vehicle she is cut like). `side` is a faction's id (`settlers`, `corp`, `pirates`, `cult`, `nomads`,
+`independent`) or `police`; a side that built her, or no side, gets her as built. Everything else is the same API: a
+type's cockpit has the same controls and screens by the same ids as any other ship, each where her own dash has it, so
+read `controls()` and `screenRects()` and do not keep the numbers of another ship.
 
 ### The space car
 
@@ -387,7 +424,7 @@ frames and their fingerprints must match the ones on record, with the kept pictu
 
 ## One list with the other kits
 
-The four ships are not only this kit's: [ship-gen](https://github.com/pradvan/ship-gen) draws the same four from
+The ships are not only this kit's: [ship-gen](https://github.com/pradvan/ship-gen) draws the same four from
 outside, and both take what each ship is from the MultiPirates universe: one small list, kept
 in a private repo, that every kit of the family carries a copy of (`src/universe.mjs`, stamped in `src/UNIVERSE-VERSION`). A test holds the
 tables here to it, so the PC-17 is the same 17.7 m patrol craft with a plug door in every kit and every game.
@@ -402,8 +439,10 @@ Nothing here is a hand-painted sprite sheet. `cockpits.cjs` draws every cockpit 
 distance field of its window shapes: a fixed palette per ship, ordered (Bayer) dither, light from the top left, bevels,
 outlines, cast shadows, hex bolts or rivets, glare streaks at the angle each pane sits, and past the last windows a
 cabin wall in perspective, worn and patched. The 4:3 art is the middle 400 columns, scaled 4x with nearest neighbour.
-The window shapes are `masks/<ship>_wide.png`, made by `wings.py` from the 4:3 masks. The engine paints damage, fire,
-fluids, instruments and the kit the same way at run time.
+The window shapes are `masks/<ship>_wide.png`, made by `wings.py` from the 4:3 masks; the ship types' are drawn by
+`fleet.py` as polygons, each after a working vehicle, and `cuts.py` lays the same shapes along a hull as her glass
+from outside (`src/cuts.js`). The engine paints damage, fire, fluids, instruments and the kit the same way at run
+time, and each ship's dash is a table in `src/data.js`: what stands where, and what she is fitted with.
 
 ```
 npm install
@@ -419,8 +458,7 @@ The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the instruments), 
 
 ## Roadmap
 
-- **New window shapes**, hand-crafted like the rest.
-- More ships, and a way to define your own.
+- A way to define a ship of your own: her windows, her dash and her paint.
 
 Ideas beyond these are welcome: open an issue.
 

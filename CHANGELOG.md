@@ -3,6 +3,29 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.4.0 (2026-12-22)
+
+Every ship her own cockpit: fifteen new ones, one for each ship type, and the four cockpit ships no longer share a dash.
+
+- **Fifteen ship types, each with a cockpit of her own**: `shuttle`, `courier`, `tug`, `fighter`, `cutter`,
+  `interceptor`, `hauler`, `gunship`, `freighter`, `corvette`, `destroyer`, `tanker`, `bulker`, `frigate`, `cruiser`.
+  Each is cut like a working vehicle (a minibus, a harbour tug, a cargo plane, a battleship's bridge) and has her own
+  dash: what she is steered with, her throttle, her switches, her screens' housings, and where each stands.
+- **They come in packs, not in the engine's file**: `bundle/ships/<type>.mjs` (about 65 KB each) or all of them in
+  `bundle/fleet.mjs` / `bundle/fleet.js`. `addShip(pack)` returns the ship key for `createCockpit({ ship })` and
+  `setShip()`. `bundle/cockpit.mjs` is no heavier than before, and a game that adds no pack sees no new ship.
+- **Another side's repaint**: `addShip(pack, { side })` gives the same cockpit in that side's plating and trim, as
+  `"<type>@<side>"`.
+- **A game that copies this version: the four cockpit ships' dashes have changed.** The PC-17, DE-32, FF-37 and PG-27
+  keep their windows and paint, but each now has her own instruments in her own places (the DE-32 a yoke and a thrust
+  quadrant, the FF-37 a cyclic, the PG-27 a helm). The ids are the same, the rectangles are not: a game that reads
+  `controls()` and `screenRects()` needs no change, one that kept their numbers must read them again. The DE-32's
+  grille is gone. The space car is as she was.
+- `CUTS`: each type's cockpit glass from outside, cut from the same window shapes, for a kit that draws the ship.
+  New exports beside it: `FLEET`, `FLEET_IDS`, and from the shared list `SHIP_PAINT`, `TYPE_COCKPITS`, `cabinPaint`,
+  `paintId`. The shared list at version 11.
+- The end of the ship on the ground: a piece is thrown, then only falls, so none is left hanging when she goes dark.
+
 ## 0.3.3 (2026-12-14)
 
 - Each cockpit's paint comes from the shared list: the art builder and the instruments read the hull, frame, steel and
