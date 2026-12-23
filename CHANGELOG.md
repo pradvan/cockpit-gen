@@ -23,7 +23,7 @@ Every ship her own cockpit: fifteen new ones, one for each ship type, and the fo
   grille is gone. The space car is as she was.
 - `CUTS`: each type's cockpit glass from outside, cut from the same window shapes, for a kit that draws the ship.
   New exports beside it: `FLEET`, `FLEET_IDS`, and from the shared list `SHIP_PAINT`, `TYPE_COCKPITS`, `cabinPaint`,
-  `paintId`. The shared list at version 11.
+  `paintId`. The shared list at version 12.
 - The end of the ship on the ground: a piece is thrown, then only falls, so none is left hanging when she goes dark.
 
 ## 0.3.3 (2026-12-14)

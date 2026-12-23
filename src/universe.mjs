@@ -9,7 +9,7 @@
 // game prints capitals. Ids never change: saves and code key on them.
 
 /** Bumped by one on every change to this file's data. A copy says which it is. */
-export const VERSION = 11;
+export const VERSION = 12;
 
 /**
  * The six factions. colour: the one colour a side is known by everywhere (flags, names, standings). emblem: its sign in
@@ -302,17 +302,54 @@ export const WORLD_TYPES = ["temperate", "gas_giant", "rocky", "water", "desert"
 export const AIRS = ["none", "rain", "snow", "sand", "toxic_rain", "dust", "embers", "spores"];
 
 /**
+ * How far along the people of a place are, 1 to 3: what their things are made of and what they run on. It is not
+ * how many of them there are (that is SETTLEMENTS): a frontier settlement and a frontier city are both built of what was
+ * to hand, and a high village is small and new.
+ */
+export const TECHS = {
+  1: { id: "frontier", name: "Frontier", about: "Built of what was to hand: brick, timber and sheet, lanterns, wheels on dirt." },
+  2: { id: "settled", name: "Settled", about: "A working town: concrete and steel, street lamps, satellites overhead, ground cars that hover." },
+  3: { id: "high", name: "High", about: "Glass and light: lit towers, flying traffic, signs that never go dark." },
+};
+
+/** Every trade a town can have a house for, in the order they are counted. */
+export const TRADES = ["market", "repair", "cantina", "clonelab", "spaceport", "arena", "bountyboard", "hairsalon", "accessories", "casino"];
+
+/**
+ * How big a place people live in is, smallest first: seven sizes, each with its number (size, 1 to 7), what it
+ * looks like from the ground, and the trades found there (a bigger place has all the trades of a smaller one). A
+ * kit that draws a town draws it to this scale; a game that lets you walk into a shop finds only these shops; a
+ * game where a town grows (Tidewar, Landfall) grows it up these steps, by these names.
+ */
+export const SETTLEMENTS = {
+  settlement: { size: 1, name: "Settlement", about: "A few huts and a landing mark. Open sky all round.", trades: /* @__PURE__ */ TRADES.slice(0, 3) },
+  village: { size: 2, name: "Village", about: "One street of low houses and a mast or two.", trades: /* @__PURE__ */ TRADES.slice(0, 5) },
+  town: { size: 3, name: "Town", about: "A few streets, some of it three floors high.", trades: /* @__PURE__ */ TRADES.slice(0, 7) },
+  city: { size: 4, name: "City", about: "Blocks behind the shops and a cluster of towers.", trades: /* @__PURE__ */ TRADES.slice(0, 10) },
+  metropolis: { size: 5, name: "Metropolis", about: "Towers in every direction, taller than the view from the street.", trades: /* @__PURE__ */ TRADES.slice(0, 10) },
+  megacity: { size: 6, name: "Megacity", about: "Towers on towers, joined by bridges; the sky is a strip between them.", trades: /* @__PURE__ */ TRADES.slice(0, 10) },
+  hive: { size: 7, name: "Hive", about: "One building from horizon to horizon. Nobody alive has seen its ground.", trades: /* @__PURE__ */ TRADES.slice(0, 10) },
+};
+
+/** A settlement by its id or its size (1 to 7): { id, size, name, about, trades }; null when there is none. */
+export function settlementOf(key) {
+  const id = typeof key === "number" ? Object.keys(SETTLEMENTS).find((k) => SETTLEMENTS[k].size === key) : String(key || "").toLowerCase();
+  return id && Object.prototype.hasOwnProperty.call(SETTLEMENTS, id) ? { id, ...SETTLEMENTS[id] } : null;
+}
+
+/**
  * What each planet of the atlas is, the same in every kit and game that goes there. type: a WORLD_TYPES word, the
  * ground and the sky. air: an AIRS word, what is in the air there most days. hour: the hour of its day it is known
  * by (0 to 24). set: the id of its tile set, where a game lays the ground out in tiles (a deck's "ground:").
+ * tech: a TECHS number, how far along its people are. settlement: a SETTLEMENTS id, how big the place you land at is.
  * Every planet in PLACES has an entry, and nothing else does.
  */
 export const WORLDS = {
-  dust: { type: "desert", air: "dust", hour: 15, set: "dust" },
-  frost: { type: "ice", air: "snow", hour: 18.6, set: "frost" },
-  tide: { type: "water", air: "rain", hour: 11, set: "tide" },
-  cinder: { type: "volcanic", air: "embers", hour: 19.5, set: "cinder" },
-  verdance: { type: "jungle", air: "spores", hour: 9, set: "verdance" },
+  dust: { type: "desert", air: "dust", hour: 15, set: "dust", tech: 1, settlement: "settlement" },
+  frost: { type: "ice", air: "snow", hour: 18.6, set: "frost", tech: 2, settlement: "village" },
+  tide: { type: "water", air: "rain", hour: 11, set: "tide", tech: 2, settlement: "town" },
+  cinder: { type: "volcanic", air: "embers", hour: 19.5, set: "cinder", tech: 2, settlement: "town" },
+  verdance: { type: "jungle", air: "spores", hour: 9, set: "verdance", tech: 2, settlement: "village" },
 };
 
 /** What a planet is: { id, name, about, system, owner, type, air, hour, set, decks }; null when the atlas has no such planet. */
@@ -424,4 +461,4 @@ export function route(a, b) {
 }
 
 /** Everything in one object, for a caller that wants to walk it. */
-export const UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, WORLDS };
+export const UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WORLDS };
