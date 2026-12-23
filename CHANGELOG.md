@@ -3,6 +3,14 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.4.1 (2026-12-23)
+
+- **A cockpit of your own**: `addShip()` takes a pack that says what she is (`ship`, `paint`, `kit`, `look`), so a game
+  can add cockpits for craft that are not on the shared list, made with the same tools: `python prep.py --mask` makes
+  any wide mask's field, `cockpits.cjs` lends `cabin()` beside `use`, `draw`, `save` and `glassMap`, and `DASH` (new
+  export) is the set of builders the ship types' dashes are laid out with. README: "A cockpit of your own".
+- Nothing else changes: the same art, the same ships, the same numbers.
+
 ## 0.4.0 (2026-12-22)
 
 Every ship her own cockpit: fifteen new ones, one for each ship type, and the four cockpit ships no longer share a dash.

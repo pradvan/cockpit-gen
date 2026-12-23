@@ -219,6 +219,46 @@ The types are `shuttle`, `courier`, `tug`, `fighter`, `cutter`, `interceptor`, `
 type's cockpit has the same controls and screens by the same ids as any other ship, each where her own dash has it, so
 read `controls()` and `screenRects()` and do not keep the numbers of another ship.
 
+### A cockpit of your own
+
+A game with craft that are not on the list (a walker, a submarine, a crane) can make its own cockpits with the same
+tools and hand them to the same `addShip()`. Draw her windows as a wide mask (720x300, white is glass, the 4:3 box in
+columns 160 to 559; `fleet.py` shows how the types' are drawn), then:
+
+```
+python prep.py --mask my_wide.png field.json      # the mask's field: distance, normal and pane of every pixel
+```
+
+```js
+const K = require("./cockpits.cjs");               // the frame painter
+const ship = K.cabin("rig", paint, [8, 6, 0.3], 4242); // paint { hull, frame, steel }: seven colours each, dark to light
+K.use(ship, field);                                   // field: the JSON prep.py wrote
+K.save(K.draw(ship, true), "rig_wide_on.png", { scale: 1 }); K.save(K.draw(ship, false), "rig_wide_off.png", { scale: 1 });
+const data = { ...K.glassMap(field, K.OX, K.BOX), wide: K.glassMap(field, 0, K.WIDE) };
+```
+
+The pack is those two pictures as data URIs, the glass maps, and what she is:
+
+```js
+import { createCockpit, addShip, DASH as D } from "./cockpit.mjs";
+
+const rig = addShip({
+  id: "rig", data, art: { wide: { on, off } },
+  ship: { name: "Rig", ink: "#40e0a0", trim: "utility" },          // trim: civilian, utility, military or luxury
+  paint: { hull, frame, steel, accent },                             // accent: three colours, her hazard stripes
+  look: { steer: "yoke", toggle: "rocker" },                         // as a ship type's own fittings
+  kit: [D.one(86, D.console(238, 228, 62)), D.one(139, D.caution(2)), ...D.row(4, D.power(4), D.nav(4)),
+    ...D.row(7, D.target(238, "tab"), D.weapons(228, true), D.throttle(228, 22, 70), [D.radar(218, 64, "port"), D.switches(282)],
+      D.stick(232, 26, 66), [D.range(236), D.mining(273)], D.cooling(244), D.ownship(238, "tab"))],
+});
+const cockpit = createCockpit({ ship: rig });
+```
+
+`DASH` is what the ship types' own dashes are built with: a part per instrument (each takes its y first), `row()` to
+stand them side by side and `one()` to place one. She has every instrument a ship has, each where you put it; keep
+the ones overhead on her frame and off her glass. She is damaged, repaired, saved and ended like any other ship. She
+has the one paint: `addShip(pack, { side })` is for the list's types.
+
 ### The space car
 
 **A space car, in pieces.** Not every ship is a warship. The retro space car is a 1950s and 60s classic: seafoam

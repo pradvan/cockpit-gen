@@ -263,9 +263,10 @@ const FLEET_CUT = {
   freighter: [9, 6, 0], corvette: [7, 7, 0], destroyer: [9, 6, 0.3], tanker: [7, 7, 0], bulker: [7, 6, 0.6], frigate: [8, 6, 0], cruiser: [9, 9, 0.3],
 };
 const squareBolt = (x, y) => { set(x, y, ST[5]); set(x + 1, y, ST[3]); set(x, y + 1, ST[3]); set(x + 1, y + 1, ST[1]); };
-const FLEET = Object.keys(SHIP_TYPES).map((id, n) => { const [mainR, sideR, bow] = FLEET_CUT[id], p = cabinPaint(id);
-  return { file: id, H: p.hull, FR: p.frame, S: p.steel, seed: 1000 + n * 311, mainR, sideR, dashY: 236, glassBow: bow || undefined, smallPanes: true,
-    wear(x, y) { set(x, y, FR[(x * 7 + y * 3) % 3 ? 3 : 5]); }, fasten: bow ? rivet : squareBolt }; });
+/** A cabin to paint from a wide mask: p = { hull, frame, steel } ramps (seven each, dark to light), cut as FLEET_CUT has it. */
+const cabin = (file, p, [mainR, sideR, bow], seed) => ({ file, H: p.hull, FR: p.frame, S: p.steel, seed, mainR, sideR, dashY: 236, glassBow: bow || undefined, smallPanes: true,
+  wear(x, y) { set(x, y, FR[(x * 7 + y * 3) % 3 ? 3 : 5]); }, fasten: bow ? rivet : squareBolt });
+const FLEET = Object.keys(SHIP_TYPES).map((id, n) => cabin(id, cabinPaint(id), FLEET_CUT[id], 1000 + n * 311));
 // panel joints running out from a point inside the window to the screen edge (wide picture x)
 function seams(C, targets) {
   for (const [tx, ty] of targets) {
@@ -390,7 +391,7 @@ function glassMap(m, x0, w) {
   if (ids.some((p, i) => p !== i)) throw new Error("the panes in view are not numbered 0.." + (ids.length - 1) + ": " + ids);
   return { rle: runs.join(","), panes: ids.map((p) => { const q = info.get(p); return { cx: Math.round(q.x / q.n), cy: Math.round(q.y / q.n), area: q.n }; }) };
 }
-module.exports = { draw, use, save, set, rivet, glassMap, FLEET, WIDE, BOX, OX, H, SCALE };
+module.exports = { draw, use, save, set, rivet, glassMap, cabin, FLEET, WIDE, BOX, OX, H, SCALE };
 if (MAIN) {
 const DATA = {}; // pane map per cockpit for the lab and the engine, run-length coded: the box's, and the wide one's
 const MASKS = JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8"));

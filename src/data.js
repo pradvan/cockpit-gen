@@ -31,10 +31,12 @@ export const PHOS = {
   red: ["#100404", "#2a0808", "#5a1010", "#e04030", "#ffb0a0"], warm: ["#0c0a08", "#24201a", "#4a4234", "#d8c8a0", "#fff4dc"],
 };
 
-{ // a ship type's screens glow in her own ink
+/** A phosphor in an ink of its own (a ship type's screens glow in hers). */
+export function phosOf(ink) {
   const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), mixh = (a, b, t) => "#" + hx(a).map((v, i) => Math.round(v + (hx(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
-  for (const k in FLEET) PHOS[k] = [mixh(FLEET[k].ink, "#000000", 0.94), mixh(FLEET[k].ink, "#000000", 0.84), mixh(FLEET[k].ink, "#000000", 0.66), FLEET[k].ink, mixh(FLEET[k].ink, "#ffffff", 0.6)];
+  return [mixh(ink, "#000000", 0.94), mixh(ink, "#000000", 0.84), mixh(ink, "#000000", 0.66), ink, mixh(ink, "#ffffff", 0.6)];
 }
+for (const k in FLEET) PHOS[k] = phosOf(FLEET[k].ink);
 
 /** Lamp colours: [unlit lens, lit, hot centre]. */
 export const LAMP = { g: ["#0f2414", "#3cdc64", "#c8ffd4"], a: ["#2a1c06", "#ffb030", "#fff0c0"], r: ["#2a0a08", "#ff3a2a", "#ffd0c8"], b: ["#0a1430", "#4a8cff", "#d0e0ff"] };
@@ -140,6 +142,15 @@ export function fleetStyle(k, paint) {
 }
 /** What tells one type's fittings from another's of her trim. */
 export const FLEET_LOOK = {};
+/**
+ * The kit style of a cockpit that is not on the list (addShip with a pack that has its own ship): paint { hull, frame,
+ * steel, accent, face? } as the list's cabin paint has them (ramps dark to light: 7, 7, 7, and 3 for the accent), her
+ * trim's fittings, ph (her phosphor's key) and look (as FLEET_LOOK has for a type).
+ */
+export function customStyle(paint, trim, ph, look) {
+  const T = TRIM[trim] || TRIM.utility, lux = trim === "luxury";
+  return { H: paint.hull, FR: paint.frame, S: paint.steel, haz: paint.accent, face: lux ? "#d8ccaa" : paint.face || "#0a0c0a", name: TRIM[trim] ? trim : "utility", ...T, ph, ...(lux ? {} : { tick: PHOS[ph][4], needle: PHOS[ph][4] }), ...(look || {}) };
+}
 
 /** The caution panel's lamps, in grid order (two rows of four). */
 export const CAUTIONS = ["FIRE", "BREACH", "HULL", "AIR", "ENGINE", "WEAPONS", "POLICE", "LOCK"];
@@ -197,6 +208,12 @@ const row = (x, ...items) => { const out = [];
     for (const c of col) out.push({ ...c, x: x + ((w - c.w) >> 1) }); x += w + 1; }
   return out; };
 const one = (x, p) => ({ ...p, x });
+/**
+ * The dash builders, for a host that lays out a cockpit of its own: a part per instrument (console, target, ownship,
+ * radar, range, mining, stick, throttle, cooling, weapons, caution, power, nav, switches: each takes its y first, as the
+ * ships below use them), row(x, ...parts) to stand them side by side and one(x, part) to place one.
+ */
+export const DASH = { ...G, row, one, part };
 
 /** What tells one type's fittings from another's of her trim: steer, throttle, toggle (see kit.js), soft (rounder housings), and any of a style's own keys. */
 Object.assign(FLEET_LOOK, {

@@ -3,7 +3,7 @@
 // here in the kit (data.js). addShip(pack) makes her a ship createCockpit() knows; a side other than her maker repaints
 // the same cockpit in its own colours.
 import { SHIP_DATA, ART } from "./assets.js";
-import { SHIPS, FLEET, KIT, KIT_STYLE, PHOS, fleetStyle } from "./data.js";
+import { SHIPS, FLEET, KIT, KIT_STYLE, PHOS, fleetStyle, customStyle, phosOf } from "./data.js";
 import { SHIP_TYPES, cabinPaint, paintId, factionId } from "./universe.mjs";
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -30,6 +30,7 @@ function repaintMaps(type, side) {
  */
 export function addShip(pack, o = {}) {
   const id = pack && pack.id;
+  if (pack && pack.ship) return addCustom(pack, o);
   if (!own(FLEET, id) || !pack.data || !pack.art) throw new Error("cockpit-gen: not a ship pack");
   const want = o.side == null ? null : String(o.side);
   if (want != null && want !== "police" && !factionId(want)) throw new Error("cockpit-gen: unknown side " + want);
@@ -39,6 +40,25 @@ export function addShip(pack, o = {}) {
   KIT_STYLE[key] = fleetStyle(id, paint);
   ART[key] = key === id ? pack.art : { ...pack.art, repaint: repaintMaps(id, paint) };
   return key;
+}
+/**
+ * A cockpit that is not on the list, from a pack that says what she is: { id, data, art, ship: { name, ink, trim, ... },
+ * paint: { hull, frame, steel, accent, face? }, kit: her dash (DASH), look?: as a type's }. She has the one paint.
+ */
+const CUSTOM = new Map(); // the host's own cockpits: id -> the art they came with
+function addCustom(pack, o) {
+  const id = pack.id, s = pack.ship;
+  if (typeof id !== "string" || !id || id.includes("@") || !pack.data || !pack.art || !Array.isArray(pack.kit) || !pack.paint || !s.name || !/^#[0-9a-f]{6}$/i.test(s.ink || "")) throw new Error("cockpit-gen: not a ship pack");
+  if (o.side != null) throw new Error("cockpit-gen: " + id + " has the one paint");
+  if (CUSTOM.get(id) === pack.art) return id;
+  if (own(FLEET, id) || own(SHIPS, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
+  for (const k of ["hull", "frame", "steel"]) if (!Array.isArray(pack.paint[k]) || pack.paint[k].length !== 7) throw new Error("cockpit-gen: " + id + "'s paint needs seven " + k + " colours");
+  if (!Array.isArray(pack.paint.accent) || pack.paint.accent.length !== 3) throw new Error("cockpit-gen: " + id + "'s paint needs three accent colours");
+  if (own(SHIP_DATA, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
+  CUSTOM.set(id, pack.art); SHIP_DATA[id] = pack.data; ART[id] = pack.art; KIT[id] = pack.kit; PHOS[id] = phosOf(s.ink);
+  SHIPS[id] = { craft: "ship", type: String(s.name).toUpperCase(), trim: "utility", hull: null, len: null, family: null, glass: null, door: null, maker: null, ...s };
+  KIT_STYLE[id] = customStyle(pack.paint, SHIPS[id].trim, id, pack.look);
+  return id;
 }
 /** The ship types there are packs for, smallest first. */
 export const FLEET_IDS = Object.keys(SHIP_TYPES);

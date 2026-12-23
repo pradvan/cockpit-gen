@@ -329,10 +329,11 @@ var PHOS = {
   red: ["#100404", "#2a0808", "#5a1010", "#e04030", "#ffb0a0"],
   warm: ["#0c0a08", "#24201a", "#4a4234", "#d8c8a0", "#fff4dc"]
 };
-{
+function phosOf(ink) {
   const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), mixh = (a, b, t) => "#" + hx(a).map((v, i) => Math.round(v + (hx(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
-  for (const k in FLEET) PHOS[k] = [mixh(FLEET[k].ink, "#000000", 0.94), mixh(FLEET[k].ink, "#000000", 0.84), mixh(FLEET[k].ink, "#000000", 0.66), FLEET[k].ink, mixh(FLEET[k].ink, "#ffffff", 0.6)];
+  return [mixh(ink, "#000000", 0.94), mixh(ink, "#000000", 0.84), mixh(ink, "#000000", 0.66), ink, mixh(ink, "#ffffff", 0.6)];
 }
+for (const k in FLEET) PHOS[k] = phosOf(FLEET[k].ink);
 var LAMP = { g: ["#0f2414", "#3cdc64", "#c8ffd4"], a: ["#2a1c06", "#ffb030", "#fff0c0"], r: ["#2a0a08", "#ff3a2a", "#ffd0c8"], b: ["#0a1430", "#4a8cff", "#d0e0ff"] };
 var MOUNTS = {};
 var WEAPONS = {
@@ -491,6 +492,10 @@ function fleetStyle(k, paint) {
   return { H: p.hull, FR: p.frame, S: p.steel, haz: p.accent, face: f.trim === "luxury" ? "#d8ccaa" : p.face, name: f.trim, ...TRIM[f.trim], ph: k, ...f.trim === "luxury" ? {} : { tick: PHOS[k][4], needle: PHOS[k][4] }, ...FLEET_LOOK[k] || {} };
 }
 var FLEET_LOOK = {};
+function customStyle(paint, trim, ph, look) {
+  const T = TRIM[trim] || TRIM.utility, lux = trim === "luxury";
+  return { H: paint.hull, FR: paint.frame, S: paint.steel, haz: paint.accent, face: lux ? "#d8ccaa" : paint.face || "#0a0c0a", name: TRIM[trim] ? trim : "utility", ...T, ph, ...lux ? {} : { tick: PHOS[ph][4], needle: PHOS[ph][4] }, ...look || {} };
+}
 var CAUTIONS = ["FIRE", "BREACH", "HULL", "AIR", "ENGINE", "WEAPONS", "POLICE", "LOCK"];
 var KIT = {
   // The space car draws its own instruments (car.cjs); these are where they sit, in box x (the car's x - 40), and the
@@ -544,6 +549,7 @@ var row = (x, ...items) => {
   return out;
 };
 var one = (x, p) => ({ ...p, x });
+var DASH = { ...G, row, one, part };
 Object.assign(FLEET_LOOK, {
   shuttle: { steer: "wheel", toggle: "rocker", soft: 2, body: "FR", bez: "S", knob: "H", face: "#e8e0c8", printed: true, tick: "#1a1410", needle: "#b02010" },
   courier: { steer: "yoke", throttle: "quad", rivets: true },
@@ -7597,6 +7603,7 @@ function repaintMaps(type, side) {
 }
 function addShip(pack, o = {}) {
   const id = pack && pack.id;
+  if (pack && pack.ship) return addCustom(pack, o);
   if (!own2(FLEET, id) || !pack.data || !pack.art) throw new Error("cockpit-gen: not a ship pack");
   const want = o.side == null ? null : String(o.side);
   if (want != null && want !== "police" && !factionId(want)) throw new Error("cockpit-gen: unknown side " + want);
@@ -7609,6 +7616,25 @@ function addShip(pack, o = {}) {
   KIT_STYLE[key] = fleetStyle(id, paint);
   ART[key] = key === id ? pack.art : { ...pack.art, repaint: repaintMaps(id, paint) };
   return key;
+}
+var CUSTOM = /* @__PURE__ */ new Map();
+function addCustom(pack, o) {
+  const id = pack.id, s = pack.ship;
+  if (typeof id !== "string" || !id || id.includes("@") || !pack.data || !pack.art || !Array.isArray(pack.kit) || !pack.paint || !s.name || !/^#[0-9a-f]{6}$/i.test(s.ink || "")) throw new Error("cockpit-gen: not a ship pack");
+  if (o.side != null) throw new Error("cockpit-gen: " + id + " has the one paint");
+  if (CUSTOM.get(id) === pack.art) return id;
+  if (own2(FLEET, id) || own2(SHIPS, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
+  for (const k of ["hull", "frame", "steel"]) if (!Array.isArray(pack.paint[k]) || pack.paint[k].length !== 7) throw new Error("cockpit-gen: " + id + "'s paint needs seven " + k + " colours");
+  if (!Array.isArray(pack.paint.accent) || pack.paint.accent.length !== 3) throw new Error("cockpit-gen: " + id + "'s paint needs three accent colours");
+  if (own2(SHIP_DATA, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
+  CUSTOM.set(id, pack.art);
+  SHIP_DATA[id] = pack.data;
+  ART[id] = pack.art;
+  KIT[id] = pack.kit;
+  PHOS[id] = phosOf(s.ink);
+  SHIPS[id] = { craft: "ship", type: String(s.name).toUpperCase(), trim: "utility", hull: null, len: null, family: null, glass: null, door: null, maker: null, ...s };
+  KIT_STYLE[id] = customStyle(pack.paint, SHIPS[id].trim, id, pack.look);
+  return id;
 }
 var FLEET_IDS = Object.keys(SHIP_TYPES);
 
@@ -7806,6 +7832,7 @@ export {
   COCKPIT_PAINT,
   CONDITIONS,
   CUTS,
+  DASH,
   FACTIONS,
   FACTION_ALIAS,
   FLAVOURS,

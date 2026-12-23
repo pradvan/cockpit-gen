@@ -16,7 +16,29 @@ export interface ShipPack { id: ShipType; data: { rle: string; panes: unknown[];
  * "<type>@<paint>" when `side` (a faction's id or one of its old names, or "police") flies her in colours that are not her
  * maker's: the same windows and dash, repainted. Adding her again is harmless. Throws for what is not a pack or a side.
  */
+/** The dash of a cockpit of your own: a slot per instrument, as controls() gives them back. Build it with DASH. */
+export type DashSlot = { id: string; mod: string | null; kind: string; x: number; y: number; w: number; h: number; mount: string; [k: string]: unknown };
+/**
+ * A cockpit that is not on the list: the pack's glass maps and art (made from a wide mask of your own: prep.py --mask,
+ * cockpits.cjs cabin/use/draw/save/glassMap), and what she is. paint: ramps dark to light (seven hull, seven frame,
+ * seven steel, three accent); look: what a ship type's FLEET_LOOK has (steer, throttle, toggle, soft, body, bez...).
+ */
+export interface CustomShipPack { id: string; data: ShipPack["data"]; art: ShipPack["art"];
+  ship: { name: string; ink: string; trim?: "civilian" | "utility" | "military" | "luxury"; type?: string; after?: string; [k: string]: unknown };
+  paint: { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face?: string }; kit: DashSlot[]; look?: Record<string, unknown> }
 export function addShip(pack: ShipPack, o?: { side?: string }): ShipKey;
+/** A cockpit of your own: returns her id, the ship key to make her with. She has the one paint (no side). */
+export function addShip(pack: CustomShipPack): string;
+type DashPart = Omit<DashSlot, "x">;
+/**
+ * The dash builders the ship types are laid out with. Each part takes its y first: console(y, w, h), target(y, look?, flip?),
+ * ownship(y, look?, flip?) (look "tab" | "side"), radar(y, d, look?) (look "hood" | "port"), range(y), mining(y),
+ * stick(y, w, h), throttle(y, w, h), cooling(y, h?), weapons(y, upright?), caution(y, cols?) (2, 4 or 8), power(y, upright?),
+ * nav(y, upright?), switches(y, upright?). row(x, ...parts) stands them side by side a pixel apart (a number is a wider
+ * gap, a list a column); one(x, part) places one.
+ */
+export const DASH: { row(x: number, ...items: (DashPart | DashPart[] | number)[]): DashSlot[]; one(x: number, p: DashPart): DashSlot;
+  part(id: string, mod: string | null, kind: string, w: number, h: number, y: number, more?: object): DashPart } & Record<"console" | "target" | "ownship" | "radar" | "range" | "mining" | "stick" | "throttle" | "cooling" | "weapons" | "caution" | "power" | "nav" | "switches", (y: number, ...more: any[]) => DashPart>;
 /** The ship types there are packs for, smallest first. */
 export const FLEET_IDS: ShipType[];
 /** Each type's cockpit as SHIPS has the five: what she is named and cut after (`after`: the working vehicle her windows are drawn from). */

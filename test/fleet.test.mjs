@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createCanvas, ImageData, loadImage } from "canvas";
-import { createCockpit, addShip, SHIPS, KIT, FLEET, FLEET_IDS, CUTS, SHIP_TYPES, TYPE_COCKPITS, cabinPaint } from "../src/index.js";
+import { createCockpit, addShip, SHIPS, KIT, FLEET, FLEET_IDS, CUTS, SHIP_TYPES, TYPE_COCKPITS, cabinPaint, DASH } from "../src/index.js";
 import { KIT_STYLE, FLEET_LOOK } from "../src/data.js";
 import PACKS from "../src/fleet/all.js";
 
@@ -91,4 +91,26 @@ test("her glass from outside is cut from the same windows: the port half of each
     assert.equal(rows.length, c.h, id); for (const r of rows) { assert.equal(r.length, c.w, id); assert.match(r, /^[.a-z]+$/); }
     const seen = new Set(rows.join("").replace(/\./g, "")); assert.deepEqual([...seen].sort(), [...seen].sort().map((_, i) => String.fromCharCode(97 + i)), id + ": panes lettered from a, none missing"); }
   assert.equal(frames.size, 1);
+});
+
+test("a cockpit of the host's own: a pack with its ship, paint and dash is a ship like any other; it has the one paint and no other ship's id", async () => {
+  const tug = PACKS.find((p) => p.id === "tug"), D = DASH, paint = { ...cabinPaint("tug"), face: "#101010" };
+  const kit = [D.one(86, D.console(238, 228, 62)), D.one(139, D.caution(2)),
+    ...D.row(7, D.target(238, "tab"), D.weapons(228, true), D.throttle(228, 22, 70), [D.radar(218, 64, "port"), D.switches(282)], D.stick(232, 26, 66), [D.range(236), D.mining(273)], D.cooling(244), D.ownship(238, "tab")),
+    ...D.row(4, D.power(4), D.nav(4))];
+  const pack = { id: "rig", data: tug.data, art: tug.art, ship: { name: "Rig", ink: "#40e0a0", trim: "utility", after: "Drilling rig" }, paint, kit, look: { steer: "yoke", toggle: "rocker" } };
+  assert.equal(addShip(pack), "rig"); assert.equal(addShip(pack), "rig", "adding her again is harmless");
+  assert.equal(SHIPS.rig.name, "Rig"); assert.equal(SHIPS.rig.craft, "ship"); assert.equal(SHIPS.rig.ink, "#40e0a0"); assert.equal(KIT.rig, kit); assert.ok(!FLEET.rig, "she is not one of the list's types");
+  assert.throws(() => addShip(pack, { side: "pirates" }), /one paint/);
+  assert.throws(() => addShip({ ...pack, art: { ...tug.art } }), /already/, "another pack under her id");
+  assert.throws(() => addShip({ ...pack, id: "tug" }), /already/); assert.throws(() => addShip({ ...pack, id: "cockpit1" }), /already/);
+  assert.throws(() => addShip({ ...pack, id: "rig2", kit: null }), /not a ship pack/); assert.throws(() => addShip({ ...pack, id: "rig2", ship: { name: "Rig" } }), /not a ship pack/);
+  assert.throws(() => addShip({ ...pack, id: "rig2", paint: { ...paint, frame: paint.frame.slice(0, 3) } }), /seven frame/);
+  const c = createCockpit({ ship: "rig", seed: 5, env }); await c.ready; c.set({ power: true, hull: 1 }); for (let i = 0; i < 40; i++) c.update(16);
+  const ids = c.controls().map((q) => q.id); for (const id of ["throttle", "stick", "range", "pause"]) assert.ok(ids.some((q) => q === id || q.startsWith(id)), "her " + id + " is a control");
+  for (const k of ["radar", "target", "ownship"]) assert.ok(c.screenRects().some((r) => r.id === k), "her " + k + " screen");
+  const lit = (cv) => { const d = cv.getContext("2d").getImageData(0, 0, 400, 300).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+  assert.ok(lit(c.canvas) > 30000, "she is drawn");
+  for (let k = 0; k < 6; k++) c.hit("missile", 200, 120); for (let i = 0; i < 30; i++) c.update(16); assert.ok(c.state.marks > 0 || c.state.blown.length || c.state.cracking.length, "a hit lands on her as on any ship");
+  await c.setShip("cockpit1"); await c.setShip("rig"); assert.equal(c.ship, "rig");
 });
