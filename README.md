@@ -24,7 +24,7 @@ The glass is see-through. The engine draws the cockpit and what happens to it; y
 
 ## Fifteen ship types, each her own cockpit
 
-Every ship type of the fleet has a cockpit of her own, from the 10 m shuttle to the 86 m cruiser, and each is cut like a working vehicle you know: the shuttle is a minibus, the tug a harbour tug with arched windows, the hauler a cab-over truck, the gunship an attack helicopter, the freighter a cargo plane, the destroyer a high speed train, the bulker a combine harvester, the cruiser a battleship's bridge.
+Every ship type of the fleet has a cockpit of her own, from the 8 m shuttle to the 42 m cruiser, and each is cut like a working vehicle you know: the shuttle is a minibus, the tug a harbour tug with arched windows, the hauler a cab-over truck, the gunship an attack helicopter, the freighter a cargo plane, the destroyer a high speed train, the bulker a combine harvester, the cruiser a battleship's bridge.
 
 ![The fifteen ship types, each in her own cockpit](docs/fleet.png)
 
