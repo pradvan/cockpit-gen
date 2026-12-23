@@ -9,7 +9,8 @@ from PIL import Image
 from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); W, H = 400, 300
 SHIPS = ["cockpit1", "cockpit6", "cockpit4", "cockpit5"]
-FIELD = SHIPS + ["car"]  # the car (480x300) has its mask drawn by code (node car.cjs --mask), not traced
+FLEET = ["shuttle", "courier", "tug", "fighter", "cutter", "interceptor", "hauler", "gunship", "freighter", "corvette", "destroyer", "tanker", "bulker", "frigate", "cruiser"]  # the ship types: drawn wide by fleet.py
+FIELD = SHIPS + ["car"] + FLEET  # the car (480x300) has its mask drawn by code (node car.cjs --mask), not traced
 WIDE, OX = 720, 160  # the wide masks: the box is columns OX..OX+399
 
 def extract(src):
@@ -37,7 +38,7 @@ def extract(src):
 def field(out):
     res = {}
     for ck in FIELD:
-        wide = ck in SHIPS
+        wide = ck in SHIPS or ck in FLEET
         glass = np.asarray(Image.open(os.path.join(HERE, "masks", f"{ck}_wide.png" if wide else f"{ck}_glass.png")).convert("L")) > 127
         lab, n = nd.label(glass)
         sizes = nd.sum(glass, lab, range(1, n + 1))

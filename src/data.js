@@ -1,6 +1,6 @@
 // Pure tables: what a cockpit is made of. A game that copies the engine may change these.
 
-import { COCKPITS as LIST, COCKPIT_PAINT, upper } from "./universe.mjs";
+import { COCKPITS as LIST, COCKPIT_PAINT, SHIP_TYPES, TYPE_COCKPITS, FACTIONS as SIDES, cabinPaint, upper } from "./universe.mjs";
 
 /** Module types a ship can fit, in the order the CPU status screen lists them. */
 export const MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
@@ -18,11 +18,23 @@ export const CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed
  */
 export const SHIPS = Object.fromEntries(Object.entries(LIST).map(([k, c]) => [k, { craft: c.craft, name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker }]));
 
+/**
+ * The ship types, each with a cockpit of her own: as SHIPS has a cockpit, and after, the working vehicle her cockpit is
+ * taken from. Her art comes in a pack (addShip), and she is in SHIPS once added.
+ */
+export const FLEET = Object.fromEntries(Object.entries(SHIP_TYPES).map(([k, t]) => { const c = TYPE_COCKPITS[k], m = SIDES[t.maker];
+  return [k, { craft: "ship", name: t.name, type: upper(t.name), trim: c.trim, hull: k, len: t.len, family: m.family, glass: m.glass, door: m.door, ink: c.ink, maker: t.maker, after: c.after }]; }));
+
 /** Screen phosphors (5 steps, dark to light). */
 export const PHOS = {
   green: ["#061006", "#0e2612", "#1b4d24", "#35a85a", "#9cf5ae"], amber: ["#100a02", "#2a1a04", "#5a3808", "#e09a28", "#ffe0a0"],
   red: ["#100404", "#2a0808", "#5a1010", "#e04030", "#ffb0a0"], warm: ["#0c0a08", "#24201a", "#4a4234", "#d8c8a0", "#fff4dc"],
 };
+
+{ // a ship type's screens glow in her own ink
+  const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), mixh = (a, b, t) => "#" + hx(a).map((v, i) => Math.round(v + (hx(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  for (const k in FLEET) PHOS[k] = [mixh(FLEET[k].ink, "#000000", 0.94), mixh(FLEET[k].ink, "#000000", 0.84), mixh(FLEET[k].ink, "#000000", 0.66), FLEET[k].ink, mixh(FLEET[k].ink, "#ffffff", 0.6)];
+}
 
 /** Lamp colours: [unlit lens, lit, hot centre]. */
 export const LAMP = { g: ["#0f2414", "#3cdc64", "#c8ffd4"], a: ["#2a1c06", "#ffb030", "#fff0c0"], r: ["#2a0a08", "#ff3a2a", "#ffd0c8"], b: ["#0a1430", "#4a8cff", "#d0e0ff"] };
@@ -114,6 +126,22 @@ export const KIT_STYLE = {
     body: "S", bez: "FR", knob: "FR" },
 };
 
+/** What a trim's fittings are, whoever painted the cabin. */
+const TRIM = {
+  civilian: { bolt: "rivet", paint: "#ffc070", tick: "#ffd8a0", red: "#ff4a3a", needle: "#ffffff", guard: ["#f0b828", "#201810"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "a", body: "S", bez: "S", knob: "H" },
+  utility: { bolt: "hex", rivets: true, paint: "#d8f0dc", tick: "#c8f0d0", red: "#ff4a3a", needle: "#ffe8a0", guard: ["#e8b020", "#14161c"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "g", body: "S", bez: "FR", knob: "H" },
+  military: { bolt: "hex", hood: true, paint: "#e8dcd0", tick: "#ff8070", red: "#ffd0a0", needle: "#ff9070", guard: ["#e89a20", "#0b090a"], arm: ["#5a0c08", "#c0281c", "#ff7058"], lamp: "r", body: "M", bez: "FR", knob: "H" },
+  luxury: { bolt: "hex", paint: "#f4dc90", printed: true, tick: "#1a1410", red: "#b02010", needle: "#1a1410", guard: ["#f4dc90", "#1a1410"], arm: ["#5a0c08", "#a82218", "#e86048"], lamp: "a", body: "FR", bez: "S", knob: "FR" },
+};
+/** A ship type's kit style when paint (a side's id, or "police") flies her: the list's cabin paint, her trim's fittings, her own ink and looks. */
+export function fleetStyle(k, paint) {
+  const p = cabinPaint(k, paint), f = FLEET[k];
+  return { H: p.hull, FR: p.frame, S: p.steel, haz: p.accent, face: f.trim === "luxury" ? "#d8ccaa" : p.face, name: f.trim, ...TRIM[f.trim], ph: k, ...(f.trim === "luxury" ? {} : { tick: PHOS[k][4], needle: PHOS[k][4] }), ...(FLEET_LOOK[k] || {}) };
+}
+/** What tells one type's fittings from another's of her trim. */
+export const FLEET_LOOK = {};
+for (const k in FLEET) KIT_STYLE[k] = fleetStyle(k);
+
 /** The caution panel's lamps, in grid order (two rows of four). */
 export const CAUTIONS = ["FIRE", "BREACH", "HULL", "AIR", "ENGINE", "WEAPONS", "POLICE", "LOCK"];
 
@@ -178,3 +206,4 @@ export const KIT = {
     { id: "throttle", mod: "engine", kind: "car-lever", x: 105, y: 197, w: 64, h: 52, mount: "column", c: [132, 222] },
     { id: "switches", mod: null, kind: "car-switches", x: 145, y: 266, w: 168, h: 32, mount: "dash" }],
 };
+for (const k in FLEET) KIT[k] = KIT.cockpit5; // FLEET-KIT

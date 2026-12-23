@@ -137,6 +137,12 @@ export function createCockpit(o = {}) {
   const art = (c, on, x) => { if (PF.cache || VW !== W) c.drawImage(on ? artOn : artOff, x, 0); else c.drawImage(on ? imgOn : imgOff, 0, 0, W, H); };
   const outArt = (c, x) => { if (PF.cache || VW !== W) c.drawImage(artOut, x, 0); else c.drawImage(imgOut, 0, 0, W, H); };
   let frame = 0, onA = 1, flick = 0, acc = 0;
+  // a picture with each colour of a map changed for its other (a side's paint over her maker's), and the box cut from the middle of a wide one
+  const repainted = (img, map) => { const c = env.createCanvas(img.width, img.height), x = c.getContext("2d"); x.drawImage(img, 0, 0);
+    const id = x.getImageData(0, 0, img.width, img.height), d = id.data;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] !== 255) continue; const to = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); if (to != null) { d[i] = to >> 16; d[i + 1] = (to >> 8) & 255; d[i + 2] = to & 255; } }
+    x.putImageData(id, 0, 0); return c; };
+  const middle = (img) => { const c = env.createCanvas(W, H), x = c.getContext("2d"); x.drawImage(img, (img.width - W) / 2, 0, W, H, 0, 0, W, H); return c; };
   function loadShip(k) {
     if (!own(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
     const was = ck; ck = k; const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
@@ -160,12 +166,12 @@ export function createCockpit(o = {}) {
     for (const j of frameList) { din[j] = 0; q.push(j); }
     for (let h = 0; h < q.length; h++) { const j = q[h], x = xOf(j), y = yOf(j), nd = din[j] + 1; if (nd > 40) continue;
       for (const k2 of [x > X0 ? j - 1 : -1, x < X1 - 1 ? j + 1 : -1, y > 0 ? j - VW : -1, y < H - 1 ? j + VW : -1]) if (k2 >= 0 && din[k2] > nd) { din[k2] = nd; q.push(k2); } }
-    const src = wide ? (given || ART[k]).wide : given || ART[k], front = (given || ART[k]).front || null;
+    const A = given || ART[k], crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null; // crop: a ship that comes as her wide art alone, the box its middle
     frontOn = frontOff = carArt = null; // carArt: the car's live parts (frames and lid), drawn by the kit
     if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; carArt = front.live ? { live: front.live, lid: front.lid } : null; } ready = Promise.resolve(); }
     else { setArt(null, null); const im = (u) => (u ? env.loadImage(u) : null);
       ready = Promise.all([src.on, src.off, src.out, front && front.on, front && front.off, front && front.live && front.live.on, front && front.live && front.live.off, front && front.lid && front.lid.on, front && front.lid && front.lid.off].map(im))
-        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: d0 ? { on: d0, off: d1 || null } : null } : null; } }); }
+        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { if (A.repaint) { a = repainted(a, A.repaint.on); b = repainted(b, A.repaint.off); } if (crop) { a = middle(a); b = middle(b); } setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: d0 ? { on: d0, off: d1 || null } : null } : null; } }); }
     if (was !== k) { // a change of ship: where her controls stand when she comes (the car: the key in, at S, on GUN); the same ship again (load()) keeps the host's
       const def = (s) => (s && SHIP_DATA[s].live && SHIP_DATA[s].live.defaults) || null, pd = def(was), cd = def(k);
       if (pd) for (const key of [...Object.keys(pd), "wipe", "lamp", "visorL", "visorR"]) CT[key] = CA[key] = CT_BASE[key];
