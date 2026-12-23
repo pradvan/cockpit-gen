@@ -102,7 +102,7 @@ var CockpitGen = (() => {
   };
 
   // src/universe.mjs
-  var VERSION = 13;
+  var VERSION = 14;
   var FACTIONS = {
     settlers: { name: "Settlers", short: "SET", colour: "#6ecf7a", emblem: "shield and sprout", mark: "leaf", motto: "WE CAME TO BUILD. WE STAY TO KEEP IT.", home: "Settlers Home", family: "round", glass: "bubble", door: "plug" },
     corp: { name: "Corp", short: "CORP", colour: "#3d8fd4", emblem: "hexagon and chevrons", mark: "rank", motto: "EVERY SECTOR IS AN ASSET.", home: "Corp Home", family: "straight", glass: "raked", door: "blast" },
@@ -263,6 +263,9 @@ var CockpitGen = (() => {
     ochre: { name: "Ochre", galaxy: "drift", at: [0.38, 0.42] },
     hesper: { name: "Hesper", galaxy: "drift", at: [-0.32, -0.34] },
     stormlight: { name: "Stormlight", galaxy: "shoals", at: [0.3, -0.24] },
+    lastberth: { name: "Last Berth", galaxy: "front", at: [-0.44, 0.02] },
+    pilotlight: { name: "Pilot Light", galaxy: "crossing", at: [-0.44, 0.34] },
+    gravel: { name: "Gravel", galaxy: "drift", at: [0.28, -0.42] },
     fleetwater: { name: "Fleetwater", galaxy: "coasts", at: [0, 0] },
     homewaters: { name: "Home Waters", galaxy: "deepwater", at: [0, 0] }
   };
@@ -273,7 +276,11 @@ var CockpitGen = (() => {
     ["sixnames", "stormlight"],
     ["sixnames", "ochre"],
     ["milenine", "hesper"],
-    ["ochre", "hesper"]
+    ["ochre", "hesper"],
+    ["sixnames", "lastberth"],
+    ["lantern", "pilotlight"],
+    ["ochre", "gravel"],
+    ["hesper", "gravel"]
   ];
   var WORMHOLES = {
     tidewar: { from: "stormlight", to: "fleetwater" },
@@ -284,9 +291,9 @@ var CockpitGen = (() => {
     // the regions of space
     deep: { name: "Open Space", kind: "region", in: null, owner: null, about: "Empty space between the lanes." },
     lane: { name: "Shipping Lane", kind: "region", in: null, system: "milenine", owner: null, about: "Traffic, advertising boards and the law." },
-    belt: { name: "Asteroid Belt", kind: "region", in: null, system: "milenine", owner: null, about: "Rock and ore, and the mines cut into it." },
-    yard: { name: "Scrapyard", kind: "region", in: null, system: "milenine", owner: null, about: "Dead ships waiting for the breakers." },
-    depot: { name: "Fuel Depot", kind: "region", in: null, system: "milenine", owner: null, about: "Tank farms adrift: one spark sets off the lot." },
+    belt: { name: "Asteroid Belt", kind: "region", in: null, system: "gravel", owner: null, about: "Rock and ore, and the mines cut into it." },
+    yard: { name: "Scrapyard", kind: "region", in: null, system: "lastberth", owner: null, about: "Dead ships waiting for the breakers." },
+    depot: { name: "Fuel Depot", kind: "region", in: null, system: "pilotlight", owner: null, about: "Tank farms adrift: one spark sets off the lot." },
     field: { name: "Minefield", kind: "region", in: null, system: "milenine", owner: null, about: "Mines left over from an old war." },
     // the station and the planets
     freeport: { name: "Freeport", kind: "station", in: "lane", system: "lantern", owner: "independent", about: "The mercenaries' port on the lane, open to anyone who pays the berth." },
@@ -300,6 +307,7 @@ var CockpitGen = (() => {
     arrivals: { name: "Arrivals Hall", kind: "deck", in: "freeport", owner: null, about: "Freeport's passenger hall." },
     admin: { name: "Admin Deck", kind: "deck", in: "freeport", owner: null, about: "Freeport's offices, over the long drop." },
     brig: { name: "The Brig", kind: "deck", in: "freeport", owner: null, about: "Freeport's cells." },
+    cantina: { name: "The Cantina", kind: "deck", in: "freeport", owner: null, about: "Freeport's bar, where all six sides drink." },
     // the decks: out in the regions
     boarding: { name: "Boarding Action", kind: "deck", in: "lane", owner: null, ships: ["cockpit4", "cockpit6"], about: "Two ships alongside in the lane, joined by airlock tubes." },
     shipbreakers: { name: "Shipbreakers", kind: "deck", in: "yard", owner: null, about: "A hulk in the scrapyard, half stripped." },
