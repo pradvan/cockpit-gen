@@ -102,7 +102,7 @@ var CockpitGen = (() => {
   };
 
   // src/universe.mjs
-  var VERSION = 12;
+  var VERSION = 13;
   var FACTIONS = {
     settlers: { name: "Settlers", short: "SET", colour: "#6ecf7a", emblem: "shield and sprout", mark: "leaf", motto: "WE CAME TO BUILD. WE STAY TO KEEP IT.", home: "Settlers Home", family: "round", glass: "bubble", door: "plug" },
     corp: { name: "Corp", short: "CORP", colour: "#3d8fd4", emblem: "hexagon and chevrons", mark: "rank", motto: "EVERY SECTOR IS AN ASSET.", home: "Corp Home", family: "straight", glass: "raked", door: "blast" },
@@ -329,12 +329,19 @@ var CockpitGen = (() => {
     megacity: { size: 6, name: "Megacity", about: "Towers on towers, joined by bridges; the sky is a strip between them.", trades: /* @__PURE__ */ TRADES.slice(0, 10) },
     hive: { size: 7, name: "Hive", about: "One building from horizon to horizon. Nobody alive has seen its ground.", trades: /* @__PURE__ */ TRADES.slice(0, 10) }
   };
+  var WILDLIFE = {
+    barren: { level: 0, name: "Barren", about: "Nothing grows and nothing flies. Rock, ice or ash." },
+    sparse: { level: 1, name: "Sparse", about: "A plant here and there, and a bird now and then." },
+    patchy: { level: 2, name: "Patchy", about: "Stands of growth with open ground between, and birds over them." },
+    lush: { level: 3, name: "Lush", about: "Green most of the way across; flocks, and things in the air at dusk." },
+    teeming: { level: 4, name: "Teeming", about: "Overgrown. Something moves wherever you look." }
+  };
   var WORLDS = {
-    dust: { type: "desert", air: "dust", hour: 15, set: "dust", tech: 1, settlement: "settlement" },
-    frost: { type: "ice", air: "snow", hour: 18.6, set: "frost", tech: 2, settlement: "village" },
-    tide: { type: "water", air: "rain", hour: 11, set: "tide", tech: 2, settlement: "town" },
-    cinder: { type: "volcanic", air: "embers", hour: 19.5, set: "cinder", tech: 2, settlement: "town" },
-    verdance: { type: "jungle", air: "spores", hour: 9, set: "verdance", tech: 2, settlement: "village" }
+    dust: { type: "desert", air: "dust", hour: 15, set: "dust", tech: 1, settlement: "settlement", wildlife: "sparse" },
+    frost: { type: "ice", air: "snow", hour: 18.6, set: "frost", tech: 2, settlement: "village", wildlife: "barren" },
+    tide: { type: "water", air: "rain", hour: 11, set: "tide", tech: 2, settlement: "town", wildlife: "patchy" },
+    cinder: { type: "volcanic", air: "embers", hour: 19.5, set: "cinder", tech: 2, settlement: "town", wildlife: "barren" },
+    verdance: { type: "jungle", air: "spores", hour: 9, set: "verdance", tech: 2, settlement: "village", wildlife: "teeming" }
   };
   var upper = (name) => String(name).toUpperCase();
   function factionId(key) {
@@ -367,7 +374,7 @@ var CockpitGen = (() => {
     const id = whereIs(place).find((p) => PLACES[p].kind === "region");
     return id || null;
   }
-  var UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WORLDS };
+  var UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WILDLIFE, WORLDS };
 
   // src/data.js
   var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];

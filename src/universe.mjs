@@ -9,7 +9,7 @@
 // game prints capitals. Ids never change: saves and code key on them.
 
 /** Bumped by one on every change to this file's data. A copy says which it is. */
-export const VERSION = 12;
+export const VERSION = 13;
 
 /**
  * The six factions. colour: the one colour a side is known by everywhere (flags, names, standings). emblem: its sign in
@@ -338,18 +338,37 @@ export function settlementOf(key) {
 }
 
 /**
+ * How much grows and lives wild on a world, least first: five steps, each with its number (level, 0 to 4). It is
+ * apart from who has settled there: a hive can stand on a barren rock, and a teeming world can have nobody on it.
+ */
+export const WILDLIFE = {
+  barren: { level: 0, name: "Barren", about: "Nothing grows and nothing flies. Rock, ice or ash." },
+  sparse: { level: 1, name: "Sparse", about: "A plant here and there, and a bird now and then." },
+  patchy: { level: 2, name: "Patchy", about: "Stands of growth with open ground between, and birds over them." },
+  lush: { level: 3, name: "Lush", about: "Green most of the way across; flocks, and things in the air at dusk." },
+  teeming: { level: 4, name: "Teeming", about: "Overgrown. Something moves wherever you look." },
+};
+
+/** A step of WILDLIFE by its id or its level (0 to 4): { id, level, name, about }; null when there is none. */
+export function wildlifeOf(key) {
+  const id = typeof key === "number" ? Object.keys(WILDLIFE).find((k) => WILDLIFE[k].level === key) : String(key || "").toLowerCase();
+  return id && Object.prototype.hasOwnProperty.call(WILDLIFE, id) ? { id, ...WILDLIFE[id] } : null;
+}
+
+/**
  * What each planet of the atlas is, the same in every kit and game that goes there. type: a WORLD_TYPES word, the
  * ground and the sky. air: an AIRS word, what is in the air there most days. hour: the hour of its day it is known
  * by (0 to 24). set: the id of its tile set, where a game lays the ground out in tiles (a deck's "ground:").
  * tech: a TECHS number, how far along its people are. settlement: a SETTLEMENTS id, how big the place you land at is.
+ * wildlife: a WILDLIFE id, how much grows and lives wild there.
  * Every planet in PLACES has an entry, and nothing else does.
  */
 export const WORLDS = {
-  dust: { type: "desert", air: "dust", hour: 15, set: "dust", tech: 1, settlement: "settlement" },
-  frost: { type: "ice", air: "snow", hour: 18.6, set: "frost", tech: 2, settlement: "village" },
-  tide: { type: "water", air: "rain", hour: 11, set: "tide", tech: 2, settlement: "town" },
-  cinder: { type: "volcanic", air: "embers", hour: 19.5, set: "cinder", tech: 2, settlement: "town" },
-  verdance: { type: "jungle", air: "spores", hour: 9, set: "verdance", tech: 2, settlement: "village" },
+  dust: { type: "desert", air: "dust", hour: 15, set: "dust", tech: 1, settlement: "settlement", wildlife: "sparse" },
+  frost: { type: "ice", air: "snow", hour: 18.6, set: "frost", tech: 2, settlement: "village", wildlife: "barren" },
+  tide: { type: "water", air: "rain", hour: 11, set: "tide", tech: 2, settlement: "town", wildlife: "patchy" },
+  cinder: { type: "volcanic", air: "embers", hour: 19.5, set: "cinder", tech: 2, settlement: "town", wildlife: "barren" },
+  verdance: { type: "jungle", air: "spores", hour: 9, set: "verdance", tech: 2, settlement: "village", wildlife: "teeming" },
 };
 
 /** What a planet is: { id, name, about, system, owner, type, air, hour, set, decks }; null when the atlas has no such planet. */
@@ -461,4 +480,4 @@ export function route(a, b) {
 }
 
 /** Everything in one object, for a caller that wants to walk it. */
-export const UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WORLDS };
+export const UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WILDLIFE, WORLDS };
