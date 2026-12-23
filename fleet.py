@@ -131,11 +131,20 @@ def cruiser():  # a battleship's armoured bridge: three long slits of glass one 
         for i in range(1, n + 1): g |= soft(lab == i, 4)
     return g
 
+def kestrel():  # a carrier's island bridge, a glass box out over her starboard side: a long band of seven tall lights between heavy posts; wide: inboard two more look back over her roof, outboard two run on down to look over the side
+    g = blank()
+    for i in range(7): x0 = 12 + i * 55; g |= soft(poly([(x0, 58), (x0 + 46, 58), (x0 + 46, 196), (x0, 196)]), 3)
+    g |= soft(poly([(-56, 54), (-10, 58), (-10, 196), (-56, 200)]), 3) | soft(poly([(-104, 48), (-66, 53), (-66, 201), (-104, 206)]), 3)
+    g |= soft(poly([(410, 58), (456, 54), (456, 236), (410, 226)]), 3) | soft(poly([(466, 53), (504, 48), (504, 252), (466, 240)]), 3)
+    return g
+
 SHIPS = dict(shuttle=shuttle, courier=courier, tug=tug, fighter=fighter, cutter=cutter, interceptor=interceptor, hauler=hauler, gunship=gunship,
              freighter=freighter, corvette=corvette, destroyer=destroyer, tanker=tanker, bulker=bulker, frigate=frigate, cruiser=cruiser)
 
+CAPITALS = dict(kestrel=kestrel)  # the capital ships' bridges: not ship types, each a cockpit pack of her own (capital.cjs)
+
 if __name__ == "__main__":
-    for name, fn in SHIPS.items():
+    for name, fn in {**SHIPS, **CAPITALS}.items():
         g = fn(); lab, n = nd.label(g)
         for i, sz in enumerate(nd.sum(g, lab, range(1, n + 1)), 1):
             if sz < 60: g[lab == i] = False

@@ -11,10 +11,16 @@ const pack = { bundle: true, target: "es2020", legalComments: "none", banner: { 
 fs.mkdirSync("bundle/ships", { recursive: true });
 const types = fs.readdirSync("src/fleet").filter((f) => f.endsWith(".js") && f !== "all.js").map((f) => f.slice(0, -3));
 for (const t of types) await build({ ...pack, entryPoints: [`src/fleet/${t}.js`], format: "esm", outfile: `bundle/ships/${t}.mjs` });
-for (const f of fs.readdirSync("bundle/ships")) if (!types.includes(f.replace(/\.(mjs|d\.mts)$/, ""))) fs.unlinkSync("bundle/ships/" + f);
+// The capital ships' bridges are packs too (bundle/ships/<id>.mjs), each saying what she is: not ship types, so not in
+// bundle/fleet. bundle/capitals.js has them for a plain script: window.CockpitGenCapitals.
+const caps = fs.existsSync("src/capitals") ? fs.readdirSync("src/capitals").filter((f) => f.endsWith(".js") && f !== "all.js").map((f) => f.slice(0, -3)) : [];
+for (const t of caps) await build({ ...pack, entryPoints: [`src/capitals/${t}.js`], format: "esm", outfile: `bundle/ships/${t}.mjs` });
+if (caps.length) await build({ ...pack, entryPoints: ["src/capitals/all.js"], format: "iife", globalName: "CockpitGenCapitals", footer: { js: "CockpitGenCapitals = CockpitGenCapitals.default;" }, outfile: "bundle/capitals.js" });
+for (const f of fs.readdirSync("bundle/ships")) if (![...types, ...caps].includes(f.replace(/\.(mjs|d\.mts)$/, ""))) fs.unlinkSync("bundle/ships/" + f);
 await build({ ...pack, entryPoints: ["src/fleet/all.js"], format: "esm", outfile: "bundle/fleet.mjs" });
 await build({ ...pack, entryPoints: ["src/fleet/all.js"], format: "iife", globalName: "CockpitGenFleet", footer: { js: "CockpitGenFleet = CockpitGenFleet.default;" }, outfile: "bundle/fleet.js" });
 const dts = 'import type { ShipPack } from "PATH";\n';
 for (const t of types) fs.writeFileSync(`bundle/ships/${t}.d.mts`, dts.replace("PATH", "../cockpit.js") + "declare const pack: ShipPack;\nexport default pack;\n");
+for (const t of caps) fs.writeFileSync(`bundle/ships/${t}.d.mts`, 'import type { CustomShipPack } from "../cockpit.js";\ndeclare const pack: CustomShipPack;\nexport default pack;\n');
 fs.writeFileSync("bundle/fleet.d.mts", dts.replace("PATH", "./cockpit.js") + "/** Every ship type's cockpit pack, in the list's order. */\ndeclare const packs: ShipPack[];\nexport default packs;\n");
-console.log("bundle/cockpit.mjs, bundle/cockpit.js, bundle/fleet.mjs, bundle/fleet.js, bundle/ships/ (" + types.length + ")");
+console.log("bundle/cockpit.mjs, bundle/cockpit.js, bundle/fleet.mjs, bundle/fleet.js, bundle/ships/ (" + types.length + " types, " + caps.length + " bridges)");

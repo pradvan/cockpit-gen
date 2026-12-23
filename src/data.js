@@ -201,6 +201,9 @@ const G = {
   power: (y, v) => part("power", "power_core", "power", v ? 30 : 40, v ? 52 : 28, y, v ? { v: true } : null),
   nav: (y, v) => part("nav", "navigation", "nav", v ? 30 : 44, v ? 42 : 28, y, v ? { v: true } : null),
   switches: (y, v) => part("switches", null, "switchbank", v ? 46 : 80, v ? 54 : 18, y, v ? { v: true } : null),
+  // a big ship's bridge: the caution panel as a damage control board (her four decks beside the tiles), a comms set, the edge of a plot table
+  decks: (y) => part("caution", null, "caution", 103, 45, y, { cols: 2, look: "decks" }),
+  comms: (y) => part("comms", null, "comms", 54, 30, y), plot: (y, w, h) => part("plot", null, "plot", w, h, y),
 };
 /** Stand parts in a row from x, a pixel apart: a number is a wider gap, a list is a column. */
 const row = (x, ...items) => { const out = [];
@@ -210,8 +213,8 @@ const row = (x, ...items) => { const out = [];
 const one = (x, p) => ({ ...p, x });
 /**
  * The dash builders, for a host that lays out a cockpit of its own: a part per instrument (console, target, ownship,
- * radar, range, mining, stick, throttle, cooling, weapons, caution, power, nav, switches: each takes its y first, as the
- * ships below use them), row(x, ...parts) to stand them side by side and one(x, part) to place one.
+ * radar, range, mining, stick, throttle, cooling, weapons, caution, power, nav, switches, and a bridge's decks, comms and
+ * plot: each takes its y first, as the ships below use them), row(x, ...parts) to stand them side by side and one(x, part) to place one.
  */
 export const DASH = { ...G, row, one, part };
 

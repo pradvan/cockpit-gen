@@ -3,6 +3,23 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.4.2 (2026-12-23)
+
+- **A carrier's bridge**: HSC-07, the 275 m drop carrier of Hardstep, has a cockpit: `bundle/ships/kestrel.mjs`, added
+  with `addShip()` like any pack (ship key `"kestrel"`; `bundle/capitals.js` for a plain script,
+  `window.CockpitGenCapitals`). A glass box on her island: seven tall lights in the box, navy-grey steel, amber ink,
+  and her own roof deck and forward main turrets seen through the port lights. She is a capital ship, not a ship type:
+  one paint, no side, and she is not in `bundle/fleet`.
+- **A bridge's dash**, for her and for a cockpit of your own (`DASH`): `decks(y)`, the caution panel as a damage
+  control board with four decks down its side and a lamp for each (`setReadings({ lamps: { deck0 .. deck3 } })`);
+  `comms(y)`, a speaker, a handset and a lamp (`lamps.comms`); `plot(y, w, h)`, the edge of a plot table to stand a
+  scope in; and `look.throttle: "drives"`, the engine telegraph with a board of four drives beside it
+  (`setReadings({ drives: [..] })`, or each follows the engine).
+- A pack that comes as wide art alone may carry `art.wide.out`, what the ship shows of herself through her glass: the
+  4:3 view now cuts it to the box as it cuts the cabin.
+- Nothing else changes: every other ship's art, dash and numbers are the same, and the shared list is still version 14
+  (she is on list 15 as a capital ship; this kit carries her own facts until it takes that list).
+
 ## 0.4.1 (2026-12-23)
 
 - **A cockpit of your own**: `addShip()` takes a pack that says what she is (`ship`, `paint`, `kit`, `look`), so a game

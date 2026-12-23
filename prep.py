@@ -11,7 +11,8 @@ from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); W, H = 400, 300
 SHIPS = ["cockpit1", "cockpit6", "cockpit4", "cockpit5"]
 FLEET = ["shuttle", "courier", "tug", "fighter", "cutter", "interceptor", "hauler", "gunship", "freighter", "corvette", "destroyer", "tanker", "bulker", "frigate", "cruiser"]  # the ship types: drawn wide by fleet.py
-FIELD = SHIPS + ["car"] + FLEET  # the car (480x300) has its mask drawn by code (node car.cjs --mask), not traced
+CAPITALS = ["kestrel"]  # the capital ships' bridges: drawn wide by fleet.py, painted by capital.cjs
+FIELD = SHIPS + ["car"] + FLEET + CAPITALS  # the car (480x300) has its mask drawn by code (node car.cjs --mask), not traced
 WIDE, OX = 720, 160  # the wide masks: the box is columns OX..OX+399
 
 def extract(src):
@@ -63,7 +64,7 @@ def one(glass, wide):  # a mask's field: distance to the glass, the frame's norm
 def field(out):
     res = {}
     for ck in FIELD:
-        wide = ck in SHIPS or ck in FLEET
+        wide = ck != "car"
         res[ck] = one(np.asarray(Image.open(os.path.join(HERE, "masks", f"{ck}_wide.png" if wide else f"{ck}_glass.png")).convert("L")) > 127, wide)
     os.makedirs(out, exist_ok=True)
     json.dump(res, open(os.path.join(out, "masks.json"), "w"))

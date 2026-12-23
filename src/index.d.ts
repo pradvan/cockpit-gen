@@ -23,7 +23,7 @@ export type DashSlot = { id: string; mod: string | null; kind: string; x: number
  * cockpits.cjs cabin/use/draw/save/glassMap), and what she is. paint: ramps dark to light (seven hull, seven frame,
  * seven steel, three accent); look: what a ship type's FLEET_LOOK has (steer, throttle, toggle, soft, body, bez...).
  */
-export interface CustomShipPack { id: string; data: ShipPack["data"]; art: ShipPack["art"];
+export interface CustomShipPack { id: string; data: ShipPack["data"]; art: { wide: { on: string; off: string; /** What she shows of herself through her glass (720x300), drawn under the glass marks. */ out?: string } };
   ship: { name: string; ink: string; trim?: "civilian" | "utility" | "military" | "luxury"; type?: string; after?: string; [k: string]: unknown };
   paint: { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face?: string }; kit: DashSlot[]; look?: Record<string, unknown> }
 export function addShip(pack: ShipPack, o?: { side?: string }): ShipKey;
@@ -34,11 +34,14 @@ type DashPart = Omit<DashSlot, "x">;
  * The dash builders the ship types are laid out with. Each part takes its y first: console(y, w, h), target(y, look?, flip?),
  * ownship(y, look?, flip?) (look "tab" | "side"), radar(y, d, look?) (look "hood" | "port"), range(y), mining(y),
  * stick(y, w, h), throttle(y, w, h), cooling(y, h?), weapons(y, upright?), caution(y, cols?) (2, 4 or 8), power(y, upright?),
- * nav(y, upright?), switches(y, upright?). row(x, ...parts) stands them side by side a pixel apart (a number is a wider
- * gap, a list a column); one(x, part) places one.
+ * nav(y, upright?), switches(y, upright?). A big ship's bridge has three more: decks(y) (the caution panel as a damage
+ * control board, her four decks beside the tiles, each with a lamp: readings.lamps.deck0 .. deck3), comms(y) (a speaker, a
+ * handset and a lamp: readings.lamps.comms) and plot(y, w, h) (the edge of a plot table, to stand a "port" radar in). row(x,
+ * ...parts) stands them side by side a pixel apart (a number is a wider gap, a list a column); one(x, part) places one.
+ * look.throttle "drives" is the engine telegraph with a board of four drives beside it (readings.drives, or the engine's).
  */
 export const DASH: { row(x: number, ...items: (DashPart | DashPart[] | number)[]): DashSlot[]; one(x: number, p: DashPart): DashSlot;
-  part(id: string, mod: string | null, kind: string, w: number, h: number, y: number, more?: object): DashPart } & Record<"console" | "target" | "ownship" | "radar" | "range" | "mining" | "stick" | "throttle" | "cooling" | "weapons" | "caution" | "power" | "nav" | "switches", (y: number, ...more: any[]) => DashPart>;
+  part(id: string, mod: string | null, kind: string, w: number, h: number, y: number, more?: object): DashPart } & Record<"console" | "target" | "ownship" | "radar" | "range" | "mining" | "stick" | "throttle" | "cooling" | "weapons" | "caution" | "power" | "nav" | "switches" | "decks" | "comms" | "plot", (y: number, ...more: any[]) => DashPart>;
 /** The ship types there are packs for, smallest first. */
 export const FLEET_IDS: ShipType[];
 /** Each type's cockpit as SHIPS has the five: what she is named and cut after (`after`: the working vehicle her windows are drawn from). */
@@ -118,6 +121,7 @@ export interface WorkItem { module?: ModuleType; x?: number; y?: number; t: numb
 
 export interface Readings {
   engine?: number; weapon?: number; cooling?: number; beam?: number;
+  /** A bridge's drive board: how hard each of her four drives is run, 0..1 (default: each follows the engine). */ drives?: number[];
   /** The car's FUEL gauge, 0..1 (default 0.7). */ fuel?: number;
   /** Fill of each cargo bay, 0..1. */
   cargo?: number[];
@@ -128,7 +132,8 @@ export interface Readings {
   caution?: Partial<Record<CautionName, 0 | 1 | 2>>;
   /** The weapons panel's lamps. arm 0/1 (default: the MASTER ARM switch); gun, beam, msl 0 dark, 1 green ready, 2 amber loading (default 1);
    *  mining 0/1, the mining lamp (default 1 while the laser is fitted and working). */
-  lamps?: { arm?: 0 | 1; gun?: 0 | 1 | 2; beam?: 0 | 1 | 2; msl?: 0 | 1 | 2; mining?: 0 | 1 };
+  lamps?: { arm?: 0 | 1; gun?: 0 | 1 | 2; beam?: 0 | 1 | 2; msl?: 0 | 1 | 2; mining?: 0 | 1;
+    /** A bridge's damage control board, a lamp a deck, and her comms lamp: 0 dark, 1 green, 2 amber (default 1). */ deck0?: 0 | 1 | 2; deck1?: 0 | 1 | 2; deck2?: 0 | 1 | 2; deck3?: 0 | 1 | 2; comms?: 0 | 1 | 2 };
 }
 
 export type ControlId = "master" | "masterGuard" | "arm" | "armGuard" | "selector" | "range" | "throttle" | "stick" | "pause" | "refit" | "repair"

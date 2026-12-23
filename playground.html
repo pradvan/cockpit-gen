@@ -153,11 +153,13 @@
 <div class="toast" id="toast"></div>
 <script src="bundle/cockpit.js"></script>
 <script src="bundle/fleet.js"></script>
+<script src="bundle/capitals.js"></script>
 <script>
 "use strict";
 const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, addShip, FACTIONS } = window.CockpitGen;
 const PACKS = Object.fromEntries((window.CockpitGenFleet || []).map((p) => [p.id, p])); // the ship types' cockpits: a pack each, added here in her maker's paint
 for (const p of Object.values(PACKS)) addShip(p);
+for (const p of window.CockpitGenCapitals || []) addShip(p); // the capital ships' bridges: each a pack that says what she is, one paint
 const baseOf = (k) => k.split("@")[0], HANGAR = () => Object.keys(SHIPS).filter((k) => !k.includes("@"));
 const $ = (id) => document.getElementById(id), view = $("view"), vx = view.getContext("2d");
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -197,7 +199,7 @@ function pickShip(k) { cp.setShip(k); cp.setModules(Object.fromEntries(MODULES.m
   if (k === "car") Object.assign(ctl, cp.getControls()); else cp.setControls(ctl); // the car comes with her key in, at S, on GUN
   title(); cards(); switches(); }
 function title() { const s = SHIPS[cp.ship], id = baseOf(cp.ship), box = $("sidebox"), sel = $("side"); $("name").textContent = s.name;
-  $("tags").innerHTML = [s.type.toLowerCase(), ...(s.after ? ["cut like a " + s.after.toLowerCase()] : []), s.trim + " trim", s.len + " m", s.door + " door", s.glass + " glass"].map((t) => `<span class="tag">${t}</span>`).join("");
+  $("tags").innerHTML = [s.type.toLowerCase(), ...(s.after ? ["cut like a " + s.after.toLowerCase()] : []), s.trim + " trim", s.len + " m", ...(s.door ? [s.door + " door"] : []), ...(s.glass ? [s.glass + " glass"] : [])].map((t) => `<span class="tag">${t}</span>`).join("");
   box.hidden = !PACKS[id]; if (!PACKS[id]) return; // a ship type: any side can fly her, in its own paint
   sel.innerHTML = [...Object.keys(FACTIONS), "police"].map((f) => `<option value="${f}"${f === s.paint ? " selected" : ""}>${f === "police" ? "the police" : FACTIONS[f].name}${f === SHIPS[id].paint ? " (as built)" : ""}</option>`).join("");
   sel.onchange = () => pickShip(addShip(PACKS[id], { side: sel.value })); }

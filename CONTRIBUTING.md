@@ -19,7 +19,7 @@ npm test                          # art, engine, kit, crew and perf tests
   monitors. Docks and boarding are each game's own. `src/data.js` holds every table.
 - `src/universe.mjs` is a copy of the MultiPirates universe list, kept in a private repo: do not edit it here. Open an
   issue if a ship's facts are wrong.
-- `cockpits.cjs`, `car.cjs`, `prep.py` and `pack.py` build the frame art into `art/`; `npm run embed` packs it into
+- `cockpits.cjs`, `car.cjs`, `capital.cjs` (a capital ship's bridge, from `src/capital.js`), `prep.py` and `pack.py` build the frame art into `art/`; `npm run embed` packs it into
   `src/assets.js` (generated: do not edit by hand) and `npm run bundle` writes `bundle/`.
 - `playground.html` is only controls over `bundle/cockpit.js`, so run `npm run bundle` after changing `src/`.
 

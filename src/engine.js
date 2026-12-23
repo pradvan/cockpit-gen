@@ -171,7 +171,7 @@ export function createCockpit(o = {}) {
     if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; carArt = front.live ? { live: front.live, lid: front.lid } : null; } ready = Promise.resolve(); }
     else { setArt(null, null); const im = (u) => (u ? env.loadImage(u) : null);
       ready = Promise.all([src.on, src.off, src.out, front && front.on, front && front.off, front && front.live && front.live.on, front && front.live && front.live.off, front && front.lid && front.lid.on, front && front.lid && front.lid.off].map(im))
-        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { if (A.repaint) { a = repainted(a, A.repaint.on); b = repainted(b, A.repaint.off); } if (crop) { a = middle(a); b = middle(b); } setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: d0 ? { on: d0, off: d1 || null } : null } : null; } }); }
+        .then(([a, b, c, f0, f1, l0, l1, d0, d1]) => { if (ck === k) { if (A.repaint) { a = repainted(a, A.repaint.on); b = repainted(b, A.repaint.off); } if (crop) { a = middle(a); b = middle(b); c = c && middle(c); } setArt(a, b, c); frontOn = f0; frontOff = f1; carArt = l0 ? { live: { on: l0, off: l1 || null }, lid: d0 ? { on: d0, off: d1 || null } : null } : null; } }); }
     if (was !== k) { // a change of ship: where her controls stand when she comes (the car: the key in, at S, on GUN); the same ship again (load()) keeps the host's
       const def = (s) => (s && SHIP_DATA[s].live && SHIP_DATA[s].live.defaults) || null, pd = def(was), cd = def(k);
       if (pd) for (const key of [...Object.keys(pd), "wipe", "lamp", "visorL", "visorR"]) CT[key] = CA[key] = CT_BASE[key];

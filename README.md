@@ -36,6 +36,14 @@ No two share a dash. Each has what her kind is steered with (a wheel, a yoke, a 
 
 **The same windows from outside.** `CUTS` is each type's glass as seen from outside, cut from the very window shapes the cockpit is painted from, so a ship drawn by [ship-gen](https://github.com/pradvan/ship-gen) shows the canopy you sit in.
 
+## A carrier's bridge
+
+Not every cockpit is a canopy. HSC-07 is the 275 m drop carrier of Hardstep (a mech arena), too big to be a ship type, and what she has is a bridge: a glass box at the top of the island on her starboard roof, out over her side. Seven tall lights between heavy posts, navy-grey steel, amber ink. Through the port lights she sees herself: her roof deck running out to the bow and the forward main turrets on it; to starboard there is nothing but the drop.
+
+![HSC-07's bridge, in the box and wide: her deck and her forward turrets through the port lights](docs/kestrel.png)
+
+Her dash is a bridge's. The helm and the plot table stand in the middle with the scope set in the table, the engine telegraph has a board of her four drives beside it, the comms set is at the left hand, and overhead the caution panel is a damage control board with her four decks down its side, a lamp for each.
+
 ## Damage where it lands
 
 A hit leaves its mark the instant it lands, where it landed: bullet pits, laser burns, cracks that spread from pane to pane, scuffs from debris. Modules burst in their own fluid (engine oil, coolant, hydraulics) and it runs down the canopy. Fires burn their module's fuel and char the frame, smoke fills the cabin, instruments spark and go dark one by one, and under a quarter hull the edge of your sight pulses red.
@@ -219,6 +227,27 @@ The types are `shuttle`, `courier`, `tug`, `fighter`, `cutter`, `interceptor`, `
 type's cockpit has the same controls and screens by the same ids as any other ship, each where her own dash has it, so
 read `controls()` and `screenRects()` and do not keep the numbers of another ship.
 
+### A capital ship's bridge
+
+A capital ship is not a ship type and has no side to repaint her: her bridge is a pack that says what she is, added
+like any other. `bundle/ships/kestrel.mjs` is HSC-07's (about 70 KB; `bundle/capitals.js` has the bridges for a plain
+script, `window.CockpitGenCapitals`).
+
+```js
+import { createCockpit, addShip } from "./cockpit.mjs";
+import kestrel from "./ships/kestrel.mjs";
+
+const bridge = createCockpit({ ship: addShip(kestrel) });            // "kestrel"
+await bridge.ready;
+bridge.setReadings({ lamps: { deck2: 2, comms: 1 }, drives: [1, 0.6, 0.6, 0] });   // her hangar deck in trouble, the outrigger drive out
+```
+
+She has every control and screen a ship has, by the same ids. Three things are her own: the lamps `deck0` to `deck3`
+on the damage control board (bridge, crew, hangar and supply deck: 1 green, 2 amber, 0 dark) and `comms` on the comms
+set; `drives`, how hard each of her four drives is run (left out, each follows the engine); and her own deck, seen
+through her glass in front of your world (the pack's `art.wide.out`: a game that draws her hull itself leaves it out
+of the pack it hands over).
+
 ### A cockpit of your own
 
 A game with craft that are not on the list (a walker, a submarine, a crane) can make its own cockpits with the same
@@ -257,7 +286,9 @@ const cockpit = createCockpit({ ship: rig });
 `DASH` is what the ship types' own dashes are built with: a part per instrument (each takes its y first), `row()` to
 stand them side by side and `one()` to place one. She has every instrument a ship has, each where you put it; keep
 the ones overhead on her frame and off her glass. She is damaged, repaired, saved and ended like any other ship. She
-has the one paint: `addShip(pack, { side })` is for the list's types.
+has the one paint: `addShip(pack, { side })` is for the list's types. A bridge's parts are there too: `D.decks(y)`,
+`D.comms(y)`, `D.plot(y, w, h)` and `look.throttle: "drives"`. And `art.wide.out`, if you give one, is a third picture
+(720x300) of what she shows of herself through her glass.
 
 ### The space car
 
@@ -481,7 +512,8 @@ outlines, cast shadows, hex bolts or rivets, glare streaks at the angle each pan
 cabin wall in perspective, worn and patched. The 4:3 art is the middle 400 columns, scaled 4x with nearest neighbour.
 The window shapes are `masks/<ship>_wide.png`, made by `wings.py` from the 4:3 masks; the ship types' are drawn by
 `fleet.py` as polygons, each after a working vehicle, and `cuts.py` lays the same shapes along a hull as her glass
-from outside (`src/cuts.js`). The engine paints damage, fire, fluids, instruments and the kit the same way at run
+from outside (`src/cuts.js`). A capital ship's bridge is painted the same way by `capital.cjs`, from what
+`src/capital.js` says she is, with the deck she sees through her glass. The engine paints damage, fire, fluids, instruments and the kit the same way at run
 time, and each ship's dash is a table in `src/data.js`: what stands where, and what she is fitted with.
 
 ```

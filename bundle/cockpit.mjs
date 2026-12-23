@@ -533,7 +533,11 @@ var G = {
   caution: (y, cols = 4) => part("caution", null, "caution", cols === 4 ? 121 : cols === 2 ? 63 : 237, cols === 4 ? 25 : cols === 2 ? 45 : 15, y, cols === 4 ? null : { cols }),
   power: (y, v) => part("power", "power_core", "power", v ? 30 : 40, v ? 52 : 28, y, v ? { v: true } : null),
   nav: (y, v) => part("nav", "navigation", "nav", v ? 30 : 44, v ? 42 : 28, y, v ? { v: true } : null),
-  switches: (y, v) => part("switches", null, "switchbank", v ? 46 : 80, v ? 54 : 18, y, v ? { v: true } : null)
+  switches: (y, v) => part("switches", null, "switchbank", v ? 46 : 80, v ? 54 : 18, y, v ? { v: true } : null),
+  // a big ship's bridge: the caution panel as a damage control board (her four decks beside the tiles), a comms set, the edge of a plot table
+  decks: (y) => part("caution", null, "caution", 103, 45, y, { cols: 2, look: "decks" }),
+  comms: (y) => part("comms", null, "comms", 54, 30, y),
+  plot: (y, w, h) => part("plot", null, "plot", w, h, y)
 };
 var row = (x, ...items) => {
   const out = [];
@@ -1434,8 +1438,10 @@ function createKit(env, labels = {}, opts = {}) {
     const R = st.body, { x, y, w, h } = s, tiles = [];
     slab(P, x, y, w, h, R, { r: 3 });
     const cols = s.cols || 4;
+    const decks = s.look === "decks", x0 = decks ? x + 40 : x;
+    if (decks) deckBoard(P, x + 3, y + 3, o);
     for (let j = 0; j < 8 / cols; j++) for (let i = 0; i < cols; i++) {
-      const tx = x + 3 + i * 29, ty = y + 3 + j * 10, t = CAUTIONS[j * cols + i];
+      const tx = x0 + 3 + i * 29, ty = y + 3 + j * 10, t = CAUTIONS[j * cols + i];
       for (let b = -1; b <= 9; b++) for (let a = -1; a <= 28; a++) P.set(tx + a, ty + b, R[0]);
       for (let b = 0; b < 9; b++) for (let a = 0; a < 28; a++) P.set(tx + a, ty + b, b === 0 ? 2762274 : pick([920587, 1446671, 1972757], 0.55 - b / 18, tx + a, ty + b), 2);
       glyphs(t, tx + Math.round((28 - textWidth(t)) / 2), ty + 2, (a, b) => P.set(a, b, 6971474, 2));
@@ -1444,11 +1450,64 @@ function createKit(env, labels = {}, opts = {}) {
     o.parts.push({ k: "caution", tiles });
     return { t: "caution", cx: x + w / 2, cy: y + h / 2, rad: 30, kg: (a, b) => a >= x + 3 && a < x + w - 3 && b >= y + 3 && b < y + h - 3 };
   };
+  const DECKS = [["BRG", 9, 12], ["CRW", 2, 18], ["HGR", 0, 14], ["SUP", 2, 14]];
+  function deckBoard(P, x, y, o) {
+    const R = st.body, ink = st.PH;
+    DECKS.forEach(([name, a, b], j) => {
+      const ty = y + j * 10;
+      for (let q = -1; q <= 9; q++) for (let i = -1; i <= 37; i++) P.set(x + i, ty + q, R[0]);
+      for (let q = 0; q < 9; q++) for (let i = 0; i < 37; i++) P.set(x + i, ty + q, q === 0 ? 2762274 : pick([920587, 1446671, 1972757], 0.55 - q / 18, x + i, ty + q), 2);
+      glyphs(name, x + 1, ty + 2, (u, v) => P.set(u, v, st.paintC, 2));
+      for (let q = 2; q < 7; q++) for (let i = a; i < b; i++) {
+        if (j === 1 && i >= 16 && (q < 3 + (i - 16) || q > 5 - (i - 16))) continue;
+        P.set(x + 13 + i, ty + q, q === 2 ? ink[3] : j === 2 && i < 2 ? ink[3] : ink[2], 2);
+      }
+      lampSocket(P, x + 32, ty + 2, "g");
+      o.parts.push({ k: "lamp", key: "deck" + j, x: x + 32, y: ty + 2, col: "w" });
+    });
+  }
+  B.comms = (P, s, o) => {
+    const R = st.body, K = st.knobR, { x, y, w, h } = s, cx = x + 13, cy = y + 15;
+    slab(P, x, y, w, h, R, { r: 3 });
+    ring(P, cx, cy, 7, 9.5, st.bez, { shadow: 1 });
+    for (let j = -7; j < 7; j++) for (let i = -7; i < 7; i++) if (Math.hypot(i + 0.5, j + 0.5) <= 7) P.set(cx + i, cy + j, i + j & 1 || j % 2 ? 526603 : R[2], 2);
+    const hx = x + 27, hy = y + 5;
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 23; i++) {
+      const cup = i < 6 || i > 16, top = cup ? 0 : 2, bot = cup ? 8 : 6;
+      if (j < top || j > bot) continue;
+      if (cup && (j === 0 || j === 8) && (i === 0 || i === 5 || i === 17 || i === 22)) continue;
+      const e = j === top || j === bot || i === 0 || i === 22 || cup && (i === 5 || i === 17) && (j < 2 || j > 6);
+      P.set(hx + i, hy + j, e ? K[0] : j === top + 1 ? K[5] : j === bot - 1 ? K[2] : K[3]);
+    }
+    for (let i = 1; i < 24; i++) P.shadow(hx + i, hy + 9, st.H[0]);
+    for (const i of [8, 14]) {
+      P.set(hx + i, hy + 7, st.S[5]);
+      P.set(hx + i, hy + 8, st.S[2]);
+    }
+    label(P, "COMMS", x + 24, y + h - 9);
+    lampSocket(P, x + w - 8, y + h - 10, "g");
+    o.parts.push({ k: "lamp", key: "comms", x: x + w - 8, y: y + h - 10, col: "w" });
+    bolt(P, x + w - 4, y + 3);
+    return null;
+  };
+  B.plot = (P, s) => {
+    const R = st.body, ink = st.PH, { x, y, w, h } = s, gx = x + 4, gy = y + 4, gw = w - 8, gh = h - 8, sd = sdBox(gx, gy, gw, gh, 1);
+    slab(P, x, y, w, h, R, { r: 2 });
+    well(P, sd, gx, gy, gw, gh, R, (a, b) => (a - gx) % 8 === 4 || (b - gy) % 8 === 4 ? ink[1] : pick([263430, mixc(ink[0], 263430, 0.4), ink[0]], 0.5 - (b - gy) / (gh * 2), a, b), { ring: 2 });
+    for (let i = 3; i < gw - 3; i++) {
+      const b = gy + 3 + Math.round(i / gw * 5 + Math.sin(i * 0.21) * 1.5);
+      if (i % 3) P.set(gx + i, b, ink[2], 2);
+    }
+    for (const [a, b] of [[gx + 1, gy + 1], [gx + gw - 2, gy + 1]]) P.set(a, b, ink[3], 2);
+    bolt(P, x + 3, y + h - 4);
+    bolt(P, x + w - 4, y + h - 4);
+    return null;
+  };
   B.throttle = (P, s, o) => {
     const R = st.body, { x, y, w, h } = s, kind = st.throttle || "slot";
     slab(P, x, y, w, h, R, { r: 3 });
-    if (kind === "telegraph") {
-      const cx = x + (w >> 1), cy = y + 22, face = rgb(st.face), ink = rgb(st.tick), ang = [135, 180, 225, 270];
+    if (kind === "telegraph" || kind === "drives") {
+      const board = kind === "drives", cx = board ? x + 22 : x + (w >> 1), cy = y + 22, face = rgb(st.face), ink = rgb(st.tick), ang = [135, 180, 225, 270];
       for (let j = -17; j <= 17; j++) for (let i = -17; i <= 17; i++) {
         const dd = Math.hypot(i + 0.5, j + 0.5);
         if (dd > 17) continue;
@@ -1461,6 +1520,12 @@ function createKit(env, labels = {}, opts = {}) {
       });
       ring(P, cx, cy, 17.3, 20, st.bez, { shadow: 1 });
       const d2 = dial(P, cx, y + h - 11, 6, -200, 20), notchY2 = ang.map((q) => Math.round(cy + Math.sin(q * Math.PI / 180) * 12));
+      if (board) {
+        const bx = x + 45, by = y + 5, bh = h - 20, sdb = sdBox(bx, by, 13, bh, 1);
+        well(P, sdb, bx, by, 13, bh, R, (a, b) => (a - bx) % 3 === 0 || b === by || b === by + bh - 1 ? 263430 : (b - by) % 4 === 0 ? st.PH[1] : st.PH[0], { ring: 2 });
+        label(P, "DRV", bx + 1, y + h - 10);
+        o.parts.push({ k: "bars", x: bx + 1, y: by + 1, h: bh - 2, n: 4 });
+      }
       o.ctl.push({ id: "throttle", kind: "lever", n: 4, x: x + 2, y: y + 2, w: w - 4, h: 42, notchY: notchY2 });
       o.parts.push({ k: "knob", key: "throttle", x: cx, y: cy, spr: "tele", ang }, { k: "needle", key: "rpm", x: d2.cx, y: d2.cy, spr: "ndl5", a0: -200, a1: 20, r: 6 });
       return { t: "throttle", cx: d2.cx, cy: d2.cy, rad: 10, kg: (a, b) => Math.hypot(a + 0.5 - d2.cx, b + 0.5 - d2.cy) <= 6 };
@@ -1553,7 +1618,7 @@ function createKit(env, labels = {}, opts = {}) {
       guardArm: guardSprites(13, 13, st.arm, false),
       stick: null,
       handle: handleSprite(10),
-      tele: st.throttle === "telegraph" ? knobSprites(9) : null,
+      tele: st.throttle === "telegraph" || st.throttle === "drives" ? knobSprites(9) : null,
       ann: Object.fromEntries(CAUTIONS.map((t) => [t, [annSprite(t, 28, 9, 1), annSprite(t, 28, 9, 2)]]))
     };
   }
@@ -2112,8 +2177,19 @@ function createKit(env, labels = {}, opts = {}) {
         }
         if (s === 1 && C.rnd() < 0.3) fill(vx, "#ffffff", p.x + 1, p.y + (C.rnd() * p.h | 0));
       } else if (p.k === "ball") drawBall(vx, C, p, i, s, live);
+      else if (p.k === "bars") {
+        if (!live) continue;
+        const ph = phase(C, p.ord);
+        if (ph && ph.gone) continue;
+        const rpm = needleVal(C, p, C.value("rpm", i)), dv = C.R.drives;
+        for (let k = 0; k < p.n; k++) {
+          const v = clamp01(Array.isArray(dv) && dv[k] != null ? dv[k] : rpm * DRIVE_SHARE[k]), n = Math.round(v * p.h) + (s === 1 && C.rnd() < 0.3 ? 1 : 0);
+          for (let q = 0; q < n && q < p.h; q++) fill(vx, q === n - 1 ? C.PHc[4] : (p.h - 1 - q) % 4 === 3 ? C.PHc[2] : C.PHc[3], p.x + k * 3, p.y + p.h - 1 - q, 2, 1);
+        }
+      }
     }
   }
+  const DRIVE_SHARE = [1, 0.84, 0.84, 0.92];
   const BALL_SKY = [2776232, 3962052, 5934808], BALL_GND = [6964258, 8410154, 4861462], BALL_GND_UP = BALL_GND.slice().reverse();
   function drawBall(vx, C, p, i, s, live) {
     if (!p.c) {
@@ -4355,6 +4431,7 @@ function createCockpit(o = {}) {
           if (crop) {
             a = middle(a);
             b = middle(b);
+            c = c && middle(c);
           }
           setArt(a, b, c);
           frontOn = f0;

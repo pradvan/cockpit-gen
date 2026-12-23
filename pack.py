@@ -7,7 +7,10 @@ DEST = os.path.join(HERE, "art")
 src = sys.argv[1]
 FLEET = os.path.join(src, "fleet-data.json")  # the ship types: their wide pictures (cockpits.cjs), kept in art/fleet
 fleet = sorted(json.load(open(FLEET))) if os.path.exists(FLEET) else []
-names = sys.argv[2:] or sorted(f for f in os.listdir(src) if f.startswith("cockpit") and f.endswith(".png")) + [t + "_wide_" + s + ".png" for t in fleet for s in ("on", "off")]
+CAPITAL = os.path.join(src, "capital-data.json")  # the capital ships' bridges (capital.cjs): their wide pictures and what each sees through her glass, kept in art/capital
+capital = sorted(json.load(open(CAPITAL))) if os.path.exists(CAPITAL) else []
+names = sys.argv[2:] or sorted(f for f in os.listdir(src) if f.startswith("cockpit") and f.endswith(".png")) + [t + "_wide_" + s + ".png" for t in fleet for s in ("on", "off")] \
+    + ["capital/" + t + "_wide_" + s + ".png" for t in capital for s in ("on", "off", "out") if os.path.exists(os.path.join(src, "capital", t + "_wide_" + s + ".png"))]
 for name in names:
     im = Image.open(os.path.join(src, name)).convert("RGBA")
     a = np.asarray(im)
@@ -26,6 +29,8 @@ if os.path.exists(data) and not sys.argv[2:]:
     open(os.path.join(HERE, "cockpit-data.js"), "wb").write(open(data, "rb").read()); print("cockpit-data.js")
 if fleet and not sys.argv[2:]:
     open(os.path.join(HERE, "fleet-data.json"), "wb").write(open(FLEET, "rb").read()); print("fleet-data.json")
+if capital and not sys.argv[2:]:
+    open(os.path.join(HERE, "capital-data.json"), "wb").write(open(CAPITAL, "rb").read()); print("capital-data.json")
 # the space car (car.cjs writes into <outdir>/car): the pieces and the engine's art kept in art/car, refreshed as they are
 # (only the files art/car already holds; the 4x copies, the stage sheets and sky.png are not the build's to replace)
 if not sys.argv[2:]:
