@@ -391,9 +391,9 @@ export const SHIPS: Record<BuiltInShip, { craft: "ship" | "car"; name: string; t
 // ---- the shared list (universe-gen), as every kit of the family exports it ----
 export type FactionId = "settlers" | "corp" | "pirates" | "cult" | "nomads" | "independent";
 export type RoleId = "trade" | "war" | "law";
-export type PlaceKind = "region" | "station" | "planet" | "deck";
+export type PlaceKind = "region" | "station" | "planet" | "deck" | "ship";
 export interface Faction { name: string; short: string; colour: string; emblem: string; mark: string; motto: string; home: string; family: "round" | "straight"; glass: string; door: string }
-export interface Place { name: string; kind: PlaceKind; in: string | null; owner: FactionId | null; about: string; ships?: string[] }
+export interface Place { name: string; kind: PlaceKind; in: string | null; system?: string; over?: string; owner: FactionId | null; about: string; ships?: string[] }
 export interface ListedShip { name: string; len: number; role: RoleId; maker: FactionId; field: FactionId[]; livery?: string }
 /** The list's VERSION this kit was built against. */
 export const UNIVERSE_VERSION: number;

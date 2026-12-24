@@ -32,7 +32,7 @@ var hyp = (x, y) => {
 };
 
 // src/universe.mjs
-var VERSION = 15;
+var VERSION = 18;
 var FACTIONS = {
   settlers: { name: "Settlers", short: "SET", colour: "#6ecf7a", emblem: "shield and sprout", mark: "leaf", motto: "WE CAME TO BUILD. WE STAY TO KEEP IT.", home: "Settlers Home", family: "round", glass: "bubble", door: "plug" },
   corp: { name: "Corp", short: "CORP", colour: "#3d8fd4", emblem: "hexagon and chevrons", mark: "rank", motto: "EVERY SECTOR IS AN ASSET.", home: "Corp Home", family: "straight", glass: "raked", door: "blast" },
@@ -216,7 +216,7 @@ var WORMHOLES = {
   tidewar: { from: "stormlight", to: "fleetwater" },
   crush: { from: "sixnames", to: "homewaters" }
 };
-var PLACE_KINDS = ["region", "station", "planet", "deck"];
+var PLACE_KINDS = ["region", "station", "planet", "deck", "ship"];
 var PLACES = {
   // the regions of space
   deep: { name: "Open Space", kind: "region", in: null, owner: null, about: "Empty space between the lanes." },
@@ -248,7 +248,9 @@ var PLACES = {
   icestation: { name: "Ice Station", kind: "deck", in: "frost", owner: null, about: "A station on Frost." },
   breakwater: { name: "Breakwater", kind: "deck", in: "tide", owner: null, about: "A landing camp on an island of Tide, behind its sea wall." },
   foundry: { name: "Foundry", kind: "deck", in: "cinder", owner: null, about: "A foundry on Cinder, cast beside a river of fire." },
-  greenwater: { name: "Greenwater", kind: "deck", in: "verdance", owner: null, about: "A water works in the fens of Verdance." }
+  greenwater: { name: "Greenwater", kind: "deck", in: "verdance", owner: null, about: "A water works in the fens of Verdance." },
+  // the big ships that are places of their own
+  kestrel: { name: "HSC-07 Kestrel", kind: "ship", in: null, system: "ochre", over: "dust", owner: null, about: "A drop carrier, at home over Dust, her walkers in the hangar. She sails to wherever the drop is." }
 };
 var WORLD_TYPES = ["temperate", "gas_giant", "rocky", "water", "desert", "ice", "jungle", "toxic", "volcanic", "swamp", "tundra", "savanna", "ash"];
 var AIRS = ["none", "rain", "snow", "sand", "toxic_rain", "dust", "embers", "spores"];
@@ -311,6 +313,16 @@ function whereIs(place) {
 function regionOf(place) {
   const id = whereIs(place).find((p) => PLACES[p].kind === "region");
   return id || null;
+}
+var own = (o, id) => typeof id === "string" && Object.prototype.hasOwnProperty.call(o, id);
+function systemOf(place) {
+  const id = whereIs(place).find((p) => PLACES[p].system);
+  return id ? PLACES[id].system : null;
+}
+function universeOf(key) {
+  const sys = own(SYSTEMS, key) ? key : own(GALAXIES, key) ? null : systemOf(key);
+  const gal = sys ? SYSTEMS[sys].galaxy : own(GALAXIES, key) ? key : null;
+  return gal ? GALAXIES[gal].universe : null;
 }
 var VEHICLES = {
   buggy: { name: "Buggy", len: 2.9, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, paint: "civil" },
@@ -421,13 +433,163 @@ var BUILDINGS = {
 };
 var PARKED = { hangar: SHIP_IDS, shipbreakers: ["courier"] };
 var MAPS = {
-  "hardstep/dust": { game: "hardstep", place: "dust", sure: true },
-  "hardstep/frost": { game: "hardstep", place: "frost", sure: true },
-  "hardstep/night": { game: "hardstep", place: "dust", hour: 23, sure: false }
+  "hardstep/dust": { game: "hardstep", place: "dust", at: "hardstep-dust", sure: true },
+  "hardstep/frost": { game: "hardstep", place: "frost", at: "hardstep-frost", sure: true },
+  "hardstep/night": { game: "hardstep", place: "dust", at: "hardstep-night", hour: 23, sure: true }
 };
 var SEED = 19792;
+function addressOf(place, thing, n) {
+  const way = whereIs(place);
+  if (!way.length) return null;
+  const parts = [systemOf(place) || "deep", ...way.reverse()];
+  if (thing != null && thing !== "") parts.push(String(thing) + (n > 1 ? "." + Math.floor(n) : ""));
+  return parts.join("/");
+}
+function parseAddress(address) {
+  const parts = String(address || "").split("/").filter(Boolean);
+  if (parts.length < 2) return null;
+  const system = parts[0], places = [];
+  let i = 1;
+  while (i < parts.length && own(PLACES, parts[i]) && (places.length ? PLACES[parts[i]].in === places[places.length - 1] : true)) places.push(parts[i++]);
+  if (!places.length || i < parts.length - 1) return null;
+  const place = places[places.length - 1];
+  if ((systemOf(place) || "deep") !== system || whereIs(place).reverse().join("/") !== places.join("/")) return null;
+  let thing = null, n = 1;
+  if (i < parts.length) {
+    const m = /^(.*?)(?:\.(\d+))?$/.exec(parts[i]);
+    thing = m[1];
+    n = m[2] ? +m[2] : 1;
+  }
+  return { address: parts.join("/"), system, places, place, thing, n };
+}
+function seedOf(address, salt = 0) {
+  let h = (2166136261 ^ SEED ^ Math.imul(salt | 0, 2654435761)) >>> 0;
+  const s = String(address);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  h ^= h >>> 15;
+  h = Math.imul(h, 739982445) >>> 0;
+  h ^= h >>> 12;
+  h = Math.imul(h, 695872825) >>> 0;
+  h ^= h >>> 15;
+  return h >>> 0;
+}
+function entryOf(address) {
+  const a = parseAddress(address);
+  if (!a) return null;
+  const planet = a.places.find((p) => PLACES[p].kind === "planet");
+  const out = { address: a.address, seed: seedOf(a.address), system: a.system, place: a.place, placeRec: PLACES[a.place], world: planet && own(WORLDS, planet) ? { id: planet, ...WORLDS[planet] } : null, kind: "place", thing: a.thing, n: a.n, rec: null };
+  const cap = own(CAPITALS, a.place) ? CAPITALS[a.place] : null;
+  if (a.thing == null) {
+    if (cap) out.rec = cap;
+    return out;
+  }
+  const t = a.thing, room = cap && cap.rooms.find((r) => r[0] === t);
+  if (room) {
+    out.kind = "room";
+    out.rec = { id: room[0], kind: room[1], deck: room[2], ...BIG_ROOMS[room[1]] };
+  } else if (Object.keys(MAPS).some((id) => MAPS[id].place === a.place && MAPS[id].at === t)) {
+    const id = Object.keys(MAPS).find((k) => MAPS[k].place === a.place && MAPS[k].at === t);
+    out.kind = "map";
+    out.rec = { id, ...MAPS[id] };
+  } else if (own(BUILDINGS, t)) {
+    out.kind = "building";
+    out.rec = BUILDINGS[t];
+  } else if (own(VEHICLES, t)) {
+    out.kind = "vehicle";
+    out.rec = VEHICLES[t];
+  } else if (own(CAPITALS, t)) {
+    out.kind = "capital";
+    out.rec = CAPITALS[t];
+  } else if (own(FIXTURES, t)) {
+    out.kind = "fixture";
+    out.rec = FIXTURES[t];
+  } else if (shipOf(t)) {
+    out.kind = "ship";
+    out.rec = shipOf(t);
+  } else out.kind = "thing";
+  return out;
+}
 var MODEL_KINDS = ["ship", "building", "place"];
-var UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WILDLIFE, WORLDS, VEHICLES, BIG_ROOMS, CAPITALS, FIXTURES, BUILDINGS, PARKED, MAPS, SEED, MODEL_KINDS };
+var VIEWS = { street: "canopy-down", space: "canopy-down", deck: "deckfire", aboard: "hardstep", ground: "hardstep" };
+var DOOR_KINDS = {
+  enter: { name: "Enter", views: ["street", "deck"], about: "A building's door on the street, into the deck that is its inside." },
+  board: { name: "Board", views: ["deck", "space"], about: "A ship parked in a spaceport, out into the space over the place." },
+  dock: { name: "Dock", views: ["space", "aboard"], about: "Alongside a big ship, where she stands today, in through her airlock." },
+  drop: { name: "Drop", views: ["aboard", "ground"], about: "From a carrier's hangar, down onto a map of the world she stands over." }
+};
+var BERTH_KINDS = ["planet", "station"];
+function stationsOf(capital) {
+  if (!own(CAPITALS, capital) || !own(PLACES, capital)) return [];
+  const home = PLACES[capital].over || null, uni = universeOf(capital);
+  return [...home ? [home] : [], ...Object.keys(PLACES).filter((id) => id !== home && BERTH_KINDS.includes(PLACES[id].kind) && universeOf(id) === uni)];
+}
+function missionAt(capital, address) {
+  const e = entryOf(address);
+  if (!e) return null;
+  if (e.kind === "map") return { map: e.rec.id };
+  if (e.place === capital) return e.thing == null ? {} : null;
+  const all = stationsOf(capital), world = parseAddress(address).places.find((p) => all.includes(p));
+  return world ? { world } : null;
+}
+function stationOf(capital, mission) {
+  const all = stationsOf(capital);
+  if (!all.length) return null;
+  if (mission && typeof mission === "object" && mission.world === null && mission.to != null) return null;
+  let m = mission && typeof mission === "object" ? mission : own(MAPS, mission) ? { map: mission } : mission == null || mission === "" ? {} : typeof mission === "string" && mission.includes("/") ? { address: mission } : { world: mission };
+  if (m.address != null) {
+    const at = missionAt(capital, m.address);
+    if (!at || m.map != null && m.map !== at.map || m.world != null && at.world != null && m.world !== at.world) return null;
+    m = { ...m, ...at };
+  }
+  let world = all[0], map = null;
+  if (m.map != null) {
+    if (!own(MAPS, m.map) || MAPS[m.map].game !== CAPITALS[capital].game || !MAPS[m.map].sure) return null;
+    map = m.map;
+    world = MAPS[map].place;
+    if (m.world != null && m.world !== world) return null;
+  } else if (m.world != null) world = m.world;
+  if (!all.includes(world)) return null;
+  const home = world === all[0];
+  return { capital, world, system: systemOf(world), home, berth: home ? addressOf(capital) : addressOf(world, capital), map };
+}
+var EPOCH_MS = 17672256e5;
+var DAY_MS = 864e5;
+var doorSeed = (kind, from, far) => seedOf(kind + ":" + from + ">" + far);
+function buildDoors() {
+  const out = [];
+  const pair = (kind, from, to, more, why) => {
+    const [near, far] = DOOR_KINDS[kind].views, seed = doorSeed(kind, from, more.map || to), shut = why ? { open: false, why } : { open: true };
+    out.push({ kind, back: false, from, to, views: [near, far], game: VIEWS[far], seed, ...more, ...shut });
+    out.push({ kind, back: true, from: to, to: from, views: [far, near], game: VIEWS[near], seed, ...more, ...shut });
+  };
+  const flown = (place) => whereIs(place).find((p) => PLACES[p].kind !== "deck");
+  const open = Object.keys(BUILDINGS).filter((t) => BUILDINGS[t].open && BUILDINGS[t].deck);
+  for (const w of Object.keys(WORLDS)) for (const t of SETTLEMENTS[WORLDS[w].settlement].trades) if (open.includes(t)) pair("enter", addressOf(w, t), addressOf(w, t), { deck: BUILDINGS[t].deck });
+  for (const t of open) {
+    const deck = BUILDINGS[t].deck;
+    if (!own(PARKED, deck) || !PARKED[deck].length) continue;
+    for (const w of Object.keys(WORLDS)) if (SETTLEMENTS[WORLDS[w].settlement].trades.includes(t)) pair("board", addressOf(w, t), addressOf(w), { deck });
+    pair("board", addressOf(deck), addressOf(flown(deck)), { deck });
+  }
+  for (const c of Object.keys(CAPITALS)) {
+    if (!own(PLACES, c)) continue;
+    const her = addressOf(c);
+    for (const w of stationsOf(c)) pair("dock", stationOf(c, { world: w }).berth, her, { capital: c, over: w });
+    for (const id of Object.keys(MAPS)) {
+      const m = MAPS[id];
+      if (m.game !== CAPITALS[c].game) continue;
+      const world = m.sure ? PLACES[m.place].name : null;
+      pair("drop", her, world ? addressOf(m.place, m.at) : null, { capital: c, map: id, ...world ? { over: m.place } : {} }, world && m.at ? null : world ? "The list puts this map on " + world + " and does not say where on " + world + " the drop lands." : "Which world this map is on is not settled.");
+    }
+  }
+  return out;
+}
+var DOORWAYS = /* @__PURE__ */ buildDoors();
+var PILOT_FIELDS = ["name", "face", "side", "record", "scrap"];
+var UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WILDLIFE, WORLDS, VEHICLES, BIG_ROOMS, CAPITALS, FIXTURES, BUILDINGS, PARKED, MAPS, SEED, MODEL_KINDS, VIEWS, DOOR_KINDS, BERTH_KINDS, EPOCH_MS, DAY_MS, DOORWAYS, PILOT_FIELDS };
 
 // src/data.js
 var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];
@@ -3902,7 +4064,7 @@ function createAnnihilation(K) {
   function cutRows(n) {
     const C2 = A.cut;
     if (!C2 || C2.y >= H) return;
-    const { cols, rows, cw, ch, sx, sy, own: own4, clear, WX, WY, J } = C2;
+    const { cols, rows, cw, ch, sx, sy, own: own5, clear, WX, WY, J } = C2;
     for (const y1 = Math.min(H, C2.y + n); C2.y < y1; C2.y++) {
       const y = C2.y;
       for (let x = X0, j = y * VW; x < X1; x++, j++) {
@@ -3917,7 +4079,7 @@ function createAnnihilation(K) {
             best = k;
           }
         }
-        own4[j] = best;
+        own5[j] = best;
       }
     }
   }
@@ -3933,7 +4095,7 @@ function createAnnihilation(K) {
     cutRows(H);
     const snap = A.snap || K.canvasOf(VW, H), sxc = snap.getContext("2d");
     if (!A.snap) sxc.drawImage(K.canvas, 0, 0);
-    const src = sxc.getImageData(0, 0, VW, H).data, { own: own4, N } = A.cut, r = A.sr;
+    const src = sxc.getImageData(0, 0, VW, H).data, { own: own5, N } = A.cut, r = A.sr;
     const box = new Int16Array(N * 4);
     for (let k = 0; k < N; k++) {
       box[k * 4] = X1;
@@ -3942,7 +4104,7 @@ function createAnnihilation(K) {
       box[k * 4 + 3] = -1;
     }
     for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) {
-      const k = own4[j];
+      const k = own5[j];
       if (k < 0 || src[j * 4 + 3] < 8) continue;
       const b = k * 4;
       if (x < box[b]) box[b] = x;
@@ -3958,12 +4120,12 @@ function createAnnihilation(K) {
       made[k] = { c, cx, im, d: im.data, g, gx, gm, gd: gm.data, n: 0 };
     }
     for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) {
-      const k = own4[j];
+      const k = own5[j];
       if (k < 0 || src[j * 4 + 3] < 8) continue;
       const m = made[k], d = m.d;
       m.n++;
-      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own4[j - 1] !== k || own4[j + 1] !== k || own4[j - VW] !== k || own4[j + VW] !== k;
-      const t = edge ? 0.75 : own4[j - 2] !== k || own4[j + 2] !== k || own4[j - 2 * VW] !== k || own4[j + 2 * VW] !== k ? 0.25 : 0;
+      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own5[j - 1] !== k || own5[j + 1] !== k || own5[j - VW] !== k || own5[j + VW] !== k;
+      const t = edge ? 0.75 : own5[j - 2] !== k || own5[j + 2] !== k || own5[j - 2 * VW] !== k || own5[j + 2 * VW] !== k ? 0.25 : 0;
       d[o] = src[j * 4] + (60 - src[j * 4]) * t;
       d[o + 1] = src[j * 4 + 1] + (22 - src[j * 4 + 1]) * t;
       d[o + 2] = src[j * 4 + 2] + (14 - src[j * 4 + 2]) * t;
@@ -4260,7 +4422,7 @@ var MODULE_BLAST = { engine: "oil", reactor: "reactor", hydraulics: "chemical" }
 var MAX_DROPS = 6;
 var MAX_AGAIN = 48;
 var CONFX_PACK = 6e3;
-var own = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
+var own2 = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
 var num = (v, d = 0) => v !== null && v !== "" && typeof v !== "boolean" && Number.isFinite(+v) ? +v : d;
 function browserEnv() {
   return {
@@ -4463,7 +4625,7 @@ function createCockpit(o = {}) {
     return c;
   };
   function loadShip(k) {
-    if (!own(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
+    if (!own2(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
     const was = ck;
     ck = k;
     const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
@@ -5586,13 +5748,13 @@ function createCockpit(o = {}) {
       heat: new Uint8Array(FW * FH),
       ph: rnd() * 6.28,
       air: 1,
-      fuel: own(FUELS, fuel) ? fuel : own(MODULE_FUEL, mod) && MODULE_FUEL[mod] || "plain",
+      fuel: own2(FUELS, fuel) ? fuel : own2(MODULE_FUEL, mod) && MODULE_FUEL[mod] || "plain",
       w: 0.65 + rnd() * 0.35,
       flare: 0
     });
     return id;
   }
-  const fuelOf = (f) => own(FUELS, f.fuel) ? FUELS[f.fuel] : FUELS.plain;
+  const fuelOf = (f) => own2(FUELS, f.fuel) ? FUELS[f.fuel] : FUELS.plain;
   function fireSpot(mod) {
     const i = INST.find((q) => q.mod === mod && q.t !== "switches");
     if (i) return [i.cx, Math.min(H - 4, i.cy + Math.min(10, (i.rad || 8) * 0.5))];
@@ -5797,7 +5959,7 @@ function createCockpit(o = {}) {
   }
   const SPARK_OF = { bullet: "hot", laser: "melt", missile: "hot", collision: "grind" };
   function hit(type = "bullet", x, y, angle, opts) {
-    if (!own(WEAPONS, type)) type = "bullet";
+    if (!own2(WEAPONS, type)) type = "bullet";
     const aimed = num(x, NaN) === num(x, 0) && num(y, NaN) === num(y, 0);
     if (aimed) {
       x = +x;
@@ -5988,7 +6150,7 @@ function createCockpit(o = {}) {
     emit("blowout", { pane: p, force, x: Math.round(paneInfo[p].cx), y: Math.round(paneInfo[p].cy) });
   }
   function moduleHit(kind, opts) {
-    if (!own(FLUIDS, kind)) return;
+    if (!own2(FLUIDS, kind)) return;
     wantV = opts && opts.variant || null;
     FLUIDS[kind]();
     wantV = null;
@@ -6808,7 +6970,7 @@ function createCockpit(o = {}) {
       else {
         want.add(m);
         if (c === true) levels[m] = 0;
-        else if (own(CONDITIONS, c)) levels[m] = CONDITIONS[c];
+        else if (own2(CONDITIONS, c)) levels[m] = CONDITIONS[c];
       }
     }
     const changed = want.size !== FITTED.size || [...want].some((m) => !FITTED.has(m));
@@ -7076,7 +7238,7 @@ function createCockpit(o = {}) {
   };
   function setControls(p) {
     for (const [k, v] of Object.entries(p || {})) {
-      if (!own(CT_RANGE, k)) continue;
+      if (!own2(CT_RANGE, k)) continue;
       const r = CT_RANGE[k];
       if (v == null) {
         if (k.endsWith("Lamp")) CT[k] = null;
@@ -7203,14 +7365,14 @@ function createCockpit(o = {}) {
   const SAVE_CAP = { marks: 5e3, drips: 600, fires: 48, conFx: 3e4, failing: 32, again: MAX_AGAIN, hist: 8, pal: 4096, runs: 4e6 };
   function cleanSave(d) {
     if (!d || typeof d !== "object" || d.v !== 1 && d.v !== SAVE_VERSION) throw new Error("cockpit-gen: unknown save version " + (d && d.v));
-    if (!own(SHIP_DATA, d.ship)) throw new Error("cockpit-gen: unknown ship " + d.ship);
+    if (!own2(SHIP_DATA, d.ship)) throw new Error("cockpit-gen: unknown ship " + d.ship);
     const list = (a, max) => Array.isArray(a) ? a.length > max ? a.slice(-max) : a : [], obj = (o2) => o2 && typeof o2 === "object" && !Array.isArray(o2) ? o2 : {};
     const fin = (v2) => num(v2, NaN) === num(v2, 0), int = (v2, dv = 0) => Math.trunc(num(v2, dv)), rgba = (c) => Array.isArray(c) && c.length === 4 && c.every(fin) ? c.map((v2) => +v2 & 255) : null;
     const hits = {};
     for (const [q, v2] of Object.entries(obj(d.hits))) if (Number.isInteger(+q) && +q >= 0 && fin(v2)) hits[+q] = +v2;
     const damaged2 = {};
-    for (const [k, v2] of Object.entries(obj(d.damaged))) if (own(FLUIDS, k) && fin(v2)) damaged2[k] = int(v2);
-    const marks = list(d.marks, SAVE_CAP.marks).filter((m) => m && fin(m.x) && fin(m.y) && (m.onFrame ? own(FRAME_MARKS, m.type) : own(MARKS, m.type))).map((m) => ({ type: m.type, x: +m.x, y: +m.y, p: m.p == null ? null : int(m.p, -1), seed: int(m.seed), onFrame: !!m.onFrame, ...fin(m.a) && { a: +m.a }, ...typeof m.v === "string" && { v: m.v } }));
+    for (const [k, v2] of Object.entries(obj(d.damaged))) if (own2(FLUIDS, k) && fin(v2)) damaged2[k] = int(v2);
+    const marks = list(d.marks, SAVE_CAP.marks).filter((m) => m && fin(m.x) && fin(m.y) && (m.onFrame ? own2(FRAME_MARKS, m.type) : own2(MARKS, m.type))).map((m) => ({ type: m.type, x: +m.x, y: +m.y, p: m.p == null ? null : int(m.p, -1), seed: int(m.seed), onFrame: !!m.onFrame, ...fin(m.a) && { a: +m.a }, ...typeof m.v === "string" && { v: m.v } }));
     const drips = list(d.drips, SAVE_CAP.drips).filter((q) => q && fin(q.x) && fin(q.y) && (q.k === "oil" || rgba(q.c))).map((q) => {
       const len = Math.max(0, Math.min(H, num(q.len))), k = q.k === "oil" || q.k === "thin" ? q.k : null, hi = rgba(q.hi);
       return { x: +q.x, y: +q.y, len, cur: Math.max(0, Math.min(len, num(q.cur))), speed: Math.max(0, Math.min(4, num(q.speed))), c: rgba(q.c), wide: !!q.wide, scr: !!q.scr, ...k && { k }, ...hi && { hi } };
@@ -7230,7 +7392,7 @@ function createCockpit(o = {}) {
       i: clamp01(num(f.i, 0.5)),
       ph: num(f.ph),
       air: clamp01(num(f.air, 1)),
-      ...own(FUELS, f.fuel) && { fuel: f.fuel },
+      ...own2(FUELS, f.fuel) && { fuel: f.fuel },
       ...f.fuel === "classic" && { fuel: "classic" },
       ...fin(f.w) && { w: Math.max(0.1, Math.min(2, +f.w)) }
     }));
@@ -7334,7 +7496,7 @@ function createCockpit(o = {}) {
       drops: d.drops.filter((x) => seen(x.x)).map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })),
       conFx: d.conFx.slice(),
       fireSeq: d.fireSeq ?? d.fires.length,
-      fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: own(MODULE_FUEL, f.mod) && MODULE_FUEL[f.mod] || "plain", w: 1, ...f, ...f.fuel === "classic" && { fuel: "plain" }, flare: 0, heat: new Uint8Array(FW * FH) })),
+      fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: own2(MODULE_FUEL, f.mod) && MODULE_FUEL[f.mod] || "plain", w: 1, ...f, ...f.fuel === "classic" && { fuel: "plain" }, flare: 0, heat: new Uint8Array(FW * FH) })),
       failing: (d.failing || []).filter((f) => mp(f.p) >= 0 && !blown.includes(mp(f.p))).map((f) => {
         const g = web({ ...f, p: mp(f.p) });
         g.drawn = failTarget(g);
@@ -7771,7 +7933,7 @@ function createCockpit(o = {}) {
 }
 
 // src/fleet.js
-var own2 = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+var own3 = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 var num2 = (h) => parseInt(h.slice(1), 16);
 function offOf(c, rim) {
   let d = [Math.round((c >> 16) * 0.42 + 3), Math.round((c >> 8 & 255) * 0.46 + 5), Math.round((c & 255) * 0.56 + 12)];
@@ -7796,11 +7958,11 @@ function repaintMaps(type, side) {
 function addShip(pack, o = {}) {
   const id = pack && pack.id;
   if (pack && pack.ship) return addCustom(pack, o);
-  if (!own2(FLEET, id) || !pack.data || !pack.art) throw new Error("cockpit-gen: not a ship pack");
+  if (!own3(FLEET, id) || !pack.data || !pack.art) throw new Error("cockpit-gen: not a ship pack");
   const want = o.side == null ? null : String(o.side);
   if (want != null && want !== "police" && !factionId(want)) throw new Error("cockpit-gen: unknown side " + want);
   const paint = paintId(id, want), key = paint === paintId(id) ? id : id + "@" + paint;
-  if (own2(SHIP_DATA, key)) return key;
+  if (own3(SHIP_DATA, key)) return key;
   SHIP_DATA[key] = pack.data;
   SHIPS[key] = { ...FLEET[id], paint };
   KIT[key] = KIT[id];
@@ -7815,10 +7977,10 @@ function addCustom(pack, o) {
   if (typeof id !== "string" || !id || id.includes("@") || !pack.data || !pack.art || !Array.isArray(pack.kit) || !pack.paint || !s.name || !/^#[0-9a-f]{6}$/i.test(s.ink || "")) throw new Error("cockpit-gen: not a ship pack");
   if (o.side != null) throw new Error("cockpit-gen: " + id + " has the one paint");
   if (CUSTOM.get(id) === pack.art) return id;
-  if (own2(FLEET, id) || own2(SHIPS, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
+  if (own3(FLEET, id) || own3(SHIPS, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
   for (const k of ["hull", "frame", "steel"]) if (!Array.isArray(pack.paint[k]) || pack.paint[k].length !== 7) throw new Error("cockpit-gen: " + id + "'s paint needs seven " + k + " colours");
   if (!Array.isArray(pack.paint.accent) || pack.paint.accent.length !== 3) throw new Error("cockpit-gen: " + id + "'s paint needs three accent colours");
-  if (own2(SHIP_DATA, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
+  if (own3(SHIP_DATA, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
   CUSTOM.set(id, pack.art);
   SHIP_DATA[id] = pack.data;
   ART[id] = pack.art;
@@ -7832,7 +7994,7 @@ var FLEET_IDS = Object.keys(SHIP_TYPES);
 
 // src/popout.js
 var CACHE_MAX = 24;
-var own3 = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
+var own4 = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
 var LV2 = [-0.55, -0.83];
 var INSET = 4;
 var OUT = 4;
@@ -7851,7 +8013,7 @@ function createPopout(o = {}) {
     c.height = h;
     return c;
   } };
-  let ship = own3(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
+  let ship = own4(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
   const VW = Math.max(W, Math.min(MAX_W, Math.round(+o.width) || W));
   const cache = /* @__PURE__ */ new Map(), scratch = env.createCanvas(VW, H), sx = scratch.getContext("2d");
   const pal = () => {
@@ -7927,7 +8089,7 @@ function createPopout(o = {}) {
       return ship;
     },
     setShip(k) {
-      if (own3(KIT_STYLE, k)) ship = k;
+      if (own4(KIT_STYLE, k)) ship = k;
     },
     /** The glass of a monitor placed at { x, y, w, h }: where the game paints its picture. */
     screen(r) {
