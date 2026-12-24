@@ -2,11 +2,20 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Nineteen ship cockpits and a retro space car, every one with her own windows and her own dash, hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, instruments that fail one by one, a console of real switches and screens that boots from cold, a repair rig that welds it back, and five ways for the ship to end. One file, no dependencies, drop it over any 2D game.
+**A pixel art procedural generator for spaceship cockpits that take damage the moment you are hit.** Nineteen ship cockpits, a carrier's bridge and a retro space car, every one with her own windows and her own dash, hand-crafted pixel by pixel and drawn by code: glass that cracks, crazes and blows out, fires that char the frame, oil on the canopy, instruments that fail one by one, a console of real switches and screens that boots from cold, a repair rig that welds it back, and five ways for the ship to end. One file, no dependencies, drop it over any 2D game.
 
 ![A cockpit in a fight: guns firing, lasers and missiles landing on the glass, the radar lost, the engine on fire](docs/fight.gif)
 
 **[Try it in your browser](https://radvangames.com/tools/cockpit-gen/lab?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)**: the cockpit-gen lab, no install. Pick a ship, shoot her glass, set her on fire, blow her up.
+
+**Use it**: copy [`bundle/cockpit.mjs`](bundle/cockpit.mjs) into your game. One file with the art in it, nothing to install, MIT.
+
+```js
+import { createCockpit } from "./cockpit.mjs";
+const cockpit = createCockpit({ ship: "cockpit6", seed: 1234 });
+await cockpit.ready;                      // then every frame: cockpit.update(dtMs), and draw cockpit.canvas over your game
+cockpit.hitFrom("missile", Math.PI / 4);  // and she takes it where it lands
+```
 
 [![Watch the demo: four cockpits power up, take hits, burn, blow out and come apart](docs/video/launch.jpg)](https://youtu.be/noyu6SRlAts)
 
@@ -144,7 +153,7 @@ module bursts, fires, hull, her end), **Systems** (power, energy, what is fitted
 load), **Crew** (guns, the cutter, the repair rig) and **Panel** (every switch and caution lamp). The strip over the view
 reads her state as it changes. Keys: `1`-`6` weapon, `R` repair, `B` blow out, `F` fire, `G` guns, `M` mend.
 
-![The cockpit-gen lab](docs/lab.jpg)
+![The cockpit-gen lab: the bridge of the carrier HSC-07 on the stage, a missile bursting on her glass, every cockpit of the fleet listed on the left](docs/lab.jpg)
 
 ## Use it in a game
 
@@ -495,8 +504,8 @@ frames and their fingerprints must match the ones on record, with the kept pictu
 
 ## One list with the other kits
 
-The ships are not only this kit's: [ship-gen](https://github.com/pradvan/ship-gen) draws the same four from
-outside, and both take what each ship is from the MultiPirates universe: one small list, kept
+The ships are not only this kit's: [ship-gen](https://github.com/pradvan/ship-gen) draws the same ships from
+outside (the fifteen types, the four cockpit ships and the carrier), and both take what each ship is from the MultiPirates universe: one small list, kept
 in a private repo, that every kit of the family carries a copy of (`src/universe.mjs`, stamped in `src/UNIVERSE-VERSION`). A test holds the
 tables here to it, so the PC-17 is the same 17.7 m patrol craft with a plug door in every kit and every game.
 
@@ -530,9 +539,8 @@ The source is in `src/`: `engine.js` (the cockpit), `kit.js` (the instruments), 
 
 ## Roadmap
 
-- A way to define a ship of your own: her windows, her dash and her paint.
-
-Ideas beyond these are welcome: open an issue.
+What comes next follows what my games need.
+Ideas are welcome: open an issue.
 
 ## Contributing
 

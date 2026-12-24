@@ -17,8 +17,8 @@ the version you copy before you swap it in.
   (`setReadings({ drives: [..] })`, or each follows the engine).
 - A pack that comes as wide art alone may carry `art.wide.out`, what the ship shows of herself through her glass: the
   4:3 view now cuts it to the box as it cuts the cabin.
-- Nothing else changes: every other ship's art, dash and numbers are the same, and the shared list is still version 14
-  (she is on list 15 as a capital ship; this kit carries her own facts until it takes that list).
+- Nothing else changes: every other ship's art, dash and numbers are the same, and the shared list is at version 15,
+  where she stands as a capital ship: a test holds her name, type, length and hull to it.
 
 ## 0.4.1 (2026-12-23)
 
