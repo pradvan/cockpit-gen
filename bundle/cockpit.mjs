@@ -32,7 +32,7 @@ var hyp = (x, y) => {
 };
 
 // src/universe.mjs
-var VERSION = 14;
+var VERSION = 15;
 var FACTIONS = {
   settlers: { name: "Settlers", short: "SET", colour: "#6ecf7a", emblem: "shield and sprout", mark: "leaf", motto: "WE CAME TO BUILD. WE STAY TO KEEP IT.", home: "Settlers Home", family: "round", glass: "bubble", door: "plug" },
   corp: { name: "Corp", short: "CORP", colour: "#3d8fd4", emblem: "hexagon and chevrons", mark: "rank", motto: "EVERY SECTOR IS AN ASSET.", home: "Corp Home", family: "straight", glass: "raked", door: "blast" },
@@ -257,15 +257,15 @@ var TECHS = {
   2: { id: "settled", name: "Settled", about: "A working town: concrete and steel, street lamps, satellites overhead, ground cars that hover." },
   3: { id: "high", name: "High", about: "Glass and light: lit towers, flying traffic, signs that never go dark." }
 };
-var TRADES = ["market", "repair", "cantina", "clonelab", "spaceport", "arena", "bountyboard", "hairsalon", "accessories", "casino"];
+var TRADES = ["market", "repair", "cantina", "clonelab", "spaceport", "arena", "bountyboard", "hairsalon", "accessories", "casino", "droneparlour", "recruiting", "school"];
 var SETTLEMENTS = {
   settlement: { size: 1, name: "Settlement", about: "A few huts and a landing mark. Open sky all round.", trades: /* @__PURE__ */ TRADES.slice(0, 3) },
   village: { size: 2, name: "Village", about: "One street of low houses and a mast or two.", trades: /* @__PURE__ */ TRADES.slice(0, 5) },
   town: { size: 3, name: "Town", about: "A few streets, some of it three floors high.", trades: /* @__PURE__ */ TRADES.slice(0, 7) },
-  city: { size: 4, name: "City", about: "Blocks behind the shops and a cluster of towers.", trades: /* @__PURE__ */ TRADES.slice(0, 10) },
-  metropolis: { size: 5, name: "Metropolis", about: "Towers in every direction, taller than the view from the street.", trades: /* @__PURE__ */ TRADES.slice(0, 10) },
-  megacity: { size: 6, name: "Megacity", about: "Towers on towers, joined by bridges; the sky is a strip between them.", trades: /* @__PURE__ */ TRADES.slice(0, 10) },
-  hive: { size: 7, name: "Hive", about: "One building from horizon to horizon. Nobody alive has seen its ground.", trades: /* @__PURE__ */ TRADES.slice(0, 10) }
+  city: { size: 4, name: "City", about: "Blocks behind the shops and a cluster of towers.", trades: /* @__PURE__ */ TRADES.slice(0, 13) },
+  metropolis: { size: 5, name: "Metropolis", about: "Towers in every direction, taller than the view from the street.", trades: /* @__PURE__ */ TRADES.slice(0, 13) },
+  megacity: { size: 6, name: "Megacity", about: "Towers on towers, joined by bridges; the sky is a strip between them.", trades: /* @__PURE__ */ TRADES.slice(0, 13) },
+  hive: { size: 7, name: "Hive", about: "One building from horizon to horizon. Nobody alive has seen its ground.", trades: /* @__PURE__ */ TRADES.slice(0, 13) }
 };
 var WILDLIFE = {
   barren: { level: 0, name: "Barren", about: "Nothing grows and nothing flies. Rock, ice or ash." },
@@ -312,7 +312,122 @@ function regionOf(place) {
   const id = whereIs(place).find((p) => PLACES[p].kind === "region");
   return id || null;
 }
-var UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WILDLIFE, WORLDS };
+var VEHICLES = {
+  buggy: { name: "Buggy", len: 2.9, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, paint: "civil" },
+  groundcar: { name: "Ground Car", len: 3.6, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, paint: "civil" },
+  van: { name: "Van", len: 4.4, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, paint: "civil" },
+  hardtop: { name: "Hardtop Cruiser", len: 5.4, ground: false, drive: { 1: "jets", 2: "jets", 3: "jets" }, ship: "car", paint: "civil" },
+  shuttle: { name: "Shuttle", len: 8, ground: false, drive: { 1: "jets", 2: "jets", 3: "jets" }, ship: "shuttle", paint: "side" },
+  courier: { name: "Courier", len: 10, ground: false, drive: { 1: "jets", 2: "jets", 3: "jets" }, ship: "courier", paint: "side" },
+  hauler: { name: "Hauler", len: 20, ground: false, drive: { 1: "jets", 2: "jets", 3: "jets" }, ship: "hauler", paint: "side" }
+};
+var BIG_ROOMS = {
+  bridge: { name: "Bridge", as: "bridge", crewed: true },
+  warroom: { name: "War Room", as: "bridge", crewed: true },
+  engineering: { name: "Engineering", as: "reactor", crewed: true },
+  hangar: { name: "Hangar Deck", as: "cargo", crewed: true },
+  airlock: { name: "Airlock", as: "cargo", crewed: false },
+  ready: { name: "Ready Room", as: "crew", crewed: true },
+  quarters: { name: "Quarters", as: "crew", crewed: true },
+  berths: { name: "Crew Quarters", as: "crew", crewed: true },
+  heads: { name: "Heads and Showers", as: "crew", crewed: true },
+  mess: { name: "Mess Hall", as: "crew", crewed: true },
+  medbay: { name: "Medbay", as: "crew", crewed: true },
+  lounge: { name: "Observation Lounge", as: "crew", crewed: true },
+  sim: { name: "Sim Room", as: "crew", crewed: true },
+  market: { name: "Market", as: "cargo", crewed: true },
+  cargo: { name: "Cargo Hold", as: "cargo", crewed: false },
+  workshop: { name: "Workshop", as: "cargo", crewed: true },
+  range: { name: "Firing Range", as: "weapons", crewed: true },
+  magazine: { name: "Magazine", as: "weapons", crewed: false },
+  corridor: { name: "Corridor", as: "crew", crewed: true },
+  lift: { name: "Lift", as: "crew", crewed: true },
+  empty: { name: "Empty Room", as: "cargo", crewed: false }
+};
+var CAPITALS = {
+  kestrel: {
+    name: "HSC-07",
+    type: "Drop Carrier",
+    hull: "kestrel",
+    len: 275,
+    maker: null,
+    role: "war",
+    game: "hardstep",
+    drives: 4,
+    airlocks: 3,
+    decks: { 0: "Bridge", 1: "Crew Deck", 2: "Hangar Deck", 3: "Supply Deck" },
+    rooms: [
+      ["bridge", "bridge", 0],
+      ["war", "warroom", 1],
+      ["corridor", "corridor", 1],
+      ["quarters", "quarters", 1],
+      ["berths", "berths", 1],
+      ["heads", "heads", 1],
+      ["mess", "mess", 1],
+      ["sim", "sim", 1],
+      ["medbay", "medbay", 1],
+      ["lounge", "lounge", 1],
+      ["empty-1a", "empty", 1],
+      ["hangar", "hangar", 2],
+      ["ready", "ready", 2],
+      ["passage", "corridor", 2],
+      ["engineering", "engineering", 2],
+      ["airlock-1", "airlock", 2],
+      ["airlock-2", "airlock", 2],
+      ["airlock-3", "airlock", 2],
+      ["market", "market", 3],
+      ["cargo", "cargo", 3],
+      ["range", "range", 3],
+      ["spine3", "corridor", 3],
+      ["workshop", "workshop", 3],
+      ["magazine", "magazine", 3],
+      ["empty-3a", "empty", 3]
+    ],
+    lifts: { fore1: [1, 2, 3], fore2: [1, 3], freight: [3, 2], island: [1, 0], aft: [1, 2, 3] },
+    mounts: [["mount-a", "main", "cannon"], ["mount-b", "main", "cannon"], ["mount-x", "main", "cannon"], ["mount-aa1", "aa", "cannon"], ["mount-aa2", "aa", "cannon"], ["mount-aa3", "aa", "cannon"], ["mount-aa4", "aa", "cannon"], ["cells", "cells", "missile"]],
+    fixtures: { sim: ["pod"], lounge: ["tv"], mess: ["tv"], quarters: ["mirror"] },
+    about: "A drop carrier: walkers in her hangar, three airlocks in her bow face, an island to starboard."
+  }
+};
+var FIXTURES = {
+  tv: { name: "TV", opens: "snn", common: true },
+  counter: { name: "Counter", opens: null, common: true },
+  mirror: { name: "Mirror", opens: "looks", common: false },
+  clonetank: { name: "Clone Tank", opens: "body", common: false },
+  barberchair: { name: "Barber's Chair", opens: "hair", common: false },
+  rack: { name: "Clothes Rack", opens: "clothes", common: false },
+  desk: { name: "Recruiting Desk", opens: "sides", common: false },
+  trainer: { name: "Training Rig", opens: "skills", common: false },
+  trophies: { name: "Trophy Wall", opens: "trophies", common: false },
+  pod: { name: "Drone Pod", opens: "scrapship", common: false },
+  dronebay: { name: "Drone Bay", opens: "hangar", common: false },
+  board: { name: "Bounty Board", opens: null, common: false },
+  stall: { name: "Stall", opens: null, common: false }
+};
+var BUILDINGS = {
+  market: { name: "Market", fixtures: ["stall"], deck: null, open: false },
+  repair: { name: "Repair Shop", fixtures: [], deck: null, open: false },
+  cantina: { name: "Cantina", fixtures: ["trophies"], deck: "cantina", open: true },
+  clonelab: { name: "Clone Lab", fixtures: ["clonetank", "mirror"], deck: null, open: false },
+  spaceport: { name: "Spaceport", fixtures: [], deck: "hangar", open: true },
+  arena: { name: "Arena", fixtures: [], deck: null, open: false },
+  bountyboard: { name: "Bounty Office", fixtures: ["board"], deck: null, open: false },
+  hairsalon: { name: "Hair Salon", fixtures: ["barberchair", "mirror"], deck: null, open: false },
+  accessories: { name: "Clothes Shop", fixtures: ["rack", "mirror"], deck: null, open: false },
+  casino: { name: "Casino", fixtures: [], deck: null, open: false },
+  droneparlour: { name: "Drone Parlour", fixtures: ["pod", "dronebay"], deck: null, open: false },
+  recruiting: { name: "Recruiting Office", fixtures: ["desk"], deck: null, open: false },
+  school: { name: "Training School", fixtures: ["trainer"], deck: null, open: false }
+};
+var PARKED = { hangar: SHIP_IDS, shipbreakers: ["courier"] };
+var MAPS = {
+  "hardstep/dust": { game: "hardstep", place: "dust", sure: true },
+  "hardstep/frost": { game: "hardstep", place: "frost", sure: true },
+  "hardstep/night": { game: "hardstep", place: "dust", hour: 23, sure: false }
+};
+var SEED = 19792;
+var MODEL_KINDS = ["ship", "building", "place"];
+var UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WILDLIFE, WORLDS, VEHICLES, BIG_ROOMS, CAPITALS, FIXTURES, BUILDINGS, PARKED, MAPS, SEED, MODEL_KINDS };
 
 // src/data.js
 var MODULES = ["scanner", "cpu", "power_core", "engine", "weapon", "cooling", "mining_laser", "navigation", "cargo", "beam_weapon", "ownship"];

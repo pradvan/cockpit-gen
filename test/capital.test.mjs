@@ -35,6 +35,12 @@ test("every capital ship has her pack, made from what src/capital.js says she is
     assert.ok(!PACKS.some((q) => q.id === p.id), "the fleet's packs are the ship types alone"); }
 });
 
+test("every capital ship is the list's: her name, type, length and hull are what the universe list says", async () => {
+  const LIST = (await import("../src/universe.mjs")).CAPITALS;
+  for (const p of BRIDGES) { const l = LIST[p.id]; assert.ok(l, p.id + " is in the list's CAPITALS");
+    assert.equal(p.ship.name, l.name, p.id); assert.equal(p.ship.type, l.type.toUpperCase(), p.id); assert.equal(p.ship.len, l.len, p.id); assert.equal(p.ship.hull, l.hull, p.id); }
+});
+
 test("HSC-07: addShip makes her a ship of the kit, with the one paint; the list's ships are as they were", () => {
   const before = Object.keys(SHIPS).filter((k) => k !== "kestrel"), kits = Object.keys(KIT).filter((k) => k !== "kestrel").length;
   assert.equal(addShip(kestrel), "kestrel"); assert.equal(addShip(kestrel), "kestrel", "adding her again is harmless");
