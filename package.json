@@ -1,6 +1,6 @@
 {
   "name": "cockpit-gen",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "A pixel art procedural generator for spaceship cockpits that take damage as you are hit: cracking glass, fire, smoke, broken instruments, a switch-and-screen console and a repair rig. Hand-crafted pixel by pixel. One file, no dependencies.",
   "keywords": ["procedural-generation", 
     "pixel-art",

@@ -3,6 +3,14 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.4.3 (2026-12-24)
+
+- **The shared list at version 18: doors between places and the carrier's round.** `src/universe.mjs` is the new
+  copy, and `bundle/cockpit.js` and `bundle/cockpit.mjs` carry it. The list now holds the doors between places
+  (`UNIVERSE.DOORWAYS`, `UNIVERSE.VIEWS`), and the carrier Kestrel is a place of her own, of kind `ship`, that sails
+  a round between the worlds. The typings know the new kind. Nothing else changes: every cockpit's art, dash and
+  numbers are the same, and the ship packs are the same bytes.
+
 ## 0.4.2 (2026-12-23)
 
 - **A carrier's bridge**: HSC-07, the 275 m drop carrier of Hardstep, has a cockpit: `bundle/ships/kestrel.mjs`, added
