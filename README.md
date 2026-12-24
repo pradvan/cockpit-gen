@@ -111,19 +111,19 @@ The whole run, from the blank page to the engine, is a [video](https://youtu.be/
 
 ## In my games
 
-This is the engine behind the cockpits in my [MultiPirates](https://multipirates.com/?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) games. Here it is in Canopy Down, a cockpit dogfight still in closed beta: the same glass, fires, blowouts and ship's end you get from this repo, with the game drawing its own world behind the glass.
+This is the engine behind the cockpits in my [MultiPirates](https://multipirates.com/?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) games. Here it is in [MultiPirates](https://multipirates.com/canopy-down?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme), the free game you travel the universe in, from the pilot's seat: the same glass, fires, blowouts and ship's end you get from this repo, with the game drawing its own world behind the glass.
 
 | | | |
 |---|---|---|
 | [![Making progress on my pixel chaos engine](docs/video/chaos-engine.jpg)](https://youtu.be/xzgldsycZOQ) | [![Glass blowouts](docs/video/blowouts.jpg)](https://youtu.be/0D6kLAgERrs) | [![Rapid unscheduled disassembly](docs/video/deaths.jpg)](https://youtu.be/bB0wBfx56lo) |
 | The chaos engine | Glass blowouts | Rapid unscheduled disassembly |
 
-Five seconds in each: Canopy Down, Hardstep (a mech arena), and the space car coming apart.
+Five seconds in each: MultiPirates the game, Hardstep (a mech arena), and the space car coming apart.
 
 | | | |
 |---|---|---|
-| ![Canopy Down: chasing a ship down from the cockpit](docs/clip-canopy-down.gif) | ![Hardstep: a mech cockpit, the glass cracked, under laser fire](docs/clip-hardstep.gif) | ![The retro space car cockpit coming apart](docs/clip-space-car.gif) |
-| Canopy Down | Hardstep | The space car |
+| ![MultiPirates: chasing a ship down from the cockpit](docs/clip-canopy-down.gif) | ![Hardstep: a mech cockpit, the glass cracked, under laser fire](docs/clip-hardstep.gif) | ![The retro space car cockpit coming apart](docs/clip-space-car.gif) |
+| MultiPirates | Hardstep | The space car |
 
 ## Why this exists
 
