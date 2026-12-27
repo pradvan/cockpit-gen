@@ -25,7 +25,9 @@ export type DashSlot = { id: string; mod: string | null; kind: string; x: number
  */
 export interface CustomShipPack { id: string; data: ShipPack["data"]; art: { wide: { on: string; off: string; /** What she shows of herself through her glass (720x300), drawn under the glass marks. */ out?: string } };
   ship: { name: string; ink: string; trim?: "civilian" | "utility" | "military" | "luxury"; type?: string; after?: string; [k: string]: unknown };
-  paint: { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face?: string }; kit: DashSlot[]; look?: Record<string, unknown> }
+  paint: { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face?: string }; kit: DashSlot[]; look?: Record<string, unknown>;
+  /** Her cabin for the layout "wrap": its own windows (data, art, as above) and a dash for each shape of view (the widest `from` that fits is used). None: she is always in the box. */
+  wrapped?: { data: ShipPack["data"]; art: CustomShipPack["art"]; kit: { from: number; kit: DashSlot[] }[] } }
 export type CockpitSize = "car" | "light" | "medium" | "heavy" | "capital";
 /** The cockpit sizes, smallest first: the ship lengths each covers in metres (from <= length < to) and the sort of room it is. */
 export const COCKPIT_SIZES: Record<CockpitSize, { name: string; room: "cabin" | "canopy" | "cockpit" | "flight deck" | "bridge"; from: number; to: number }>;

@@ -6,9 +6,9 @@
 // indexed through at() / xOf() / yOf(); the canvas carries a base translate of OX so drawing calls take box x as they are.
 import { W, H, mulberry, BAYER, clamp01, hyp, snapWidth, viewOf, MAX_W } from "./util.js";
 import { MODULES, CONDITIONS, WEAPONS, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD, KIT_STYLE } from "./data.js";
-import { SHIP_DATA, ART } from "./assets.js";
+import { SHIP_DATA } from "./assets.js";
 import { createKit } from "./kit.js";
-import { wrapOf, dashFor } from "./wrap.js";
+import { wrapOf, dashFor, cabinOf } from "./wrap.js";
 import { createExtras } from "./extras.js";
 import { createAnnihilation } from "./annihilate.js";
 import { createBlasts } from "./blast.js";
@@ -150,7 +150,7 @@ export function createCockpit(o = {}) {
   const middle = (img) => { const c = env.createCanvas(W, H), x = c.getContext("2d"); x.drawImage(img, (img.width - W) / 2, 0, W, H, 0, 0, W, H); return c; };
   function loadShip(k) {
     if (!own(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
-    const was = ck; ck = k; wrapped = wrapFor(k); const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
+    const was = ck; ck = k; wrapped = wrapFor(k); const cabin = cabinOf(k, wrapped), d = cabin.data, given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
     pane = new Int8Array(VW * H);
     if (wide) { // the wide map cut to the view; the panes in view numbered in order, so the box's keep theirs
       const full = wideMap(d); viewIds = idsAt(d, VW, SHUTTERS); const to = new Int8Array(128).fill(-1); viewIds.forEach((q, p) => (to[q] = p));
@@ -171,7 +171,7 @@ export function createCockpit(o = {}) {
     for (const j of frameList) { din[j] = 0; q.push(j); }
     for (let h = 0; h < q.length; h++) { const j = q[h], x = xOf(j), y = yOf(j), nd = din[j] + 1; if (nd > 40) continue;
       for (const k2 of [x > X0 ? j - 1 : -1, x < X1 - 1 ? j + 1 : -1, y > 0 ? j - VW : -1, y < H - 1 ? j + VW : -1]) if (k2 >= 0 && din[k2] > nd) { din[k2] = nd; q.push(k2); } }
-    const A = given || ART[k], crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null; // crop: a ship that comes as her wide art alone, the box its middle
+    const A = given || cabin.art, crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null; // crop: a ship that comes as her wide art alone, the box its middle
     frontOn = frontOff = carArt = null; // carArt: the car's live parts (frames and lid), drawn by the kit
     if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; carArt = front.live ? { live: front.live, lid: front.lid } : null; } ready = Promise.resolve(); }
     else { setArt(null, null); const im = (u) => (u ? env.loadImage(u) : null);
@@ -1463,7 +1463,7 @@ export function createCockpit(o = {}) {
     const inst = {}; for (const [k, v] of KEEP) inst[k] = v; for (const i of INST) inst[instKey(i)] = instSave(i);
     for (const k of Object.keys(inst)) { if (!inst[k].dmg) delete inst[k]; else { const { fx, ...seeds } = inst[k]; inst[k] = seeds; } } // only damage, and as seeds: the pixels come back from them
     return {
-      v: SAVE_VERSION, width: VW, ...(SHUTTERS && { shut: true }), ...(wrapped && { layout: "wrap" }), ...(SHIP_DATA[ck].cabin && { cabin: SHIP_DATA[ck].cabin }), ship: ck, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
+      v: SAVE_VERSION, width: VW, ...(SHUTTERS && { shut: true }), ...(wrapped && { layout: "wrap" }), ...(cabinOf(ck, wrapped).data.cabin && { cabin: cabinOf(ck, wrapped).data.cabin }), ship: ck, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
       hull: S.hull, air: S.air, smoke: S.smoke, hits: S.hits, crazed: [...S.crazed], blown: [...S.blown], damaged: S.damaged, vent: S.vent,
       ...(S.failing.length && { failing: S.failing.map(({ p, x, y, seed, t }) => ({ p, x, y, seed, t })) }), // the cracks come back from the seed
       marks: S.marks.map(({ type, x, y, p, seed, onFrame, a, v }) => ({ type, x, y, p, seed, onFrame: !!onFrame, ...(a != null && { a }), ...(v != null && { v }) })), // wires, glow and smoke come back from the seed
@@ -1526,9 +1526,9 @@ export function createCockpit(o = {}) {
     const sw = d.v === 1 ? W : snapWidth(d.width); // a save from another width: what is off this view is dropped, new wings start clean
     FITTED = new Set(d.fitted);
     const p = loadShip(d.ship); // a fresh cockpit for that ship, then the damage on top
-    if (d.wrap !== !!wrapped || d.cabin !== (SHIP_DATA[d.ship].cabin || 0)) d = otherLayout(d); // her windows were others when it was saved, or her instruments stood elsewhere
+    if (d.wrap !== !!wrapped || d.cabin !== (cabinOf(d.ship, wrapped).data.cabin || 0)) d = otherLayout(d); // her windows were others when it was saved, or her instruments stood elsewhere
     // a pane's number in the save's view, to its number in this one (-1: not in this view, or not a pane at all)
-    const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(SHIP_DATA[d.ship], sw, d.shut), mp = (q) => { const r = from ? (from[q] == null ? -1 : viewIds.indexOf(from[q])) : q; return okPane(r) ? r : -1; };
+    const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(cabinOf(d.ship, wrapped).data, sw, d.shut), mp = (q) => { const r = from ? (from[q] == null ? -1 : viewIds.indexOf(from[q])) : q; return okPane(r) ? r : -1; };
     const seen = (x) => sw === VW || (x >= X0 && x < X1), ps = (a) => [...new Set(a.map(mp).filter((q) => q >= 0))];
     const hits = {}; for (const [q, v] of Object.entries(d.hits)) if (mp(+q) >= 0) hits[mp(+q)] = v;
     const blown = ps(d.blown);

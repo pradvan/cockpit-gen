@@ -3,6 +3,7 @@
 // here in the kit (data.js). addShip(pack) makes her a ship createCockpit() knows; a side other than her maker repaints
 // the same cockpit in its own colours.
 import { SHIP_DATA, ART } from "./assets.js";
+import { addWrapped } from "./wrap.js";
 import { SHIPS, FLEET, KIT, KIT_STYLE, PHOS, fleetStyle, customStyle, phosOf } from "./data.js";
 import { SHIP_TYPES, cabinPaint, paintId, factionId } from "./universe.mjs";
 
@@ -43,7 +44,8 @@ export function addShip(pack, o = {}) {
 }
 /**
  * A cockpit that is not on the list, from a pack that says what she is: { id, data, art, ship: { name, ink, trim, ... },
- * paint: { hull, frame, steel, accent, face? }, kit: her dash (DASH), look?: as a type's }. She has the one paint.
+ * paint: { hull, frame, steel, accent, face? }, kit: her dash (DASH), look?: as a type's }. She has the one paint. wrapped:
+ * { data, art, kit: [{ from, kit }] } is her cabin for the layout "wrap": without it she is always in the box.
  */
 const CUSTOM = new Map(); // the host's own cockpits: id -> the art they came with
 function addCustom(pack, o) {
@@ -55,6 +57,9 @@ function addCustom(pack, o) {
   for (const k of ["hull", "frame", "steel"]) if (!Array.isArray(pack.paint[k]) || pack.paint[k].length !== 7) throw new Error("cockpit-gen: " + id + "'s paint needs seven " + k + " colours");
   if (!Array.isArray(pack.paint.accent) || pack.paint.accent.length !== 3) throw new Error("cockpit-gen: " + id + "'s paint needs three accent colours");
   if (own(SHIP_DATA, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
+  const w = pack.wrapped;
+  if (w != null && (!w.data || !w.data.wide || !w.art || !w.art.wide || !Array.isArray(w.kit) || !w.kit.length || w.kit.some((d) => !d || !(d.from >= 0) || !Array.isArray(d.kit)))) throw new Error("cockpit-gen: " + id + "'s wrapped cabin needs data, art and kit: [{ from, kit }]");
+  if (w) addWrapped(id, w);
   CUSTOM.set(id, pack.art); SHIP_DATA[id] = pack.data; ART[id] = pack.art; KIT[id] = pack.kit; PHOS[id] = phosOf(s.ink);
   SHIPS[id] = { craft: "ship", type: String(s.name).toUpperCase(), trim: "utility", hull: null, len: null, family: null, glass: null, door: null, maker: null, ...s };
   KIT_STYLE[id] = customStyle(pack.paint, SHIPS[id].trim, id, pack.look);

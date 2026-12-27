@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas, ImageData, loadImage } from "canvas";
-import { createCockpit, addShip, cockpitSize, COCKPIT_SIZES, SHIPS, FLEET_IDS, MODULES, COCKPIT_CUTS } from "../src/index.js";
+import { createCockpit, addShip, cockpitSize, COCKPIT_SIZES, SHIPS, FLEET_IDS, MODULES, COCKPIT_CUTS, DASH } from "../src/index.js";
 import { WRAP_DASH } from "../src/wrap-dash.js";
 import { SHIP_DATA } from "../src/assets.js";
 import kestrel from "../src/capitals/kestrel.js";
@@ -125,4 +125,19 @@ test("cockpit sizes: every ship has one, the big ships a bridge, the rest by the
   assert.equal(cockpitSize("tug@police"), "light"); assert.equal(cockpitSize(20), "medium"); assert.equal(cockpitSize(19.9), "light"); assert.equal(cockpitSize(275), "capital");
   for (const bad of ["nothing", null, undefined, 0, -3, NaN, "constructor"]) assert.equal(cockpitSize(bad), null, String(bad));
   assert.ok(MODULES.length);
+});
+
+// last: her ships are on the list from here on
+test("a cockpit of the host's own can bring a wrapped cabin: its windows, art and dashes in that layout, the box's as ever", async () => {
+  const tug = fleet.find((p) => p.id === "tug"), cut = fleet.find((p) => p.id === "cutter"), paint = { hull: Array(7).fill("#445566"), frame: Array(7).fill("#667788"), steel: Array(7).fill("#8899aa"), accent: Array(3).fill("#ffaa20") };
+  const D = DASH, dash = (x) => [{ ...D.console(238, 228, 62), x: 86 }, { ...D.throttle(228, 22, 70), x }, { ...D.radar(218, 64), x: 160 }];
+  const pack = { id: "rig2", data: tug.data, art: tug.art, ship: { name: "Rig Two", ink: "#40e0a0" }, paint, kit: dash(240) };
+  assert.throws(() => addShip({ ...pack, id: "rig3", wrapped: { data: cut.data } }), /wrapped cabin needs/);
+  assert.equal(addShip({ ...pack, id: "rig3" }), "rig3"); const plain = await make({ ship: "rig3", layout: "wrap", width: 536 }); assert.equal(plain.layout, "box", "without one she stays in the box");
+  assert.equal(addShip({ ...pack, wrapped: { data: cut.data, art: cut.art, kit: [{ from: 400, kit: dash(-40) }, { from: 620, kit: dash(-120) }] } }), "rig2");
+  const at = (c) => c.controls().find((s) => s.id === "throttle").x, box = await make({ ship: "rig2" }), wide = await make({ ship: "rig2", layout: "wrap", width: 536 }), ultra = await make({ ship: "rig2", layout: "wrap", width: 720 });
+  assert.deepEqual([box.layout, wide.layout, ultra.layout], ["box", "wrap", "wrap"]); assert.deepEqual([at(box), at(wide), at(ultra)], [242, -38, -118]);
+  const like = await make({ ship: "rig3" }); assert.deepEqual(shot(steps(box, 30)), shot(steps(like, 30)), "the box is the cabin she has without it");
+  const glass = (c) => { let n = 0; for (let x = c.box ? -c.box.x : 0; x < 400; x += 4) for (let y = 0; y < 200; y += 4) n += c.at(x, y) === "glass" ? 1 : 0; return n; }; assert.notEqual(glass(wide), glass(await make({ ship: "rig3", width: 536 })), "other windows");
+  wide.hit(150, 100, 1); const s = wide.save(); assert.equal(s.layout, "wrap"); assert.equal(s.ship, "rig2"); await ultra.load(s); assert.equal(ultra.ship, "rig2"); await box.load(s); assert.equal(box.layout, "box"); assert.equal(at(box), 242);
 });

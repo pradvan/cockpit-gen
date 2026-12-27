@@ -3,6 +3,16 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.5.1 (2026-12-27)
+
+Nothing changes for a game that does not ask for it: every picture, call and pack is as it was in 0.5.0.
+
+- **A cockpit of your own can wrap.** A custom pack for `addShip()` may bring `wrapped: { data, art, kit: [{ from, kit }] }`:
+  her windows seen from the seat, their art, and a dash for each shape of view. `layout: "wrap"` then shows them, and
+  `layout: "box"` still shows the cabin she always had. A pack without it stays in the box, as before.
+- **The window builders are let out** (`wraps.cjs`: `windows`, `grid`, `span`, `neg`, `mask`), so a game can cut its own
+  wrapped cabins and paint them with `shell.cjs`.
+
 ## 0.5.0 (2026-12-26)
 
 The cockpits look different after this one. The calls are the same: nothing is removed and nothing is renamed.

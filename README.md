@@ -294,7 +294,10 @@ const cockpit = createCockpit({ ship: rig });
 stand them side by side and `one()` to place one. She has every instrument a ship has, each where you put it; keep
 the ones overhead on her frame, a corner over her glass at most. She is damaged, repaired, saved and ended like any other ship. She
 has the one paint: `addShip(pack, { side })` is for the list's types. A bridge's parts are there too: `D.decks(y)`,
-`D.comms(y)`, `D.plot(y, w, h)` and `look.throttle: "drives"`. And `art.wide.out`, if you give one, is a third picture
+`D.comms(y)`, `D.plot(y, w, h)` and `look.throttle: "drives"`. For `layout: "wrap"` she can bring a second cabin,
+`wrapped: { data, art, kit: [{ from: 400, kit }, { from: 620, kit }] }`: windows seen from the seat (cut them with
+`wraps.cjs`'s `windows()` and `grid()`, paint them with `shell.cjs`) and a dash for each shape of view, where a part may
+stand at x < 0 or x >= 400 and take a `slope` toward the seat. And `art.wide.out`, if you give one, is a third picture
 (720x300) of what she shows of herself through her glass.
 
 ### The space car
@@ -383,7 +386,7 @@ HSC-07, have a bridge: a wall of glass with stations under the windows.
 import { createCockpit, viewWidth } from "./cockpit.mjs";
 
 const cockpit = createCockpit({ ship: "cockpit6", layout: "wrap", width: viewWidth(innerWidth, innerHeight) });
-cockpit.layout; // "wrap", or "box" for the car and for a cockpit of your own
+cockpit.layout; // "wrap", or "box" for the car and for a cockpit of your own that brings no `wrapped` cabin
 ```
 
 - **Instruments may stand in the wings**, so read their places from `controls()`, `instruments()` and `screenRects()` for

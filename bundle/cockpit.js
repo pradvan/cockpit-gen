@@ -2859,7 +2859,13 @@ var CockpitGen = (() => {
   };
 
   // src/wrap.js
+  var OWN = /* @__PURE__ */ new Map();
+  var addWrapped = (id, w) => {
+    OWN.set(id, w);
+  };
+  var cabinOf = (k, wrapped) => wrapped && OWN.get(k) || { data: SHIP_DATA[k], art: ART[k] };
   var wrapOf = (k) => {
+    if (OWN.has(k)) return OWN.get(k).kit;
     const id = k.split("@")[0];
     return Object.prototype.hasOwnProperty.call(WRAP_DASH, id) && SHIP_DATA[k] && SHIP_DATA[k].cabin && WRAP_DASH[id] || null;
   };
@@ -4962,7 +4968,7 @@ var CockpitGen = (() => {
       const was = ck;
       ck = k;
       wrapped = wrapFor(k);
-      const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
+      const cabin = cabinOf(k, wrapped), d = cabin.data, given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
       pane = new Int8Array(VW * H);
       if (wide) {
         const full = wideMap(d);
@@ -5020,7 +5026,7 @@ var CockpitGen = (() => {
           q.push(k2);
         }
       }
-      const A = given || ART[k], crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null;
+      const A = given || cabin.art, crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null;
       frontOn = frontOff = carArt = null;
       if (given) {
         setArt(src.on, src.off, src.out);
@@ -7671,7 +7677,7 @@ var CockpitGen = (() => {
         width: VW,
         ...SHUTTERS && { shut: true },
         ...wrapped && { layout: "wrap" },
-        ...SHIP_DATA[ck].cabin && { cabin: SHIP_DATA[ck].cabin },
+        ...cabinOf(ck, wrapped).data.cabin && { cabin: cabinOf(ck, wrapped).data.cabin },
         ship: ck,
         fitted: [...FITTED],
         frame,
@@ -7836,8 +7842,8 @@ var CockpitGen = (() => {
       const sw = d.v === 1 ? W : snapWidth(d.width);
       FITTED = new Set(d.fitted);
       const p = loadShip(d.ship);
-      if (d.wrap !== !!wrapped || d.cabin !== (SHIP_DATA[d.ship].cabin || 0)) d = otherLayout(d);
-      const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(SHIP_DATA[d.ship], sw, d.shut), mp = (q) => {
+      if (d.wrap !== !!wrapped || d.cabin !== (cabinOf(d.ship, wrapped).data.cabin || 0)) d = otherLayout(d);
+      const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(cabinOf(d.ship, wrapped).data, sw, d.shut), mp = (q) => {
         const r = from ? from[q] == null ? -1 : viewIds.indexOf(from[q]) : q;
         return okPane(r) ? r : -1;
       };
@@ -8348,6 +8354,9 @@ var CockpitGen = (() => {
     for (const k of ["hull", "frame", "steel"]) if (!Array.isArray(pack.paint[k]) || pack.paint[k].length !== 7) throw new Error("cockpit-gen: " + id + "'s paint needs seven " + k + " colours");
     if (!Array.isArray(pack.paint.accent) || pack.paint.accent.length !== 3) throw new Error("cockpit-gen: " + id + "'s paint needs three accent colours");
     if (own3(SHIP_DATA, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
+    const w = pack.wrapped;
+    if (w != null && (!w.data || !w.data.wide || !w.art || !w.art.wide || !Array.isArray(w.kit) || !w.kit.length || w.kit.some((d) => !d || !(d.from >= 0) || !Array.isArray(d.kit)))) throw new Error("cockpit-gen: " + id + "'s wrapped cabin needs data, art and kit: [{ from, kit }]");
+    if (w) addWrapped(id, w);
     CUSTOM.set(id, pack.art);
     SHIP_DATA[id] = pack.data;
     ART[id] = pack.art;
