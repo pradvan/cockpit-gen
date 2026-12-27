@@ -6,7 +6,7 @@ import { DASH as D } from "./data.js";
 /**
  * ship: what SHIPS says of her. paint: her cabin's ramps, dark to light (hull, frame and steel seven each, three for
  * the hazard stripes, the dial face). look: her fittings. kit: her dash. cut: [frame px round her glass, round the
- * rest, how round her cabin is]. seed: her art's own. deck: what she sees of herself through her glass (capital.cjs).
+ * rest, how round her cabin is]. seed: her art's own.
  */
 export const CAPITALS = {
   // HSC-07, the drop carrier of Hardstep, 275 m: her bridge is a glass box at the top of the island on her starboard

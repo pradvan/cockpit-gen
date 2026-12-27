@@ -1,6 +1,6 @@
 {
   "name": "cockpit-gen",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "description": "A pixel art procedural generator for spaceship cockpits that take damage as you are hit: cracking glass, fire, smoke, broken instruments, a switch-and-screen console and a repair rig. Hand-crafted pixel by pixel. One file, no dependencies.",
   "keywords": ["procedural-generation", 
     "pixel-art",
@@ -38,6 +38,11 @@
       "import": "./bundle/fleet.mjs",
       "default": "./bundle/fleet.mjs"
     },
+    "./wraps/*": {
+      "types": "./bundle/wraps/*.d.mts",
+      "import": "./bundle/wraps/*.mjs",
+      "default": "./bundle/wraps/*.mjs"
+    },
     "./ships/*": {
       "types": "./bundle/ships/*.d.mts",
       "import": "./bundle/ships/*.mjs",
@@ -51,12 +56,12 @@
     "README.md"
   ],
   "scripts": {
-    "build": "python fleet.py && python prep.py out && node cockpits.cjs out && node car.cjs out && node capital.cjs out && python pack.py out && npm run embed && python cuts.py && npm run bundle",
+    "build": "python fleet.py && python prep.py out && node cockpits.cjs out && node car.cjs out && node capital.cjs out && node wraps.cjs --masks && python prep.py --wraps out && node wraps.cjs out && python pack.py out && npm run embed && python cuts.py && npm run bundle",
     "embed": "node scripts/embed.mjs",
     "bundle": "node scripts/bundle.mjs",
     "test": "npm run test:unit && npm run test:perf",
     "showcase": "node scripts/showcase.mjs && node scripts/film.mjs",
-    "test:unit": "npm run bundle && node --test test/readme.test.mjs test/art.test.mjs test/engine.test.mjs test/game-api.test.mjs test/kit.test.mjs test/fleet.test.mjs test/extras.test.mjs test/port.test.mjs test/variety.test.mjs test/blowout.test.mjs test/annihilate.test.mjs test/hitblasts.test.mjs test/picture.test.mjs test/universe.test.mjs test/car.test.mjs test/car-cockpit.test.mjs test/wide.test.mjs test/hardening.test.mjs test/followups.test.mjs test/capital.test.mjs",
+    "test:unit": "npm run bundle && node --test test/readme.test.mjs test/art.test.mjs test/engine.test.mjs test/game-api.test.mjs test/kit.test.mjs test/fleet.test.mjs test/extras.test.mjs test/port.test.mjs test/variety.test.mjs test/blowout.test.mjs test/annihilate.test.mjs test/hitblasts.test.mjs test/picture.test.mjs test/universe.test.mjs test/car.test.mjs test/car-cockpit.test.mjs test/wide.test.mjs test/hardening.test.mjs test/followups.test.mjs test/capital.test.mjs test/wrap.test.mjs",
     "test:perf": "node --test test/perf.test.mjs"
   },
   "devDependencies": {

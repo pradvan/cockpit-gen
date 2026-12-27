@@ -3,6 +3,26 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.5.0 (2026-12-26)
+
+- **A cockpit that wraps round you**: `createCockpit({ layout: "wrap" })`. Seen from the seat, the windows turn away to the
+  sides, the frames thicken as they come near, and the instruments stand across the whole view, the outer ones turned toward
+  you. Each shape of screen has a dash laid out for it. All four cockpit ships, the fifteen types and HSC-07
+  have one, each a pack for the new `addWrap()`: `bundle/wraps/<ship>.mjs` (`bundle/wraps.js` has them all for a plain
+  script, `window.CockpitGenWraps`). A ship whose pack was not added comes as she always has; `cockpit.layout` says which.
+- **Seven big ships have a bridge** in it: FF-37, the destroyer, the tanker, the bulker, the frigate, the cruiser and HSC-07.
+  A hall of glass with stations and seats under the windows, each her own shape.
+- **Cockpit sizes**: `cockpitSize("tug")` is `"light"`. Five of them: `car`, `light` (under 20 m),
+  `medium` (under 30 m), `heavy` (under 100 m), `capital`; the big types are
+  `capital` whatever their length. `COCKPIT_SIZES` has their limits and the sort of room each is.
+- **HSC-07's glass is clear**: her pack no longer paints her roof deck and turrets outside her windows. What is out there is
+  the game's to draw. (A pack of your own may still carry `art.wide.out`.)
+- **The glass from outside matches the new windows**: `CUTS` is cut from the wrapped cockpits now, and `COCKPIT_CUTS` has the
+  same for the four cockpit ships and the carrier. Take ship-gen 0.10.0 with this one: it draws them.
+- **Nothing else you have changes.** Without `layout: "wrap"` every other picture, number, control and save is as it was. In a wrapped
+  cockpit instruments and controls may sit in the wings (x < 0, x >= 400), and a turned screen's `screenRects()` entry has a
+  `slope`. A save goes from one layout to the other: each instrument's damage comes along, marks on the glass do not.
+
 ## 0.4.3 (2026-12-24)
 
 - **The shared list at version 18: doors between places and the carrier's round.** `src/universe.mjs` is the new

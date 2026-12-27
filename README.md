@@ -43,13 +43,13 @@ No two share a dash. Each has what her kind is steered with (a wheel, a yoke, a 
 
 ![One cockpit flown by four sides: the freighter and the tug, each repainted](docs/sides.png)
 
-**The same windows from outside.** `CUTS` is each type's glass as seen from outside, cut from the very window shapes the cockpit is painted from, so a ship drawn by [ship-gen](https://github.com/pradvan/ship-gen) shows the canopy you sit in.
+**The same windows from outside.** `CUTS` is each type's glass as seen from outside, and `COCKPIT_CUTS` the same for the four cockpit ships and the carrier, cut from the very window shapes the wrapped cockpit is painted from (`layout: "wrap"`), so a ship drawn by [ship-gen](https://github.com/pradvan/ship-gen) shows the canopy you sit in.
 
 ## A carrier's bridge
 
-Not every cockpit is a canopy. HSC-07 is the 275 m drop carrier of Hardstep (a mech arena), too big to be a ship type, and what she has is a bridge: a glass box at the top of the island on her starboard roof, out over her side. Seven tall lights between heavy posts, navy-grey steel, amber ink. Through the port lights she sees herself: her roof deck running out to the bow and the forward main turrets on it; to starboard there is nothing but the drop.
+Not every cockpit is a canopy. HSC-07 is the 275 m drop carrier of Hardstep (a mech arena), too big to be a ship type, and what she has is a bridge: a glass box at the top of the island on her starboard roof, out over her side. Seven tall lights between heavy posts, navy-grey steel, amber ink. Her glass is clear all round: what is out there, her own hull with it, is the game's to draw.
 
-![HSC-07's bridge, in the box and wide: her deck and her forward turrets through the port lights](docs/kestrel.png)
+![HSC-07's bridge, in the box and wide](docs/kestrel.png)
 
 Her dash is a bridge's. The helm and the plot table stand in the middle with the scope set in the table, the engine telegraph has a board of her four drives beside it, the comms set is at the left hand, and overhead the caution panel is a damage control board with her four decks down its side, a lamp for each.
 
@@ -251,11 +251,9 @@ await bridge.ready;
 bridge.setReadings({ lamps: { deck2: 2, comms: 1 }, drives: [1, 0.6, 0.6, 0] });   // her hangar deck in trouble, the outrigger drive out
 ```
 
-She has every control and screen a ship has, by the same ids. Three things are her own: the lamps `deck0` to `deck3`
+She has every control and screen a ship has, by the same ids. Two things are her own: the lamps `deck0` to `deck3`
 on the damage control board (bridge, crew, hangar and supply deck: 1 green, 2 amber, 0 dark) and `comms` on the comms
-set; `drives`, how hard each of her four drives is run (left out, each follows the engine); and her own deck, seen
-through her glass in front of your world (the pack's `art.wide.out`: a game that draws her hull itself leaves it out
-of the pack it hands over).
+set; and `drives`, how hard each of her four drives is run (left out, each follows the engine).
 
 ### A cockpit of your own
 
@@ -368,6 +366,44 @@ if (w !== cockpit.width) { const s = cockpit.save(); cockpit = createCockpit({ s
 - **A world that is dear to draw wide:** `wings: "shut"` closes armour shutters over every pane outside the box, so the
   game draws its world no wider than 4:3 and the wings are wall.
 - **Upright phones** and screens narrower than 4:3 get the 4:3 box, as before.
+
+### Wrapped round you
+
+By default a wide cockpit is the 4:3 console with wings beside it. `layout: "wrap"` is the other way to see it: the cabin
+closes round the seat and the instruments stand across the whole view, the outer ones turned toward you.
+
+![Ten of them at 16:9: small ships, then the big ones with a bridge](docs/wrapped.png)
+
+Every ship has one, painted as one structure: a thin frame between each two panes, put together
+each ship's own way (rivets, hex bolts, flush screws or a plain weld), and ribs that run on over your head. The small ships close in round one seat. The big ones, FF-37, the destroyer, the
+tanker, the bulker, the frigate, the cruiser and HSC-07, have a bridge: a wall of glass with a station under every window.
+
+```js
+import { createCockpit, addWrap, viewWidth } from "./cockpit.mjs";
+import takoma from "./wraps/cockpit6.mjs"; // a pack a ship, by her key
+
+addWrap(takoma);
+const cockpit = createCockpit({ ship: "cockpit6", layout: "wrap", width: viewWidth(innerWidth, innerHeight) });
+cockpit.layout; // "wrap", or "box" for a ship that has no wrapped cockpit
+```
+
+- **Instruments may stand in the wings**, so read their places from `controls()`, `instruments()` and `screenRects()` for
+  the width you made; do not keep numbers from the box. A turned screen has a `slope`; your painter still draws it upright.
+- **Everything else is the same**: hits, fires, repairs, power, saves and the end of the ship.
+- For a ship type and for HSC-07 add her ship pack too (`addShip`), as for the box. A side's colours (`tug@police`) carry over.
+
+### Cockpit sizes
+
+`cockpitSize(ship)` tells how big a ship's cockpit is; `COCKPIT_SIZES` has the table. It goes by her length, but a big
+working ship or warship is flown from a bridge whatever her length, so she is `capital`.
+
+| Size | Ships | Room | Which |
+|---|---|---|---|
+| `car` | under 7 m | cabin | the space car |
+| `light` | 7 to 20 m | canopy | PC-17, shuttle, courier, tug, fighter, cutter, interceptor |
+| `medium` | 20 to 30 m | cockpit | PG-27, hauler, gunship, freighter, corvette |
+| `heavy` | 30 to 100 m | flight deck | DE-32 |
+| `capital` | 100 m and up, and the big types | bridge | FF-37, destroyer, tanker, bulker, frigate, cruiser, HSC-07 |
 
 ### The instruments
 
@@ -520,9 +556,9 @@ distance field of its window shapes: a fixed palette per ship, ordered (Bayer) d
 outlines, cast shadows, hex bolts or rivets, glare streaks at the angle each pane sits, and past the last windows a
 cabin wall in perspective, worn and patched. The 4:3 art is the middle 400 columns, scaled 4x with nearest neighbour.
 The window shapes are `masks/<ship>_wide.png`, made by `wings.py` from the 4:3 masks; the ship types' are drawn by
-`fleet.py` as polygons, each after a working vehicle, and `cuts.py` lays the same shapes along a hull as her glass
-from outside (`src/cuts.js`). A capital ship's bridge is painted the same way by `capital.cjs`, from what
-`src/capital.js` says she is, with the deck she sees through her glass. The engine paints damage, fire, fluids, instruments and the kit the same way at run
+`fleet.py` as polygons, each after a working vehicle. The wrapped cabins are `wraps.cjs` and `shell.cjs`, and `cuts.py`
+lays their windows (`masks/<ship>_wrap.png`) along a hull as her glass from outside (`src/cuts.js`). A capital ship's bridge is painted the same way by `capital.cjs`, from what
+`src/capital.js` says she is. The engine paints damage, fire, fluids, instruments and the kit the same way at run
 time, and each ship's dash is a table in `src/data.js`: what stands where, and what she is fitted with.
 
 ```

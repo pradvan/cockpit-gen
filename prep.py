@@ -1,6 +1,7 @@
 # Window masks for the cockpit art (see README.md).
 #   python prep.py --extract <dir with old cockpitN_on.png>   one-time: original art -> masks/<ck>_glass.png
 #   python prep.py <outdir>                                    masks/*.png -> <outdir>/masks.json (field for cockpits.cjs)
+#   python prep.py --wraps <outdir>                            masks/*_wrap.png -> <outdir>/wrap/<id>_field.json (wraps.cjs)
 #   python prep.py --mask <wide mask.png> <out.json>           one mask of your own -> its field
 # The masks keep the exact window shapes of the original cockpit PNGs, cropped
 # (cover, centred) at the 400x300 art resolution. White = glass. wings.py grows them to 720x300 (masks/<ship>_wide.png):
@@ -74,4 +75,8 @@ if __name__ == "__main__":
     if sys.argv[1] == "--extract": extract(sys.argv[2])
     elif sys.argv[1] == "--mask":  # any wide mask (720x300, white = glass) -> its field, for cockpits.cjs's use()
         json.dump(one(np.asarray(Image.open(sys.argv[2]).convert("L")) > 127, True), open(sys.argv[3], "w")); print("wrote", sys.argv[3])
+    elif sys.argv[1] == "--wraps":  # the wrapped cockpits' masks (node wraps.cjs --masks) -> their fields
+        found = sorted(f for f in os.listdir(os.path.join(HERE, "masks")) if f.endswith("_wrap.png")); os.makedirs(os.path.join(sys.argv[2], "wrap"), exist_ok=True)
+        for f in found: json.dump(one(np.asarray(Image.open(os.path.join(HERE, "masks", f)).convert("L")) > 127, True), open(os.path.join(sys.argv[2], "wrap", f[:-9] + "_field.json"), "w"))
+        print("wrote", len(found), "wrapped fields")
     else: field(sys.argv[1])

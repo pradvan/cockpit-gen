@@ -50,6 +50,9 @@ function hexBolt(x, y) { // steel hex head, 3x3
 function draw(ship, on) {
   buf = new Array(W * H).fill(null);
   seed = ship.seed; wseed = ship.seed * 53 + 11;
+  const rim = new Uint8Array(W * H); // the lit inner bevels, which catch starlight when the power is out
+  if (ship.shell) ship.shell({ W, H, field, HU, FR, ST, ramp, set, get, hexBolt, LV, rim, ship, dashTop: ship.dashTop && ship.dashTop.map(hex) }); // a cabin of its own (shell.cjs)
+  else {
   // hull: soft vignette and scuffs
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, ramp(HU.slice(1, 6), 0.55 - Math.abs(y - 150) / 520 - Math.abs(x - W / 2) / 900, x, y));
   for (let k = 0; k < 260; k++) { const x = OX + (rnd() * BOX | 0), y = rnd() * H | 0; set(x, y, HU[rnd() < 0.5 ? 4 : 1]); if (rnd() < 0.4) set(x + 1, y, HU[4]); }
@@ -125,7 +128,6 @@ function draw(ship, on) {
   }
   // window frames: gasket, lit inner bevel, seam, face, outer bevel, outline, cast shadow
   const step = (v) => (v > 0.35 ? 2 : v > -0.35 ? 1 : 0);
-  const rim = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const f = field[y * W + x]; if (f.d < 0) continue;
     const R = f.pane.R, d = f.d, lit = -(f.nx * LV[0] + f.ny * LV[1]);
@@ -159,6 +161,7 @@ function draw(ship, on) {
   onWings(() => { for (let k = 0; k < WING_N(260); k++) { const x = wingX(), y = rnd() * H | 0; wear(x, y); }
     if (ship.accent) ship.accent((x) => x < OX || x >= OX + BOX, WING_N(40)); });
   if (ship.decorate) ship.decorate();
+  }
   for (let i = 0; i < buf.length; i++) if (field[i].d < 0) buf[i] = null; // glass stays clear
   // canopy glare that tells how each pane sits: the pane dead ahead is flat on to us (two thin streaks at 45 degrees);
   // the further a pane is round the side, the more it is turned away: its streaks stand up toward the vertical on one
@@ -178,7 +181,7 @@ function draw(ship, on) {
     if (k >= g1 && k < g1 + w1) buf[i] = [255, 255, 255, 22];
     else if (k >= g2 && k < g2 + w2) buf[i] = [255, 255, 255, 14];
   }
-  // dash lip in the foreground: a shelf below the windows with a lit top edge (Wing Commander style)
+  if (!ship.shell) { // dash lip in the foreground: a shelf below the windows with a lit top edge (Wing Commander style)
   const low = new Array(W).fill(0);
   for (let x = 0; x < W; x++) for (let y = H - 1; y >= 0; y--) { const f = field[y * W + x]; if (f.d < f.pane.R + 3) { low[x] = y; break; } }
   const tops = new Array(W).fill(null);
@@ -204,6 +207,7 @@ function draw(ship, on) {
     set(x, t + k, HU[0]); set(x + 1, t + k, ship.dashTop ? hex(ship.dashTop[6]) : FR[6]);
   }
   if (ship.dashBolts) for (let x = (OX + 14) % 24; x < W; x += 24) { const t = tops[x]; if (t != null) hexBolt(x, t + 5); }
+  }
   if (!on) { // powered down: much darker and cooler, but the window rims still catch cold starlight
     for (let i = 0; i < buf.length; i++) {
       const c = buf[i]; if (!c || c.length !== 3) continue;
@@ -391,7 +395,9 @@ function glassMap(m, x0, w) {
   if (ids.some((p, i) => p !== i)) throw new Error("the panes in view are not numbered 0.." + (ids.length - 1) + ": " + ids);
   return { rle: runs.join(","), panes: ids.map((p) => { const q = info.get(p); return { cx: Math.round(q.x / q.n), cy: Math.round(q.y / q.n), area: q.n }; }) };
 }
-module.exports = { draw, use, save, set, rivet, glassMap, cabin, FLEET, WIDE, BOX, OX, H, SCALE };
+/** The frame width of each pane of the field in use: fn(its number). */
+const rims = (fn) => { const seen = new Set(); for (const f of field) if (f.pid >= 0 && !seen.has(f.pane)) { seen.add(f.pane); f.pane.R = fn(f.pid); } };
+module.exports = { SHIPS, seams, rims, draw, use, save, set, rivet, glassMap, cabin, FLEET, WIDE, BOX, OX, H, SCALE };
 if (MAIN) {
 const DATA = {}; // pane map per cockpit for the lab and the engine, run-length coded: the box's, and the wide one's
 const MASKS = JSON.parse(fs.readFileSync(path.join(OUT, "masks.json"), "utf8"));

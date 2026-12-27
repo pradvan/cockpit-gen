@@ -17,7 +17,7 @@ const TICK_LIFE = 240, EDGE = 12, BAR_W = 24;
 
 export function createExtras(K) {
   const X = { recoil: 0, jx: 0, jy: 0, hurt: 0, ticks: [], muz: [0, 0], cut: false, work: [], brackets: false, rig: null, rigSeen: false, mounts: null, rail: null, edgeLvl: -1 };
-  const { VW, X0, X1 } = K.view || { VW: W, X0: 0, X1: W }; // the red edge runs round the whole view, wings and all
+  const { VW, X0, X1, B0 = 0, B1 = W } = K.view || { VW: W, X0: 0, X1: W }; // the red edge runs round the whole view, wings and all
   const edgeImg = K.imageData(VW, H), edgeC = K.canvasOf(VW, H), edgeX = edgeC.getContext("2d");
   const { px, line } = K, R = (c, x, y, w, h) => { K.vx.fillStyle = c; K.vx.fillRect(Math.round(x), Math.round(y), w, h); };
   const pal = () => KIT_STYLE[K.ship()] || KIT_STYLE.cockpit6;
@@ -123,7 +123,7 @@ export function createExtras(K) {
       for (const fi of S.fires) bracket(fi.x, fi.y - 8, 9, X.empty ? "#6a2a24" : "#ff5a48"); // dim when the extinguishers are spent
       for (const i of K.insts()) if (i.dmg && !X.work.some((w) => w.live && w.module === i.mod)) bracket(Math.round(i.cx), Math.round(i.cy), Math.max(8, Math.min(16, (i.rad || 8) + 2)), i.dmg > 1 ? "#ff8a3a" : "#ffd24a");
     }
-    for (const w of X.work) { const p = where(w); if (!p) continue; const x = Math.max(2, Math.min(W - BAR_W - 3, Math.round(p.x) - BAR_W / 2)), y = Math.max(3, Math.min(H - 6, Math.round(p.y - p.rad) - 7));
+    for (const w of X.work) { const p = where(w); if (!p) continue; const x = Math.max(B0 + 2, Math.min(B1 - BAR_W - 3, Math.round(p.x) - BAR_W / 2)), y = Math.max(3, Math.min(H - 6, Math.round(p.y - p.rad) - 7));
       R("#04050b", x - 1, y - 1, BAR_W + 2, 5); R("#2a3040", x, y, BAR_W, 3); R(w.live ? "#7dffa0" : "#3d8a55", x, y, Math.round(BAR_W * Math.max(0, Math.min(1, w.t / (w.need || 1)))), 3);
       if (w.live && (f % 7) < 3) { const cx = Math.round(p.x + Math.sin(f * 0.7) * 4), cy = Math.round(p.y + Math.cos(f * 0.9) * 3), z = 1 + (f % 3); R("#bfe8ff", cx - z, cy, z * 2 + 1, 1); R("#bfe8ff", cx, cy - z, 1, z * 2 + 1); px(cx, cy, "#ffffff"); } }
     drawEdge(S.hull);

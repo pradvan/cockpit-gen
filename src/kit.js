@@ -27,11 +27,15 @@ function offColour(c, rim) {
 // ---------- a 3x5 pixel font for the engraved and printed labels ----------
 const GLYPHS = "A010101111101101B110101110101110C011100100100011D110101101101110E111100110100111F111100110100100G011100101101011H101101111101101I111010010010111J001001001101010K101101110101101L100100100100111M101111111101101N110101101101101O010101101101010P110101110100100Q010101101110011R110101110101101S011100010001110T111010010010010U101101101101111V101101101101010W101101111111101X101101010101101Y101101010010010Z1110010101001110111101101101111101011001001011121100010101001113110001010001110410110111100100151111001100011106011100110101010711100101001001081110101111010119010101011001110-000000111000000.000000000000010:000010000010000/001001010100100%101001010100101+000010111010000>100010001010100";
 const FONT = {}; for (let i = 0; i < GLYPHS.length; i += 16) FONT[GLYPHS[i]] = GLYPHS.slice(i + 1, i + 16);
+// Writing on a turned panel (build's slope): the panel steps down a pixel every few columns, which would cut the letters.
+// So each letter is set against the steps inside it: it moves down whole, with the column it starts on.
+let skew = null; // column -> how far down the panel has stepped there, while a turned part is painted or drawn
 export const textWidth = (s) => (s.length ? s.length * 4 - 1 : 0);
 /** Plot text with a callback per pixel (scale 1 or 2). */
 export function glyphs(s, x, y, put, sc = 1) {
   for (let k = 0; k < s.length; k++) { const g = FONT[s[k].toUpperCase()]; if (!g) continue;
-    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") for (let b = 0; b < sc; b++) for (let a = 0; a < sc; a++) put(x + (k * 4 + i) * sc + a, y + j * sc + b); }
+    const x0 = x + k * 4 * sc, down = skew ? skew(x0) : 0;
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") for (let b = 0; b < sc; b++) for (let a = 0; a < sc; a++) { const X = x0 + i * sc + a; put(X, y + j * sc + b + (skew ? down - skew(X) : 0)); } }
 }
 
 // ---------- signed distance shapes (negative inside), pixel centres at +0.5 ----------
@@ -348,7 +352,7 @@ export function createKit(env, labels = {}, opts = {}) {
     for (let x = s.x + 4; x < s.x + s.w - 4; x++) P.set(x, s.y + 6, st.FR[1]);
     if (st.rivets) for (let x = s.x + 10; x < s.x + s.w - 8; x += 10) rivet(P, x, s.y + 10);
     const foot = st.name === "luxury" ? [0xf6dc90, 0xb08838, 0x5a4018] : st.name === "civilian" ? [0xeef2f6, 0x9aa2ae, 0x3a3f48] : null;
-    if (opts.foot !== false) for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) { const y = 296 + k; // the foot strip (foot: false leaves it off for a game's own keys)
+    if (opts.foot !== false && !s.slope) for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) { const y = 296 + k; // the foot strip (foot: false leaves it off for a game's own keys)
       P.set(x, y, foot ? foot[k] : ((x + y) >> 1) % 2 ? (st.name === "military" ? 0xa02018 : 0xe8b020) : st.H[0]); }
     return null;
   };
@@ -356,6 +360,14 @@ export function createKit(env, labels = {}, opts = {}) {
     slab(P, s.x, s.y, s.w, s.h, R, { r: 3 });
     for (let y = s.y + 8; y < s.y + s.h - 6; y += 4) for (let x = s.x + 6; x < s.x + s.w - 6; x++) { P.set(x, y, R[0]); P.set(x, y + 1, R[5]); }
     bolt(P, s.x + 4, s.y + 4); bolt(P, s.x + s.w - 5, s.y + 4);
+    return null;
+  };
+  B.breakers = (P, s) => { // a breaker panel: rows of small throws, one or two of them tripped
+    const R = st.body, K = st.knobR; slab(P, s.x, s.y, s.w, s.h, R, { r: 3 });
+    for (let j = 0, y = s.y + 6; y + 8 < s.y + s.h - 3; y += 11, j++) { for (let x = s.x + 5; x < s.x + s.w - 5; x++) P.set(x, y + 8, R[1]);
+      for (let i = 0, x = s.x + 6; x + 4 < s.x + s.w - 4; x += 7, i++) { const trip = (i * 5 + j * 3) % 11 === 7;
+        for (let b = 0; b < 7; b++) for (let a = 0; a < 4; a++) P.set(x + a, y + b, a === 0 || b === 0 ? R[0] : 0x08090b);
+        for (let b = 0; b < 3; b++) for (let a = 1; a < 4; a++) P.set(x + a, y + (trip ? 4 : 1) + b, trip ? (b === 0 ? 0xff7058 : 0xa02818) : K[b === 0 ? 6 : b === 1 ? 4 : 2]); } }
     return null;
   };
   B.mfd = (P, s, o) => { // look: the keys in a row under the screen (the first), "tab" small ones in the bezel, "side" a column beside it (flip: on the left)
@@ -653,17 +665,53 @@ export function createKit(env, labels = {}, opts = {}) {
     });
     // the parts of a slot find their instrument (the range knob belongs to the radar's)
     for (const p of o.parts) p.inst = o.inst.find((i) => i.slot === p.slot) || (p.slot === "range" ? o.inst.find((i) => i.slot === "radar") : null);
-    const pics = toCanvases(env, P);
-    // screens: their own canvases at native size, a round mask for the radar, the glare on top
-    const screens = o.glass.map((g) => {
+    const pics = toCanvases(env, P), screens = makeScreens(o);
+    const car = data && data.live ? carLive(data.live, o, screens) : null;
+    built = { k, P, pics, parts: o.parts, ctl: o.ctl, scr: o.scr, screens, n: KIT[k].length, car };
+    return { inst: o.inst, on: pics.on, off: pics.off, sol: P.sol, col: P.col, ctl: o.ctl, scr: o.scr };
+  }
+  /** Screens: their own canvases at native size, a round mask for the radar, the glare on top. */
+  function makeScreens(o) {
+    return o.glass.map((g) => {
       const c = env.createCanvas(g.w, g.h), x = c.getContext("2d"); x.imageSmoothingEnabled = false;
       const inside = g.round ? (a, b) => Math.hypot(a + 0.5 - g.w / 2, b + 0.5 - g.h / 2) <= g.w / 2 : () => true;
       let mask = null; if (g.round) mask = sprite(g.w, g.h, (M) => { for (let b = 0; b < g.h; b++) for (let a = 0; a < g.w; a++) if (inside(a, b)) M.set(a, b, 0xffffff); }, "on").on;
       return { ...g, c, ctx: x, mask, glare: glareSprite(g.w, g.h, g.round ? (a, b) => Math.hypot(a + 0.5 - g.w / 2, b + 0.5 - g.h / 2) <= g.w / 2 - 1 : () => true), inst: o.inst.find((i) => i.scr === g.id), pers: null, img: null };
     });
-    const car = data && data.live ? carLive(data.live, o, screens) : null;
-    built = { k, P, pics, parts: o.parts, ctl: o.ctl, scr: o.scr, screens, n: KIT[k].length, car };
-    return { inst: o.inst, on: pics.on, off: pics.off, sol: P.sol, col: P.col, ctl: o.ctl, scr: o.scr };
+  }
+  /** Build a wrapped cockpit's kit (wrap.js): list, her dash for this view; vw, ox: the view's width and where the box starts in
+   *  it. Every part is painted upright on a sheet of its own (PAD in from its edge), then laid on the view, stepped down column by
+   *  column where it is turned. The pictures and maps cover the whole view; places are given in box x, as everywhere. */
+  const PAD = 8;
+  function buildWrap(k, fitted, glassAt, list, vw, ox) {
+    st = styleOf(k); SPR = sprites();
+    const V = painter(vw, H, null), o = { inst: [], parts: [], ctl: [], scr: [], glass: [] }, groups = [];
+    list.forEach((s, ord) => {
+      const m = s.slope || 0, dx = s.x - PAD, w = s.w + PAD * 2, off = m ? (u) => Math.round(m * (u - PAD - (m < 0 ? s.w - 1 : 0))) : null;
+      const P = painter(w, H + 40, null), q = { ...s, x: PAD }, from = Object.fromEntries(["parts", "ctl", "scr", "glass"].map((a) => [a, o[a].length]));
+      skew = off; let I = null;
+      try { if (s.mod && !fitted.has(s.mod)) { if (s.kind !== "range") blank(P, q); } else I = B[s.kind](P, q, o); } finally { skew = null; }
+      for (let y = 0; y < P.h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (P.col[i] < 0) continue; // onto the view
+        const X = x + dx + ox, Y = y + (off ? off(x) : 0); if (X < 0 || X >= vw || Y < 0 || Y >= H) continue; const j = Y * vw + X;
+        if (P.sol[i] === 8) { if (V.col[j] >= 0) { if (!(V.sol[j] & 8)) { V.col[j] = darker(V.col[j]); V.sol[j] |= 8; } } else if (!glassAt(X - ox, Y)) { V.col[j] = P.col[i]; V.sol[j] = 8; } }
+        else { V.col[j] = P.col[i]; V.sol[j] = P.sol[i]; V.rim[j] = P.rim[i]; } }
+      const down = off || (() => 0), end = (c) => [down(c.x), down(c.x + c.w - 1)];
+      if (I) { const kg = I.kg, cx = I.cx; Object.assign(I, { slot: s.id, mod: s.mod, kit: true, ord, kind: s.kind, cx: cx + dx, cy: I.cy + down(cx), kg: (a, b) => kg(a - dx, b - down(Math.floor(a - dx))) });
+        if (I.x != null) { I.y += down(I.x); I.x += dx; } o.inst.push(I); }
+      for (let p = from.parts; p < o.parts.length; p++) { o.parts[p].ord = ord; o.parts[p].slot = s.id; }
+      for (let p = from.ctl; p < o.ctl.length; p++) { const c = o.ctl[p], [a, b] = end(c), mid = down(Math.round(c.x + c.w / 2)); // a turned control's box holds all of it
+        o.ctl[p] = { ...c, x: c.x + dx, y: c.y + Math.min(a, b), h: Math.min(H - c.y - Math.min(a, b), c.h + Math.abs(a - b)), ...(c.notchY && { notchY: c.notchY.map((y) => y + mid) }), ...(c.cx != null && { cx: c.cx + dx, cy: c.cy + down(Math.round(c.cx)) }) }; }
+      for (let p = from.scr; p < o.scr.length; p++) { const c = o.scr[p]; o.scr[p] = { ...c, x: c.x + dx, y: c.y + down(c.x), ...(m && { slope: m }) }; }
+      groups.push({ dx, off, w, m, y0: Math.max(0, s.y - 16), y1: Math.min(H, s.y + s.h + 8), parts: [from.parts, o.parts.length], glass: [from.glass, o.glass.length] });
+    });
+    for (const p of o.parts) p.inst = o.inst.find((i) => i.slot === p.slot) || (p.slot === "range" ? o.inst.find((i) => i.slot === "radar") : null);
+    const pics = toCanvases(env, V), screens = makeScreens(o);
+    for (const g of groups) { g.parts = o.parts.slice(...g.parts); g.screens = screens.slice(...g.glass); if (!g.off || !(g.parts.length + g.screens.length)) continue;
+      g.flat = env.createCanvas(g.w, H); g.fx = g.flat.getContext("2d"); g.fx.imageSmoothingEnabled = false; // a turned part's moving pieces are drawn upright here, then laid on in strips
+      g.strips = []; for (let x = 0; x < g.w;) { const d = g.off(x); let n = 1; while (x + n < g.w && g.off(x + n) === d) n++; g.strips.push([x, n, d]); x += n; }
+      for (const sc of g.screens) { sc.skew = (u) => g.off(u + sc.x); sc.skewKey = g.m + "/" + g.w + "/" + sc.x + "|"; } }
+    built = { k, P: V, pics, parts: o.parts, ctl: o.ctl, scr: o.scr, screens, n: list.length, car: null, groups };
+    return { inst: o.inst, on: pics.on, off: pics.off, sol: V.sol, col: V.col, ctl: o.ctl, scr: o.scr, view: true };
   }
 
   // ---------- the frame loop: moving parts ----------
@@ -705,18 +753,18 @@ export function createKit(env, labels = {}, opts = {}) {
   }
   // A line of writing on a screen is the same pixels every time it is drawn: each (words, colour, size) is kept as a small
   // picture and laid on with one call. Whole-pixel writing only; anything else is drawn the plain way.
-  const words = new Map(); let keepWords = true;
-  function wordPic(s, c, sc) {
+  const words = new Map(); let keepWords = true, skewKey = "";
+  function wordPic(s, c, sc, at = 0) { // at: the column it starts on, which only matters on a turned screen
     const pts = []; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, whole = true;
-    glyphs(s, 0, 0, (a, b) => { if (a !== (a | 0) || b !== (b | 0)) whole = false; pts.push(a, b); if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; }, sc);
+    glyphs(s, at, 0, (a, b) => { if (a !== (a | 0) || b !== (b | 0)) whole = false; pts.push(a, b); if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; }, sc);
     if (!whole || !pts.length) return null;
     const cv = env.createCanvas(x1 - x0 + 1, y1 - y0 + 1), x = cv.getContext("2d"); x.fillStyle = c; for (let k = 0; k < pts.length; k += 2) x.fillRect(pts[k] - x0, pts[k + 1] - y0, 1, 1);
-    return { cv, x0, y0 };
+    return { cv, x0: x0 - at, y0 };
   }
   const txt = (x2, s, x, y, c, sc = 1) => {
     if (keepWords && x === (x | 0) && y === (y | 0)) {
-      const key = sc + "|" + c + "|" + s; let w = words.get(key);
-      if (w === undefined) { if (words.size > 400) words.clear(); w = wordPic(s, c, sc); words.set(key, w); }
+      const key = (skew ? skewKey + x + "|" : "") + sc + "|" + c + "|" + s; let w = words.get(key);
+      if (w === undefined) { if (words.size > 400) words.clear(); w = wordPic(s, c, sc, skew ? x : 0); words.set(key, w); }
       if (w) { x2.drawImage(w.cv, x + w.x0, y + w.y0); return; }
     }
     x2.fillStyle = c; glyphs(s, x, y, (a, b) => x2.fillRect(a, b, 1, 1), sc);
@@ -735,7 +783,7 @@ export function createKit(env, labels = {}, opts = {}) {
     const x2 = sc.ctx, w = sc.w, h = sc.h, P = C.PHc; x2.fillStyle = P[0]; x2.fillRect(0, 0, w, h);
     txt(x2, "SYSTEMS", 2, 2, P[3]);
     MODULES.filter((m) => m !== "ownship").forEach((m, k) => { const x = 2 + (k % 2) * 34, y = 9 + ((k / 2) | 0) * 7, s = C.modLevel(m);
-      txt(x2, SHORT[m], x, y, s < 0 ? P[1] : P[3]); x2.fillStyle = s < 0 ? P[1] : s === 0 ? "#3cdc64" : s === 1 ? ((C.f >> 4) & 1 ? "#ffb030" : P[1]) : "#ff3a2a"; x2.fillRect(x + 22, y, 8, 5); });
+      txt(x2, SHORT[m], x, y, s < 0 ? P[1] : P[3]); x2.fillStyle = s < 0 ? P[1] : s === 0 ? "#3cdc64" : s === 1 ? ((C.f >> 4) & 1 ? "#ffb030" : P[1]) : "#ff3a2a"; if (!skew) x2.fillRect(x + 22, y, 8, 5); else for (let k = 0; k < 8; k++) x2.fillRect(x + 22 + k, y + skew(x + 22) - skew(x + 22 + k), 1, 5); }); // on a turned screen a lamp moves down whole, as a letter does
   }
   function weaponsPic(sc, C) {
     const x2 = sc.ctx, w = sc.w, h = sc.h, P = C.PHc; x2.fillStyle = P[0]; x2.fillRect(0, 0, w, h);
@@ -855,9 +903,19 @@ export function createKit(env, labels = {}, opts = {}) {
   /** Draw every moving part. C: frame context from the engine. */
   function draw(vx, C) {
     if (!built) return;
-    const dark = C.dark, A = C.A; keepWords = C.keep !== false;
+    keepWords = C.keep !== false;
+    if (!built.groups) { drawParts(vx, C, built.screens, built.parts); return; }
+    for (const g of built.groups) { // a wrapped dash: part by part, the turned ones in strips
+      if (!(g.parts.length + g.screens.length)) continue;
+      if (!g.off) { vx.save(); vx.translate(g.dx, 0); drawParts(vx, C, g.screens, g.parts); vx.restore(); continue; }
+      const h = g.y1 - g.y0; g.fx.clearRect(0, 0, g.w, H); drawParts(g.fx, C, g.screens, g.parts);
+      for (const [x, n, d] of g.strips) vx.drawImage(g.flat, x, g.y0, n, h, x + g.dx, g.y0 + d, n, h);
+    }
+  }
+  function drawParts(vx, C, screens, parts) {
+    const dark = C.dark, A = C.A;
     // screens (repainted at 30 Hz, laid on 1:1)
-    for (const sc of built.screens) {
+    for (const sc of screens) {
       const i = sc.inst, s = i ? C.st(i) : 0; if (!C.pw || s >= 2) continue;
       const ph = phase(C, i ? i.ord : 0); let band = 1, wide = 1;
       if (ph && ph.boot != null) { if (ph.boot < 0) continue; band = clamp01(ph.boot / (ph.len * 0.15)); }
@@ -865,7 +923,7 @@ export function createKit(env, labels = {}, opts = {}) {
       if (C.f % 2 === 0 || !sc.drawn) { sc.drawn = true;
         const x2 = sc.ctx, custom = C.screens[sc.id];
         x2.globalCompositeOperation = "source-over";
-        if (custom) { x2.clearRect(0, 0, sc.w, sc.h); x2.save(); custom(x2, sc.w, sc.h, C.info(sc.id)); x2.restore(); } else (sc.car ? CAR_PICS : PICS)[sc.id](sc, C);
+        if (custom) { x2.clearRect(0, 0, sc.w, sc.h); x2.save(); custom(x2, sc.w, sc.h, C.info(sc.id)); x2.restore(); } else { skew = sc.skew || null; if (skew) skewKey = sc.skewKey; try { (sc.car ? CAR_PICS : PICS)[sc.id](sc, C); } finally { skew = null; } }
         if (s === 1) { // malfunctioning: torn lines and snow, now and then a dropout
           if (C.rnd() < 0.08) { x2.fillStyle = C.PHc[0]; x2.fillRect(0, 0, sc.w, sc.h); }
           const ty = (C.rnd() * sc.h) | 0; x2.fillStyle = C.PHc[4]; x2.fillRect(0, ty, sc.w, 1);
@@ -882,7 +940,7 @@ export function createKit(env, labels = {}, opts = {}) {
       if (sc.glare) vx.drawImage(sc.glare, sc.x, sc.y);
     }
     if (built.car) drawCar(vx, C);
-    for (const p of built.parts) {
+    for (const p of parts) {
       const i = p.inst, s = i ? C.st(i) : 0, live = C.pw && s < 2;
       if (p.k === "toggle") { const v = A[p.key] ?? 0, spr = SPR[p.spr], f = Math.round(clamp01(v) * (spr.n - 1)); blit(vx, spr, f, p.x - spr.ox, p.y - spr.oy, dark); }
       else if (p.k === "guard") { const v = A[p.key] ?? 0, spr = SPR[p.spr], f = Math.round(clamp01(v) * (spr.n - 1)); blit(vx, spr, f, p.x - spr.ox, p.y - spr.oy, dark); }
@@ -935,5 +993,5 @@ export function createKit(env, labels = {}, opts = {}) {
     for (const [lx, ly, c] of p.lamps) { const v = gate(C, p, c === "g" ? 1 : (s === 1 ? 1 : 0)); if (v) vx.drawImage(litLamp(c), lx, ly); }
   }
 
-  return { build, draw, drawTop, drawOut, get built() { return built; }, get style() { return st; } };
+  return { build, buildWrap, draw, drawTop, drawOut, get built() { return built; }, get style() { return st; } };
 }

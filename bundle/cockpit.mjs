@@ -1033,12 +1033,17 @@ function offColour(c, rim) {
 var GLYPHS = "A010101111101101B110101110101110C011100100100011D110101101101110E111100110100111F111100110100100G011100101101011H101101111101101I111010010010111J001001001101010K101101110101101L100100100100111M101111111101101N110101101101101O010101101101010P110101110100100Q010101101110011R110101110101101S011100010001110T111010010010010U101101101101111V101101101101010W101101111111101X101101010101101Y101101010010010Z1110010101001110111101101101111101011001001011121100010101001113110001010001110410110111100100151111001100011106011100110101010711100101001001081110101111010119010101011001110-000000111000000.000000000000010:000010000010000/001001010100100%101001010100101+000010111010000>100010001010100";
 var FONT = {};
 for (let i = 0; i < GLYPHS.length; i += 16) FONT[GLYPHS[i]] = GLYPHS.slice(i + 1, i + 16);
+var skew = null;
 var textWidth = (s) => s.length ? s.length * 4 - 1 : 0;
 function glyphs(s, x, y, put, sc = 1) {
   for (let k = 0; k < s.length; k++) {
     const g = FONT[s[k].toUpperCase()];
     if (!g) continue;
-    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") for (let b = 0; b < sc; b++) for (let a = 0; a < sc; a++) put(x + (k * 4 + i) * sc + a, y + j * sc + b);
+    const x0 = x + k * 4 * sc, down = skew ? skew(x0) : 0;
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") for (let b = 0; b < sc; b++) for (let a = 0; a < sc; a++) {
+      const X = x0 + i * sc + a;
+      put(X, y + j * sc + b + (skew ? down - skew(X) : 0));
+    }
   }
 }
 var sdBox = (x0, y0, w, h, r) => {
@@ -1545,7 +1550,7 @@ function createKit(env, labels = {}, opts = {}) {
     for (let x = s.x + 4; x < s.x + s.w - 4; x++) P.set(x, s.y + 6, st.FR[1]);
     if (st.rivets) for (let x = s.x + 10; x < s.x + s.w - 8; x += 10) rivet(P, x, s.y + 10);
     const foot = st.name === "luxury" ? [16178320, 11569208, 5914648] : st.name === "civilian" ? [15659766, 10134190, 3817288] : null;
-    if (opts.foot !== false) for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) {
+    if (opts.foot !== false && !s.slope) for (let x = s.x + 6; x < s.x + s.w - 6; x++) for (let k = 0; k < 3; k++) {
       const y = 296 + k;
       P.set(x, y, foot ? foot[k] : (x + y >> 1) % 2 ? st.name === "military" ? 10493976 : 15249440 : st.H[0]);
     }
@@ -1560,6 +1565,19 @@ function createKit(env, labels = {}, opts = {}) {
     }
     bolt(P, s.x + 4, s.y + 4);
     bolt(P, s.x + s.w - 5, s.y + 4);
+    return null;
+  };
+  B.breakers = (P, s) => {
+    const R = st.body, K = st.knobR;
+    slab(P, s.x, s.y, s.w, s.h, R, { r: 3 });
+    for (let j = 0, y = s.y + 6; y + 8 < s.y + s.h - 3; y += 11, j++) {
+      for (let x = s.x + 5; x < s.x + s.w - 5; x++) P.set(x, y + 8, R[1]);
+      for (let i = 0, x = s.x + 6; x + 4 < s.x + s.w - 4; x += 7, i++) {
+        const trip = (i * 5 + j * 3) % 11 === 7;
+        for (let b = 0; b < 7; b++) for (let a = 0; a < 4; a++) P.set(x + a, y + b, a === 0 || b === 0 ? R[0] : 526603);
+        for (let b = 0; b < 3; b++) for (let a = 1; a < 4; a++) P.set(x + a, y + (trip ? 4 : 1) + b, trip ? b === 0 ? 16740440 : 10496024 : K[b === 0 ? 6 : b === 1 ? 4 : 2]);
+      }
+    }
     return null;
   };
   B.mfd = (P, s, o) => {
@@ -1987,8 +2005,13 @@ function createKit(env, labels = {}, opts = {}) {
       }
     });
     for (const p of o.parts) p.inst = o.inst.find((i) => i.slot === p.slot) || (p.slot === "range" ? o.inst.find((i) => i.slot === "radar") : null);
-    const pics = toCanvases(env, P);
-    const screens = o.glass.map((g) => {
+    const pics = toCanvases(env, P), screens = makeScreens(o);
+    const car = data && data.live ? carLive(data.live, o, screens) : null;
+    built = { k, P, pics, parts: o.parts, ctl: o.ctl, scr: o.scr, screens, n: KIT[k].length, car };
+    return { inst: o.inst, on: pics.on, off: pics.off, sol: P.sol, col: P.col, ctl: o.ctl, scr: o.scr };
+  }
+  function makeScreens(o) {
+    return o.glass.map((g) => {
       const c = env.createCanvas(g.w, g.h), x = c.getContext("2d");
       x.imageSmoothingEnabled = false;
       const inside = g.round ? (a, b) => Math.hypot(a + 0.5 - g.w / 2, b + 0.5 - g.h / 2) <= g.w / 2 : () => true;
@@ -1998,9 +2021,94 @@ function createKit(env, labels = {}, opts = {}) {
       }, "on").on;
       return { ...g, c, ctx: x, mask, glare: glareSprite(g.w, g.h, g.round ? (a, b) => Math.hypot(a + 0.5 - g.w / 2, b + 0.5 - g.h / 2) <= g.w / 2 - 1 : () => true), inst: o.inst.find((i) => i.scr === g.id), pers: null, img: null };
     });
-    const car = data && data.live ? carLive(data.live, o, screens) : null;
-    built = { k, P, pics, parts: o.parts, ctl: o.ctl, scr: o.scr, screens, n: KIT[k].length, car };
-    return { inst: o.inst, on: pics.on, off: pics.off, sol: P.sol, col: P.col, ctl: o.ctl, scr: o.scr };
+  }
+  const PAD = 8;
+  function buildWrap(k, fitted, glassAt, list, vw, ox) {
+    st = styleOf(k);
+    SPR = sprites();
+    const V = painter(vw, H, null), o = { inst: [], parts: [], ctl: [], scr: [], glass: [] }, groups = [];
+    list.forEach((s, ord) => {
+      const m = s.slope || 0, dx = s.x - PAD, w = s.w + PAD * 2, off = m ? (u) => Math.round(m * (u - PAD - (m < 0 ? s.w - 1 : 0))) : null;
+      const P = painter(w, H + 40, null), q = { ...s, x: PAD }, from = Object.fromEntries(["parts", "ctl", "scr", "glass"].map((a) => [a, o[a].length]));
+      skew = off;
+      let I = null;
+      try {
+        if (s.mod && !fitted.has(s.mod)) {
+          if (s.kind !== "range") blank(P, q);
+        } else I = B[s.kind](P, q, o);
+      } finally {
+        skew = null;
+      }
+      for (let y = 0; y < P.h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (P.col[i] < 0) continue;
+        const X = x + dx + ox, Y = y + (off ? off(x) : 0);
+        if (X < 0 || X >= vw || Y < 0 || Y >= H) continue;
+        const j = Y * vw + X;
+        if (P.sol[i] === 8) {
+          if (V.col[j] >= 0) {
+            if (!(V.sol[j] & 8)) {
+              V.col[j] = darker(V.col[j]);
+              V.sol[j] |= 8;
+            }
+          } else if (!glassAt(X - ox, Y)) {
+            V.col[j] = P.col[i];
+            V.sol[j] = 8;
+          }
+        } else {
+          V.col[j] = P.col[i];
+          V.sol[j] = P.sol[i];
+          V.rim[j] = P.rim[i];
+        }
+      }
+      const down = off || (() => 0), end = (c) => [down(c.x), down(c.x + c.w - 1)];
+      if (I) {
+        const kg = I.kg, cx = I.cx;
+        Object.assign(I, { slot: s.id, mod: s.mod, kit: true, ord, kind: s.kind, cx: cx + dx, cy: I.cy + down(cx), kg: (a, b) => kg(a - dx, b - down(Math.floor(a - dx))) });
+        if (I.x != null) {
+          I.y += down(I.x);
+          I.x += dx;
+        }
+        o.inst.push(I);
+      }
+      for (let p = from.parts; p < o.parts.length; p++) {
+        o.parts[p].ord = ord;
+        o.parts[p].slot = s.id;
+      }
+      for (let p = from.ctl; p < o.ctl.length; p++) {
+        const c = o.ctl[p], [a, b] = end(c), mid = down(Math.round(c.x + c.w / 2));
+        o.ctl[p] = { ...c, x: c.x + dx, y: c.y + Math.min(a, b), h: Math.min(H - c.y - Math.min(a, b), c.h + Math.abs(a - b)), ...c.notchY && { notchY: c.notchY.map((y) => y + mid) }, ...c.cx != null && { cx: c.cx + dx, cy: c.cy + down(Math.round(c.cx)) } };
+      }
+      for (let p = from.scr; p < o.scr.length; p++) {
+        const c = o.scr[p];
+        o.scr[p] = { ...c, x: c.x + dx, y: c.y + down(c.x), ...m && { slope: m } };
+      }
+      groups.push({ dx, off, w, m, y0: Math.max(0, s.y - 16), y1: Math.min(H, s.y + s.h + 8), parts: [from.parts, o.parts.length], glass: [from.glass, o.glass.length] });
+    });
+    for (const p of o.parts) p.inst = o.inst.find((i) => i.slot === p.slot) || (p.slot === "range" ? o.inst.find((i) => i.slot === "radar") : null);
+    const pics = toCanvases(env, V), screens = makeScreens(o);
+    for (const g of groups) {
+      g.parts = o.parts.slice(...g.parts);
+      g.screens = screens.slice(...g.glass);
+      if (!g.off || !(g.parts.length + g.screens.length)) continue;
+      g.flat = env.createCanvas(g.w, H);
+      g.fx = g.flat.getContext("2d");
+      g.fx.imageSmoothingEnabled = false;
+      g.strips = [];
+      for (let x = 0; x < g.w; ) {
+        const d = g.off(x);
+        let n = 1;
+        while (x + n < g.w && g.off(x + n) === d) n++;
+        g.strips.push([x, n, d]);
+        x += n;
+      }
+      for (const sc of g.screens) {
+        sc.skew = (u) => g.off(u + sc.x);
+        sc.skewKey = g.m + "/" + g.w + "/" + sc.x + "|";
+      }
+    }
+    built = { k, P: V, pics, parts: o.parts, ctl: o.ctl, scr: o.scr, screens, n: list.length, car: null, groups };
+    return { inst: o.inst, on: pics.on, off: pics.off, sol: V.sol, col: V.col, ctl: o.ctl, scr: o.scr, view: true };
   }
   function blit(vx, spr, f, x, y, dark2) {
     const img = dark2 ? spr.off : spr.on;
@@ -2100,11 +2208,11 @@ function createKit(env, labels = {}, opts = {}) {
     sc.ctx.putImageData(sc.img, 0, 0);
   }
   const words = /* @__PURE__ */ new Map();
-  let keepWords = true;
-  function wordPic(s, c, sc) {
+  let keepWords = true, skewKey = "";
+  function wordPic(s, c, sc, at2 = 0) {
     const pts = [];
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, whole = true;
-    glyphs(s, 0, 0, (a, b) => {
+    glyphs(s, at2, 0, (a, b) => {
       if (a !== (a | 0) || b !== (b | 0)) whole = false;
       pts.push(a, b);
       if (a < x0) x0 = a;
@@ -2116,15 +2224,15 @@ function createKit(env, labels = {}, opts = {}) {
     const cv = env.createCanvas(x1 - x0 + 1, y1 - y0 + 1), x = cv.getContext("2d");
     x.fillStyle = c;
     for (let k = 0; k < pts.length; k += 2) x.fillRect(pts[k] - x0, pts[k + 1] - y0, 1, 1);
-    return { cv, x0, y0 };
+    return { cv, x0: x0 - at2, y0 };
   }
   const txt = (x2, s, x, y, c, sc = 1) => {
     if (keepWords && x === (x | 0) && y === (y | 0)) {
-      const key = sc + "|" + c + "|" + s;
+      const key = (skew ? skewKey + x + "|" : "") + sc + "|" + c + "|" + s;
       let w = words.get(key);
       if (w === void 0) {
         if (words.size > 400) words.clear();
-        w = wordPic(s, c, sc);
+        w = wordPic(s, c, sc, skew ? x : 0);
         words.set(key, w);
       }
       if (w) {
@@ -2162,7 +2270,8 @@ function createKit(env, labels = {}, opts = {}) {
       const x = 2 + k % 2 * 34, y = 9 + (k / 2 | 0) * 7, s = C.modLevel(m);
       txt(x2, SHORT[m], x, y, s < 0 ? P[1] : P[3]);
       x2.fillStyle = s < 0 ? P[1] : s === 0 ? "#3cdc64" : s === 1 ? C.f >> 4 & 1 ? "#ffb030" : P[1] : "#ff3a2a";
-      x2.fillRect(x + 22, y, 8, 5);
+      if (!skew) x2.fillRect(x + 22, y, 8, 5);
+      else for (let k2 = 0; k2 < 8; k2++) x2.fillRect(x + 22 + k2, y + skew(x + 22) - skew(x + 22 + k2), 1, 5);
     });
   }
   function weaponsPic(sc, C) {
@@ -2341,9 +2450,29 @@ function createKit(env, labels = {}, opts = {}) {
   }
   function draw(vx, C) {
     if (!built) return;
-    const dark2 = C.dark, A = C.A;
     keepWords = C.keep !== false;
-    for (const sc of built.screens) {
+    if (!built.groups) {
+      drawParts(vx, C, built.screens, built.parts);
+      return;
+    }
+    for (const g of built.groups) {
+      if (!(g.parts.length + g.screens.length)) continue;
+      if (!g.off) {
+        vx.save();
+        vx.translate(g.dx, 0);
+        drawParts(vx, C, g.screens, g.parts);
+        vx.restore();
+        continue;
+      }
+      const h = g.y1 - g.y0;
+      g.fx.clearRect(0, 0, g.w, H);
+      drawParts(g.fx, C, g.screens, g.parts);
+      for (const [x, n, d] of g.strips) vx.drawImage(g.flat, x, g.y0, n, h, x + g.dx, g.y0 + d, n, h);
+    }
+  }
+  function drawParts(vx, C, screens, parts) {
+    const dark2 = C.dark, A = C.A;
+    for (const sc of screens) {
       const i = sc.inst, s = i ? C.st(i) : 0;
       if (!C.pw || s >= 2) continue;
       const ph = phase(C, i ? i.ord : 0);
@@ -2367,7 +2496,15 @@ function createKit(env, labels = {}, opts = {}) {
           x2.save();
           custom(x2, sc.w, sc.h, C.info(sc.id));
           x2.restore();
-        } else (sc.car ? CAR_PICS : PICS)[sc.id](sc, C);
+        } else {
+          skew = sc.skew || null;
+          if (skew) skewKey = sc.skewKey;
+          try {
+            (sc.car ? CAR_PICS : PICS)[sc.id](sc, C);
+          } finally {
+            skew = null;
+          }
+        }
         if (s === 1) {
           if (C.rnd() < 0.08) {
             x2.fillStyle = C.PHc[0];
@@ -2396,7 +2533,7 @@ function createKit(env, labels = {}, opts = {}) {
       if (sc.glare) vx.drawImage(sc.glare, sc.x, sc.y);
     }
     if (built.car) drawCar(vx, C);
-    for (const p of built.parts) {
+    for (const p of parts) {
       const i = p.inst, s = i ? C.st(i) : 0, live = C.pw && s < 2;
       if (p.k === "toggle") {
         const v = A[p.key] ?? 0, spr = SPR[p.spr], f = Math.round(clamp01(v) * (spr.n - 1));
@@ -2527,12 +2664,23 @@ function createKit(env, labels = {}, opts = {}) {
       if (v) vx.drawImage(litLamp(c), lx, ly);
     }
   }
-  return { build, draw, drawTop, drawOut, get built() {
+  return { build, buildWrap, draw, drawTop, drawOut, get built() {
     return built;
   }, get style() {
     return st;
   } };
 }
+
+// src/wrap.js
+var WRAPS = /* @__PURE__ */ Object.create(null);
+function addWrap(pack) {
+  const ok = pack && typeof pack.id === "string" && pack.id && pack.data && pack.data.wide && pack.art && pack.art.wide && Array.isArray(pack.dash) && pack.dash.length && pack.dash.every((d) => Array.isArray(d.kit));
+  if (!ok) throw new Error("cockpit-gen: not a wrapped cockpit's pack");
+  WRAPS[pack.id] = pack;
+  return pack.id;
+}
+var wrapOf = (k) => WRAPS[k] || WRAPS[k.split("@")[0]] || null;
+var dashFor = (pack, vw) => pack.dash.reduce((a, d) => d.from <= vw && d.from >= a.from ? d : a, pack.dash[0]).kit;
 
 // src/extras.js
 var dz2 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
@@ -2542,7 +2690,7 @@ var EDGE = 12;
 var BAR_W = 24;
 function createExtras(K) {
   const X = { recoil: 0, jx: 0, jy: 0, hurt: 0, ticks: [], muz: [0, 0], cut: false, work: [], brackets: false, rig: null, rigSeen: false, mounts: null, rail: null, edgeLvl: -1 };
-  const { VW, X0, X1 } = K.view || { VW: W, X0: 0, X1: W };
+  const { VW, X0, X1, B0 = 0, B1 = W } = K.view || { VW: W, X0: 0, X1: W };
   const edgeImg = K.imageData(VW, H), edgeC = K.canvasOf(VW, H), edgeX = edgeC.getContext("2d");
   const { px, line } = K, R = (c, x, y, w, h) => {
     K.vx.fillStyle = c;
@@ -2776,7 +2924,7 @@ function createExtras(K) {
     for (const w of X.work) {
       const p = where(w);
       if (!p) continue;
-      const x = Math.max(2, Math.min(W - BAR_W - 3, Math.round(p.x) - BAR_W / 2)), y = Math.max(3, Math.min(H - 6, Math.round(p.y - p.rad) - 7));
+      const x = Math.max(B0 + 2, Math.min(B1 - BAR_W - 3, Math.round(p.x) - BAR_W / 2)), y = Math.max(3, Math.min(H - 6, Math.round(p.y - p.rad) - 7));
       R("#04050b", x - 1, y - 1, BAR_W + 2, 5);
       R("#2a3040", x, y, BAR_W, 3);
       R(w.live ? "#7dffa0" : "#3d8a55", x, y, Math.round(BAR_W * Math.max(0, Math.min(1, w.t / (w.need || 1)))), 3);
@@ -4064,7 +4212,7 @@ function createAnnihilation(K) {
   function cutRows(n) {
     const C2 = A.cut;
     if (!C2 || C2.y >= H) return;
-    const { cols, rows, cw, ch, sx, sy, own: own5, clear, WX, WY, J } = C2;
+    const { cols, rows, cw, ch, sx, sy, own: own6, clear, WX, WY, J } = C2;
     for (const y1 = Math.min(H, C2.y + n); C2.y < y1; C2.y++) {
       const y = C2.y;
       for (let x = X0, j = y * VW; x < X1; x++, j++) {
@@ -4079,7 +4227,7 @@ function createAnnihilation(K) {
             best = k;
           }
         }
-        own5[j] = best;
+        own6[j] = best;
       }
     }
   }
@@ -4095,7 +4243,7 @@ function createAnnihilation(K) {
     cutRows(H);
     const snap = A.snap || K.canvasOf(VW, H), sxc = snap.getContext("2d");
     if (!A.snap) sxc.drawImage(K.canvas, 0, 0);
-    const src = sxc.getImageData(0, 0, VW, H).data, { own: own5, N } = A.cut, r = A.sr;
+    const src = sxc.getImageData(0, 0, VW, H).data, { own: own6, N } = A.cut, r = A.sr;
     const box = new Int16Array(N * 4);
     for (let k = 0; k < N; k++) {
       box[k * 4] = X1;
@@ -4104,7 +4252,7 @@ function createAnnihilation(K) {
       box[k * 4 + 3] = -1;
     }
     for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) {
-      const k = own5[j];
+      const k = own6[j];
       if (k < 0 || src[j * 4 + 3] < 8) continue;
       const b = k * 4;
       if (x < box[b]) box[b] = x;
@@ -4120,12 +4268,12 @@ function createAnnihilation(K) {
       made[k] = { c, cx, im, d: im.data, g, gx, gm, gd: gm.data, n: 0 };
     }
     for (let y = 0, j = 0; y < H; y++) for (let x = X0; x < X1; x++, j++) {
-      const k = own5[j];
+      const k = own6[j];
       if (k < 0 || src[j * 4 + 3] < 8) continue;
       const m = made[k], d = m.d;
       m.n++;
-      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own5[j - 1] !== k || own5[j + 1] !== k || own5[j - VW] !== k || own5[j + VW] !== k;
-      const t = edge ? 0.75 : own5[j - 2] !== k || own5[j + 2] !== k || own5[j - 2 * VW] !== k || own5[j + 2 * VW] !== k ? 0.25 : 0;
+      const o = ((y - box[k * 4 + 1]) * (box[k * 4 + 2] - box[k * 4] + 1) + (x - box[k * 4])) * 4, edge = own6[j - 1] !== k || own6[j + 1] !== k || own6[j - VW] !== k || own6[j + VW] !== k;
+      const t = edge ? 0.75 : own6[j - 2] !== k || own6[j + 2] !== k || own6[j - 2 * VW] !== k || own6[j + 2 * VW] !== k ? 0.25 : 0;
       d[o] = src[j * 4] + (60 - src[j * 4]) * t;
       d[o + 1] = src[j * 4 + 1] + (22 - src[j * 4 + 1]) * t;
       d[o + 2] = src[j * 4 + 2] + (14 - src[j * 4 + 2]) * t;
@@ -4442,23 +4590,22 @@ function browserEnv() {
   };
 }
 var WIDE_MAPS = /* @__PURE__ */ new Map();
-function wideMap(k) {
-  let m = WIDE_MAPS.get(k);
+function wideMap(d) {
+  let m = WIDE_MAPS.get(d);
   if (m) return m;
   m = new Int8Array(MAX_W * H);
   let i = 0;
-  for (const run of SHIP_DATA[k].wide.rle.split(",")) {
+  for (const run of d.wide.rle.split(",")) {
     const [v, n] = run.split(":").map(Number);
     m.fill(v, i, i + n);
     i += n;
   }
-  WIDE_MAPS.set(k, m);
+  WIDE_MAPS.set(d, m);
   return m;
 }
-function idsAt(k, vw, shut) {
-  const d = SHIP_DATA[k];
+function idsAt(d, vw, shut) {
   if (vw === W || !d.wide || shut) return d.panes.map((_, p) => p);
-  const m = wideMap(k), c0 = (MAX_W - vw) / 2, seen = /* @__PURE__ */ new Set();
+  const m = wideMap(d), c0 = (MAX_W - vw) / 2, seen = /* @__PURE__ */ new Set();
   for (let y = 0; y < H; y++) for (let x = c0; x < c0 + vw; x++) {
     const q = m[y * MAX_W + x];
     if (q >= 0) seen.add(q);
@@ -4493,6 +4640,12 @@ function createCockpit(o = {}) {
   let screens = o.screens || {}, R = {};
   const PF = { cache: true, lighting: true, stats: false };
   const ext = { energy: 1, power: true };
+  const WRAP = o.layout === "wrap";
+  let wrapped = null;
+  const wrapFor = (k) => WRAP && !(o.images && o.images[k]) ? wrapOf(k) : null, mapsOf = (k) => {
+    const w = wrapFor(k);
+    return w ? w.data : SHIP_DATA[k];
+  };
   let KB = null;
   const kit = createKit(env, o.labels || {}, { foot: o.foot !== false });
   const px = (x, y, c) => {
@@ -4628,11 +4781,12 @@ function createCockpit(o = {}) {
     if (!own2(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
     const was = ck;
     ck = k;
-    const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
+    wrapped = wrapFor(k);
+    const d = mapsOf(k), given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
     pane = new Int8Array(VW * H);
     if (wide) {
-      const full = wideMap(k);
-      viewIds = idsAt(k, VW, SHUTTERS);
+      const full = wideMap(d);
+      viewIds = idsAt(d, VW, SHUTTERS);
       const to = new Int8Array(128).fill(-1);
       viewIds.forEach((q2, p) => to[q2] = p);
       const c0 = (MAX_W - VW) / 2;
@@ -4686,7 +4840,7 @@ function createCockpit(o = {}) {
         q.push(k2);
       }
     }
-    const A = given || ART[k], crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null;
+    const A = given || (wrapped ? { ...wrapped.art, ...ART[k].repaint && { repaint: ART[k].repaint } } : ART[k]), crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null;
     frontOn = frontOff = carArt = null;
     if (given) {
       setArt(src.on, src.off, src.out);
@@ -6423,7 +6577,7 @@ function createCockpit(o = {}) {
     }
     if (L.burn.ink) vx.drawImage(L.burn.c, X0, 0);
     if (L.frame.ink) vx.drawImage(L.frame.c, X0, 0);
-    vx.drawImage(onA > 0.5 ? KB.on : KB.off, 0, 0);
+    vx.drawImage(onA > 0.5 ? KB.on : KB.off, KB.view ? X0 : 0, 0);
     if (frontOn) vx.drawImage(onA > 0.5 ? frontOn : frontOff, (W - frontOn.width) / 2, 0);
     lap("cabin");
     drawKit();
@@ -6588,7 +6742,7 @@ function createCockpit(o = {}) {
     for (const p of S.blown) open[p] = 1;
     for (let j = 0; j < VW * H; j++) {
       const glass = pane[j] >= 0 && !SOLID[j], bx = xOf(j);
-      kindOf[j] = SOLID[j] === 2 && dim || glass && (clear || !open[pane[j]]) ? 0 : col && bx >= 0 && bx < W && col[yOf(j) * W + bx] >= 0 ? 1 : 2;
+      kindOf[j] = SOLID[j] === 2 && dim || glass && (clear || !open[pane[j]]) ? 0 : col && (KB.view ? col[j] >= 0 : bx >= 0 && bx < W && col[yOf(j) * W + bx] >= 0) ? 1 : 2;
     }
   }
   function lighting(dark2) {
@@ -6982,8 +7136,9 @@ function createCockpit(o = {}) {
   }
   function buildKit(k) {
     SOLID.fill(0);
-    KB = kit.build(k, FITTED, glassAt, SHIP_DATA[k]);
-    for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) {
+    KB = wrapped ? kit.buildWrap(k, FITTED, glassAt, dashFor(wrapped, VW), VW, OX) : kit.build(k, FITTED, glassAt, SHIP_DATA[k]);
+    if (KB.view) for (let j = 0; j < VW * H; j++) SOLID[j] = KB.sol[j] & 7;
+    else for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) {
       const s2 = KB.sol[j] & 7;
       if (s2) SOLID[at(x, y)] = s2;
     }
@@ -7169,13 +7324,13 @@ function createCockpit(o = {}) {
     },
     modLevel: (m) => FITTED.has(m) ? kitLevel(m) : -1
   };
-  const fxC = canvasOf(W, H), fxX = fxC.getContext("2d"), fxSeen = [];
+  const FXW = WRAP ? VW : W, FX0 = WRAP ? X0 : 0, fxC = canvasOf(FXW, H), fxX = fxC.getContext("2d"), fxSeen = [];
   let fxCon = null, fxConN = -1, fxInk = false;
   function fxPicture() {
     let same = fxCon === S.conFx && fxConN === S.conFx.length && fxSeen.length === INST.length;
     for (let k = 0; same && k < INST.length; k++) same = fxSeen[k] === (INST[k].dmg && INST[k].fx || null);
     if (same) return fxInk;
-    fxX.clearRect(0, 0, W, H);
+    fxX.clearRect(0, 0, FXW, H);
     fxInk = false;
     fxSeen.length = INST.length;
     fxCon = S.conFx;
@@ -7183,7 +7338,7 @@ function createCockpit(o = {}) {
     const dots = (list) => {
       for (const d of list) {
         fxX.fillStyle = d[2];
-        fxX.fillRect(Math.round(d[0]), Math.round(d[1]), 1, 1);
+        fxX.fillRect(Math.round(d[0]) - FX0, Math.round(d[1]), 1, 1);
         fxInk = true;
       }
     };
@@ -7207,7 +7362,7 @@ function createCockpit(o = {}) {
       if (modState(i) >= 2 && i.mod && FITTED.has(i.mod) && online() && rnd() < 0.01) sparks(i.cx, i.cy, 5, true);
     }
     if (!kept) for (const [x, y, c] of S.conFx) px(x, y, c);
-    else if (fxPicture()) vx.drawImage(fxC, 0, 0);
+    else if (fxPicture()) vx.drawImage(fxC, FX0, 0);
     kit.drawTop(vx, KC);
   }
   function kitLights(on) {
@@ -7335,6 +7490,7 @@ function createCockpit(o = {}) {
       v: SAVE_VERSION,
       width: VW,
       ...SHUTTERS && { shut: true },
+      ...wrapped && { layout: "wrap" },
       ship: ck,
       fitted: [...FITTED],
       frame,
@@ -7436,6 +7592,7 @@ function createCockpit(o = {}) {
       v: d.v,
       width: d.width,
       shut: !!d.shut,
+      wrap: d.layout === "wrap",
       ship: d.ship,
       fitted: Array.isArray(d.fitted) ? d.fitted.filter((m) => MODULES.includes(m)) : [...MODULES],
       frame: Math.max(0, int(d.frame)),
@@ -7470,11 +7627,35 @@ function createCockpit(o = {}) {
       throw e;
     }
   }
+  function otherLayout(d) {
+    const inst = {};
+    for (const [k, i] of Object.entries(d.inst)) inst[k] = { ...i, at: null, again: null, hist: i.hist ? i.hist.map((h) => [null, null, h[2]]) : void 0 };
+    return {
+      ...d,
+      hits: {},
+      crazed: [],
+      blown: [],
+      failing: [],
+      vent: null,
+      marks: [],
+      drips: [],
+      drops: [],
+      conFx: [],
+      air: d.blown.length ? 1 : d.air,
+      inst,
+      layers: { fluid: null, screen: null, burn: null },
+      fires: d.fires.map((f) => {
+        const i = f.mod && INST.find((q) => q.mod === f.mod);
+        return i ? { ...f, x: i.cx, y: i.cy } : f;
+      })
+    };
+  }
   function applySave(d) {
     const sw = d.v === 1 ? W : snapWidth(d.width);
     FITTED = new Set(d.fitted);
     const p = loadShip(d.ship);
-    const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(d.ship, sw, d.shut), mp = (q) => {
+    if (d.wrap !== !!wrapped) d = otherLayout(d);
+    const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(mapsOf(d.ship), sw, d.shut), mp = (q) => {
       const r = from ? from[q] == null ? -1 : viewIds.indexOf(from[q]) : q;
       return okPane(r) ? r : -1;
     };
@@ -7519,7 +7700,7 @@ function createCockpit(o = {}) {
     BOOT = SHUT = null;
     return p;
   }
-  const VIEW = { VW, OX, X0, X1 };
+  const VIEW = { VW, OX, X0, X1, B0: WRAP ? X0 : 0, B1: WRAP ? X1 : W };
   const XT = createExtras({
     view: VIEW,
     vx,
@@ -7619,6 +7800,10 @@ function createCockpit(o = {}) {
     /** Where the 400x300 box sits on the canvas: { x, y, w, h }. Every x the cockpit takes and gives is a box x (canvas x - box.x). */
     get box() {
       return { x: OX, y: 0, w: W, h: H };
+    },
+    /** "wrap" when this ship is shown in her wrapped cockpit, else "box". */
+    get layout() {
+      return wrapped ? "wrap" : "box";
     },
     /** Resolves when the ship's art has loaded. */
     get ready() {
@@ -7992,9 +8177,33 @@ function addCustom(pack, o) {
 }
 var FLEET_IDS = Object.keys(SHIP_TYPES);
 
+// src/sizes.js
+var COCKPIT_SIZES = {
+  car: { name: "Car", room: "cabin", from: 0, to: 7 },
+  light: { name: "Light", room: "canopy", from: 7, to: 20 },
+  medium: { name: "Medium", room: "cockpit", from: 20, to: 30 },
+  heavy: { name: "Heavy", room: "flight deck", from: 30, to: 100 },
+  capital: { name: "Capital", room: "bridge", from: 100, to: Infinity }
+};
+var BRIDGES = ["cockpit4", "destroyer", "tanker", "bulker", "frigate", "cruiser"];
+var own4 = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function cockpitSize(what) {
+  let len = what;
+  if (typeof what === "string") {
+    const k = what.split("@")[0], s = own4(SHIPS, what) ? SHIPS[what] : own4(FLEET, k) ? FLEET[k] : own4(UNIVERSE.CAPITALS || {}, k) ? UNIVERSE.CAPITALS[k] : null;
+    if (!s) return null;
+    if (own4(COCKPIT_SIZES, s.size)) return s.size;
+    if (s.craft === "car") return "car";
+    if (BRIDGES.includes(k)) return "capital";
+    len = s.len;
+  }
+  if (typeof len !== "number" || !(len > 0)) return null;
+  return Object.keys(COCKPIT_SIZES).find((k) => len < COCKPIT_SIZES[k].to) || "capital";
+}
+
 // src/popout.js
 var CACHE_MAX = 24;
-var own4 = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
+var own5 = (t, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(t, k);
 var LV2 = [-0.55, -0.83];
 var INSET = 4;
 var OUT = 4;
@@ -8013,7 +8222,7 @@ function createPopout(o = {}) {
     c.height = h;
     return c;
   } };
-  let ship = own4(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
+  let ship = own5(KIT_STYLE, o.ship) ? o.ship : "cockpit6", n = 0;
   const VW = Math.max(W, Math.min(MAX_W, Math.round(+o.width) || W));
   const cache = /* @__PURE__ */ new Map(), scratch = env.createCanvas(VW, H), sx = scratch.getContext("2d");
   const pal = () => {
@@ -8089,7 +8298,7 @@ function createPopout(o = {}) {
       return ship;
     },
     setShip(k) {
-      if (own4(KIT_STYLE, k)) ship = k;
+      if (own5(KIT_STYLE, k)) ship = k;
     },
     /** The glass of a monitor placed at { x, y, w, h }: where the game paints its picture. */
     screen(r) {
@@ -8163,27 +8372,36 @@ function dark(ctx, x, y, w, h, e) {
 // src/cuts.js
 var SILL = 0.8;
 var CUTS = {
-  shuttle: { w: 72, h: 40, sill: SILL, rows: "56.14e2./26.12b3.31e/10.29b2.31e/8.31b.32e/7.32b.32e/7.31b4.14e16./7.25b10.29d./9.6b24.33d/27.8c3.34d/11.14a.10c2.34d/7.18a11c2.34d/6.20a10c2.34d/6.20a10c.35d/6.20a10c.35d/6.20a10c.35d/6.20a9c2.35d/6.20a9c2.35d/6.20a9c2.35d/5.21a9c.36d/5.21a9c.36d/5.21a9c.36d/5.21a9c.36d/5.21a8c2.36d/5.21a8c2.36d/5.21a8c.37d/5.21a8c2.36d/5.20a.8c3.33d2./5.20a2.5c7.15d18./7.11a54./72./72./72./72./72./72./72./72./72./72./72." },
-  courier: { w: 72, h: 40, sill: SILL, rows: "53.18d./52.20d/51.21d/51.21d/51.21d/43.5b2.22c/26.24b21ce/15.9a.24b21c2e/4.21a23b21c3e/2.23a22b21c4e/2.23a21b21c5e/2.23a21b20c6e/2.23a20b21c6e/2.23a19b21c7e/2.23a18b21c8e/2.23a17b21c9e/2.23a16b21c10e/2.23a15b21c11e/2.23a15b20c12e/2.23a14b20c13e/2.23a13b21c13e/3.22a12b21c14e/4.21a11b21c15e/5.20a10b21c16e/6.19a9b21c17e/7.18a9b20c18e/9.14a5.b5.19c19e/72./72./72./72./72./72./72./72./72./72./72./72./72." },
-  tug: { w: 72, h: 40, sill: SILL, rows: "72./72./72./68.4e/62.10e/46.6d7.13e/43.12d2.15e/32.5c5.14d.15e/29.11c.16d15e/17.7b4.13c16d15e/6.2a7.11b.14c16d15e/2.9a3.13b15c15d15e/.12a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/13a14b15c15d15e/.12a.12b2.13c.14d2.14e/72./72./72./72./72./72./72./72./72./72./72./72./72." },
-  fighter: { w: 72, h: 40, sill: SILL, rows: "22.b2.46e./16.9b46e./10.15b44e2g./4.21b34e13g/2.23b29e18g/2.24b2c22e22g/2.23b5c17e25g/2.23b7c13e27g/2.23b9c8e30g/2.23b11c5e30gh/2.23b13c.25g8h/2.23b12c4d19g3f9h/2.23b11c7d15g6f8h/2.22b.10c10d11g7f9h/4.5b16a9c13d7g9f9h/2.23a7c17d4g10f9h/2.23a6c20d.11f9h/2.23a6c20d12f9h/2.23a5c20d13f9h/2.24a3c20d14f9h/2.24a3.20d14f9h/2.24a2.20d14f10h/2.24a2.20d14f10h/2.24a2.19d15f10h/2.24a2.19d15f10h/2.24a.20d15f10h/3.22a3.18d2.13f.10h/72./72./72./72./72./72./72./72./72./72./72./72./72." },
-  cutter: { w: 72, h: 40, sill: SILL, rows: "39.32f./38.34f/38.34f/37.35f/38.33f./37.34e./17.6a11.38e/6.19a.6c.39e/3.22a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a8c39e/2.23a7c40e/2.23a7c40e/2.23a7c40e/.24a7c40e/2.23a7c40e/2.23a7c2.38e/3.22a7c4.36e/3.22a6c7.34e/4.21a5c10.32e/5.20a18.29e/5.19a21.27e/7.15a25.24e./37.7d28./11.13b4.18d26./7.18b.20d26./6.20b21d25./6.20b21d25./7.19b21d25./7.19b21d25./7.19b21d25./8.18b21d25./8.18b22d24./9.16b.21d25./10.14b3.19d26." },
-  interceptor: { w: 72, h: 40, sill: SILL, rows: "25.42b5./16.8a.42b5./11.14a40b7c/6.19a32b15c/2.23a28b19c/25a25b22c/25a22b25c/25a19b28c/25a17b30c/25a15b32c/25a13b26c8d/25a12b23c12d/25a11b21c15d/25a9b21c17d/25a8b20c19d/25a7b19c21d/25a6b19c22d/25a6b18c23d/25a5b18c24d/26a3b18c25d/26a3.18c25d/26a2.18c26d/26a2.18c26d/26a2.17c27d/26a2.17c27d/25a2.18c27d/2.22a4.16c.27d/72./72./72./72./72./72./72./72./72./72./72./72./72." },
-  hauler: { w: 72, h: 40, sill: SILL, rows: "72./39.15e2.15g./30.5d3.17e17g/26.10d.18e17g/12.13b12d18e17g/7.18b11d.18e17g/6.19b11d2.16e2.15g./6.19b11d36./6.19b10d4.30f3./6.19b2.5d5.35f/7.13b6.8c2.36f/7.18a10c.36f/5.20a10c.36f/5.20a10c.36f/5.20a10c.36f/5.20a10c.36f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a10c37f/5.20a.8c2.35f./6.17a49./72./72./72./72./72./72./72./72./72./72./72./72./72." },
-  gunship: { w: 72, h: 40, sill: SILL, rows: "72./56.2e.13g/49.10e13g/42.17e13g/40.19e13g/39.20e13g/39.20e13g/39.20e.12g/19.6b14.14e6d13f/13.13b13.7e13d13f/8.18b13.20d13f/6.20b9.2c.21d13f/6.20b5.7c21d13f/6.19b3.10c21d13f/6.15b3a.12c22d13f/7.18a12c22d13f/5.20a11c23d13f/5.20a11c23d13f/5.20a11c22d14f/5.20a10c23d14f/5.20a10c23d14f/5.20a9c24d14f/5.20a9c24d14f/5.20a9c24d14f/5.20a8c25d14f/5.20a8c25d14f/5.20a8c.17d21./6.18a48./72./72./72./72./72./72./72./72./72./72./72./72." },
-  freighter: { w: 72, h: 40, sill: SILL, rows: "72./59.12g./48.24g/47.25g/47.25g/47.25g/48.18g6./50.2g20./61.2f2.7h/52.13f7h/42.8d14f8h/35.15d14f8h/23.11b16d14f8h/19.15b16d14f8h/18.16b15d15f8h/17.16b16d15f8h/16.16b17d15f8h/15.17b16d16f8h/14.17b17d16f8h/13.18b17d16f8h/13.17b17d16f9h/12.18b17d16f.8h/12.17b.16d4.11e11./12.14a.20c15e10./11.16a21c15e9./11.16a21c15e9./11.16a22c14e9./11.16a21c2.12e10./12.13a47./72./72./72./72./72./72./72./72./72./72./72." },
-  corvette: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./72./3.a68./.13a.4b53./.13a13b.4c40./.13a13b13c6d26./.14a12b13c13d.4e14./.14a13b12c13d13e6f/2.13a13b12c13d13e6f/2.13a13b13c12d13e6f/2.14a12b13c12d13e6f/2.14a12b13c12d13e6f/3.13a12b13c12d13e6f/3.13a12b13c12d13e6f/3.13a13b12c12d13e6f/3.13a13b12c13d12e6f/3.14a12b12c13d12e6f/4.13a12b12c13d12e6f/4.13a12b13c12d12e6f/4.13a12b13c12d12e6f/4.13a13b12c12d12e6f/4.14a12b12c12d12e.5f/5.13a12b12c9d21./5.13a12b.2c39./6.10a56./72./72./72./72./72./72./72./72./72./72./72./72." },
-  destroyer: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./35.11c2.24e/32.15c25e/31.15c.25e/31.15c26e/30.15c.26e/29.15c3.24e./30.7c8.27d/32.7b5.28d/21.a4.14b2.30d/7.18a14b2.31d/2.23a13b2.32d/.24a12b.34d/.24a11b.35d/.24a9b2.36d/.24a9b.37d/.24a7b.39d/.24a6b.40d/.24a5b.41d/.23a7.41d/4.9a19.40d/33.39d/34.38d/36.36d/72./72./72./72./72./72./72./72./72./72./72./72./72." },
-  tanker: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./72./43.12e11g6j/42.13e11g6j/42.13e11g6j/40.2d13e11g6j/35.8d12e11g6j/29.5c9d12f11h6i/26.9c8d12f11h6i/19.7b9c8d12f11h6i/14.3a9b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b9c8d12f11h6i/9.9a8b8c2.d35./9.9a7b47./11.a60./72./72./72./72./72./72./72./72./72./72./72." },
-  bulker: { w: 72, h: 40, sill: SILL, rows: "72./72./72./30.3b7.32c/11.12a3.9b3.34c/6.19a10b2.35c/5.20a10b2.35c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/5.20a10b.36c/6.19a10b.36c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/6.19a9b.37c/7.18a9b.37c/7.18a9b2.36c/7.18a.7b5.34c/8.16a4.2b42./10.6a56./72./72./72./72./72./72./72./72./72." },
-  frigate: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./55.6d11./45.18d9./39.24d9./32.6c25d9./27.12c24d9./26.13c21d12./26.13c.10d16.4e2./26.13c10.23e/26.10c2b3.31e/27.4c9b32e/22.2a3.13b32e/11.15a14b32e/8.18a13b33e/7.19a13b33e/7.19a13b33e/7.19a12b34e/7.19a12b34e/8.18a12b34e/8.18a11b35e/8.18a11b35e/8.18a11b35e/8.18a10b2.33e./9.13a50./72./72./72./72./72./72./72./72./72./72./72./72./72." },
-  cruiser: { w: 72, h: 40, sill: SILL, rows: "72./72./72./60.12i/42.16f14i/30.28f14i/21.3c.33f14i/14.11c33f14i/7.18c33f14i/2.23c33f14i/.24c25f22g/.24c12f5d2.28g/.23c2.17d29g/.18c24d29g/2.9c2.30d29g/4.9a30d29g/2.11a30d29g/.12a30d29g/.12a30d29g/.11a31d13g3.13h/.11a28d17e15h/.11a17d28e15h/.11a9d3.33e15h/2.9a2.10b34e15h/3.4a16b34e15h/2.21b34e15h/.22b25e24./.22b12e37./.21b50./.17b54./2.8b62./72./72./72./72./72./72./72./72./72." }
+  shuttle: { w: 72, h: 40, sill: SILL, rows: "72./8.b55.6h2./.22b4.12d4.6f2.21h/.23b.16d.8f22h/.23b.16d9f22h/.23b17d9f22h/.23b17d8f23h/.23b17d8f23h/.23b17d8f23h/.22b2.15d.8f23g/.21a3.14c.9e23g/.22a.16c9e23g/.22a17c9e23g/.22a17c9e23g/.22a17c9e23g/.22a17c9e23g/.22a17c9e23g/.22a16c9e24g/.22a16c9e24g/.22a16c9e24g/.22a16c9e24g/.21a17c9e24g/.21a17c9e24g/.21a17c9e24g/.21a17c9e24g/.21a17c9e24g/.21a17c9e24g/.21a16c10e24g/.21a16c10e24g/.21a16c10e24g/.21a16c10e24g/.21a16c9e25g/.21a16c9e25g/.21a16c9e25g/.21a16c9e25g/.20a.16c9e25g/.20a.16c9e25g/.20a.15c.9e25g/.19a3.13c4.5e4.23g/65.5g2." },
+  courier: { w: 72, h: 40, sill: SILL, rows: "72./72./55.c.14d./50.7c15d/45.12c15d/.22a3.15b.15c14de/.23a.17b14c15de/.24a17b14c14d2e/.24a16b15c14d2e/.24a16b14c14d3e/.23a17b14c14d3e/.23a17b14c14d3e/.23a16b14c14d4e/.23a16b14c14d4e/.23a16b13c15d4e/.23a16b13c14d5e/.23a16b13c14d5e/.23a15b13c15d5e/.22a16b13c14d6e/.22a16b13c14d6e/.22a16b12c15d6e/.22a15b13c14d7e/.22a15b13c14d7e/.22a15b12c15d7e/.22a14b13c14d8e/.21a15b12c15d8e/.21a15b12c14d9e/.21a15b12c14d9e/.21a14b13c14d9e/.21a14b12c14d10e/.21a14b12c14d10e/.21a14b11c15d10e/.21a13b12c14d11e/.20a.13b12c14d11e/.20a14b11c15d11e/.20a13b12c14d12e/.20a13b12c14d12e/.20a13b12c14d12e/.19a2.10b4.3c2.c5.12d.12e/65.7e" },
+  tug: { w: 72, h: 40, sill: SILL, rows: "72./72./67.5e/57.2d6.7e/.a52.7d3.8e/.17a27.3c4.10d.9e/.20a5.9b6.9c2.11d9e/.21a2.13b3.11c12d9e/.21a2.14b.12c12d9e/.21a.15b13c12d9e/.21a.15b13c12d9e/.21a.15b13c12d9e/.21a.15b13c12d9e/.21a.15b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.21a16b13c12d9e/.20a.16b13c12d9e/.20a2.14b2.11c.12d.8e/.19a4.12b4.10c2.10d2.8e/.18a7.8b8.6c7.5d6.6e/72." },
+  fighter: { w: 72, h: 40, sill: SILL, rows: "72./72./72./.34a5.19d4.9g/.35a4.20d3e9g/.35a4b19d5e8g/.35a4b18d6e8g/.34a7b15d7e8g/.34a8b12d10e7g/.34a10b8d12e7g/.34a11b6d13e7g/.34a12b3d15e7g/.34a13bd17e6g/.33a14bc17e6g/.33a14b2c16e6g/.33a13b4c15e6g/.33a12b6c15e5h/.33a12b7c12ef6h/.33a11b9c9e3f6h/.32a12b10c7e5f5h/.32a11b12c5e6f5h/.32a11b13c2e8f5h/.32a10b15c9f5h/.32a9b16c9f5h/.31a10b16c8f6h/.31a9b16c9f6h/.31a9b16c9f6h/.31a9b16c9f6h/.31a9b16c9f6h/.31a9b16c9f6h/.30a10b15c10f6h/.30a9b16c10f6h/.30a9b16c10f6h/.30a9b16c10f6h/.30a9b16c10f6h/.30a9b15c11f6h/.30a9b15c11f6h/.29a.9b15c11f6h/.29a2.7b2.14c11f6h/59.7f6h" },
+  cutter: { w: 72, h: 40, sill: SILL, rows: "72./64.7d./.26a4.11b.b.b4.22d/.28a.18b24d/.28a19b24d/.28a19b24d/.28a19b24d/.28a19b24d/.28a19b24d/.28a19b24d/.28a19b24d/.28a19b24d/.28a18b25d/.28a18b25d/.28a18b25d/.27a19b25d/.27a19b25d/.27a19b25d/.27a19b25d/.27a19b25d/.27a19b25d/.27a19b25d/.27a18b26d/.27a18b26d/.27a18b26d/.27a18b26d/.27a18b26d/.27a18b26d/.26a19b26d/.26a18bc26d/.26a17b4c24d/.26a16b6c23d/.26a16b7c22d/.26a15b9c21d/.26a14b11c20d/.26a13b13c19d/.26a12b14c19d/.26a12b.14c18d/.25a2.10b2.13c2.17d/12.2a2.6a8.3b9.c.7c6.14d." },
+  interceptor: { w: 72, h: 40, sill: SILL, rows: "72./72./11.30a23.8b/.44a4.23b/.45a2.24b/.45a.25b/.45a26b/.45a26b/.43a28b/.42a29b/.41a30b/.41a30b/.40a31b/.39a32b/.39a27b5c/.38a26b7c/.37a25b9c/.37a23b11c/.36a23b12c/.36a22b13c/.35a22b14c/.35a21b15c/.35a20b16c/.34a20b17c/.34a20b17c/.34a19b18c/.33a19b19c/.33a19b19c/.33a18b20c/.33a18b20c/.33a18b20c/.33a18b20c/.33a18b20c/.32a18b21c/.32a18b21c/.32a18b21c/.32a18b21c/.32a.17b21c/.31a3.15b2.20c/5.a2.23a29.12c" },
+  hauler: { w: 72, h: 40, sill: SILL, rows: "72./8.5b41.4g3.10i./.20b4.11d4.6f2.12g12i/.21b.15d.8f.12g12i/.21b.15d9f13g12i/.21b16d10f12g12i/.21b16d9f13g12i/.21b16d9f13g12i/.20b.16d9f13g12i/.20b2.14d.8f.25h/.6b12a5.11cd2.9e25h/.20a.15c10e25h/.20a.15c10e25h/.20a.15c10e25h/.20a.15c10e25h/.20a.15c10e25h/.20a16c10e25h/.20a16c10e25h/.20a16c10e25h/.20a16c10e25h/.20a16c10e25h/.20a16c10e25h/.20a16c9e26h/.20a15c10e26h/.20a15c10e26h/.19a.15c10e26h/.19a.15c10e26h/.19a.15c10e26h/.19a.15c10e26h/.19a.15c10e26h/.19a.15c10e26h/.19a.15c10e26h/.19a.15c10e26h/.19a.15c10e26h/.19a16c10e26h/.19a16c10e26h/.19a.15c10e26h/.18a3.13c3.6e4.24h/.6a.3a.2a51.5h2./72." },
+  gunship: { w: 72, h: 40, sill: SILL, rows: "72./63.9h/58.4f10h/53.9f10h/49.13f10h/48.14f10h/2.b40.4d.14f10h/.14b24.9d14f10h/.23b12.11d15f10h/.29b3.14d15f10h/.30b.15d12f2e11g/.30b.15d7f7e11g/.30b16d14e11g/.30b14d.15e11g/.30b10d5c15e11g/.6a24b6d9c15e11g/.21a8b2.d13c15e11g/.28a.16c15e11g/.29a15c16e11g/.29a15c16e11g/.29a15c16e11g/.28a.15c16e11g/.28a16c16e11g/.28a16c16e11g/.28a16c16e11g/.28a15c17e11g/.28a15c16e12g/.27a.15c16e12g/.27a16c16e12g/.27a16c16e12g/.27a16c16e12g/.27a16c16e12g/.27a15c17e12g/.26a.15c17e12g/.26a16c17e12g/.26a16c17e12g/.26a16c17e12g/.26a16c17e12g/.25a2.11c8.e.10e.12g/16.a55." },
+  freighter: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./.b70./.21b32.10h2.6j/.22b2.14d.12f.12h7j/.23b16d13f12h7j/.23b16d12f13h7j/.22b.16d12f13h7j/.22b17d12f13h7j/.22b16d13f13h7j/.22b16d13f13h7j/.22b16d13f13h7j/.22b16d13f13h7j/.21b.16d13f13h7j/.21b16d13f13h8j/.21b16d13f13h8j/.21b16d13f13h8j/.21b16d13f13h8j/.21b15d14f13h8j/.21b15d14f13h8j/.20b.15d14f13h8j/.20b16d13f14h8j/.20b16d13f14h8j/.20b16d13f14h8j/.20b15d.13f2g4h8g8i/.19b2.13d.14e14g8i/.18b2.15c14e14g8i/.18a2.15c14e14g8i/.19a16c14e14g8i/.19a16c14e14g8i/.19a15c15e14g8i/.18a.15c15e14g8i/.18a.15c14e15g8i/.18a16c14e15g8i/.18a.15c14e15g8i/.18a.15c14e15g8i/.16a4.12c4.11e3.12g.8i/72." },
+  corvette: { w: 72, h: 40, sill: SILL, rows: "72./72./.5a66./.11a3.5b52./.12a15b44./.12a17b13c2.2d.d23./.12a17b14c11d.9e3.4f/.12a17b14c12d11e5f/.12a.16b14c12d11e5f/.12a.16b14c12d11e5f/.13a16b14c12d11e5f/.13a16b14c12d11e5f/.13a17b13c12d11e5f/.13a17b13c12d11e5f/.13a.16b13c12d11e5f/.14a16b13c12d11e5f/.14a16b13c12d11e5f/.14a16b14c11d11e5f/.14a16b14c11d11e5f/.14a.15b14c11d11e5f/.14a.15b14c12d10e5f/.15a16b13c12d10e5f/.15a16b13c12d10e5f/.15a16b13c12d10e5f/.15a16b13c12d10e5f/.15a.15b13c12d10e5f/.16a15b13c12d10e5f/.16a15b14c11d10e5f/.16a16b13c11d10e5f/.16a16b13c11d10e5f/.16a16b13c11d10e5f/.16a.15b13c11d10e5f/.17a15b13c11d10e5f/.17a15b13c11d10e5f/.17a15b13c11d10e5f/.17a16b12c12d9e5f/.17a.15b12c12d9e5f/.17a.15b13c11d9e5f/.16a3.13b2.10c3.8d3.8e.4f/72." },
+  destroyer: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./72./72./72./.16a55./.25a46./.26a3.20b4.18c/.27a2.21b2.19c/.27a.23b20c/.27a.23b20c/.27a.22b.20c/.27a.22b21c/.27a.21b.21c/.27a.21b22c/.27a.21b22c/.27a.21b22c/.27a.21b22c/.27a.21b.21c/.27a.22b21c/.27a.22b21c/.27a.22b.20c/.27a.22b.20c/.27a.22b2.19c/.27a2.19b23./.26a4.6b35./.23a48./.12a59./72./72./72./72./72./72./72./72./72./72." },
+  tanker: { w: 72, h: 40, sill: SILL, rows: "72./10.10b52./.8a17b46./.8a18b13c10.d2.3d.3d3.9e/.9a17b16c19d10e/.9a17b16c19d10e/.9a17b16c19d10e/.9a17b16c19d10e/.9a17b16c19d10e/.9a17b16c19d10e/.9a18b15c19d10e/.10a17b15c19d10e/.10a17b15c19d10e/.10a17b15c19d10e/.10a17b16c18d10e/.10a17b16c18d10e/.10a17b16c18d10e/.10a18b15c18d10e/.10a18b15c18d10e/.11a17b15c18d10e/.11a17b15c18d10e/.11a17b15c18d10e/.11a17b15c18d10e/.11a17b15c18d10e/.11a17b16c17d10e/.11a18b15c17d10e/.12a17b15c17d10e/.12a17b15c17d10e/.12a17b15c17d10e/.12a17b15c17d.9e/.12a17b13c4.d24./.12a16b3.2c38./.12a.10b48./.10a61./72./72./72./72./72./72." },
+  bulker: { w: 72, h: 40, sill: SILL, rows: "72./72./10.10a52./8.15a5.3b41./7.16a3.12b8.c2.c2.2c9.9d/7.17a.15b3.14c4.11d/6.18a16b2.16c2.12d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a17b18c13d/6.18a16b.18c13d/6.18a16b2.16c2.12d/7.17a.15b3.14c4.11d/7.16a3.12b8.c25./8.15a5.6b38./9.12a51./72./72./72./72./72./72./72./72." },
+  frigate: { w: 72, h: 40, sill: SILL, rows: "18.6d48./8.7b.16d40./.15b18d.15f4.17h./.14b20d17f20h/.14b19d18f20h/.14b19d18f20h/.14b19d18f20h/.14b19d18f20h/.13b.19d18f20h/.12a3.18d18f20h/.13a.11c7d.17f.20h/.13a18c.16ef2.2g5h12g./.13a19c18e21g/.13a19c18e21g/.13a19c18e21g/.12a19c19e21g/.12a19c18e22g/.12a19c18e22g/.12a19c18e22g/.12a19c18e22g/.12a19c18e22g/.12a18c19e22g/.12a18c19e22g/.11a19c18e23g/.11a19c18e23g/.11a19c18e23g/.11a19c18e23g/.11a18c19e23g/.11a18c19e23g/.11a18c18e2.21g./.10a.18c.15e5.3g2.5g2.4g5./.10a.16c44./.9a4.5c53./72./72./72./72./72./72./72." },
+  cruiser: { w: 72, h: 40, sill: SILL, rows: "15.8f49./10.17f.7i37./.8c.17f16i2.14l2.11o/.8c18f16i17l12o/.8c18f16i17l12o/.8c18f16i17l12o/.8c18f16i17l12o/.7c.18f16i17l12o/.6a3.16f17i17l12o/.7a.11d6f17i17l12o/.8a17d.16i17l12o/.8a17d17g3j2l7j5l12m/.8a17d17g17j12m/.8a17d17g17j12m/.8a17d17g17j12m/.8a17d17g17j12m/.8a17d17g17j12m/.8a17d17g17j12m/.8a17d17g17j12m/.7a.17d17g17j12m/.3b4a2.16e.16h17k12n/.7b.17e17h17k12n/.8b17e17h17k12n/.8b18e16h17k12n/.8b18e16h17k12n/.8b18e16h17k12n/.8b18e16h17k12n/.8b18e16h17k12n/.8b18e16h17k12n/.8b.17e16h2.14k3.10n/.9b17e.9h35./.8b.16e46./.8b3.4e56./72./72./72./72./72./72./72." }
+};
+var COCKPIT_CUTS = {
+  cockpit1: { w: 72, h: 40, sill: SILL, rows: "72./72./48.4d9.11e/.32a11.11d4.13e/.34a8.12d3.14e/.34a7.14d.15e/.35a6.14d16e/.34a2.5b13d17e/.34a.7b12d17e/.34a9b10d18e/.34a10b8d19e/.34a12b5d20e/.34a13b2d22e/.34a14b23e/.34a14b23e/.34a14b23e/.34a14b23e/.34a14b23e/.34a14b23e/.34a14b23e/.34a14b23e/.33a15b23e/.33a15b23e/.33a15b23e/.33a15b23e/.33a15b23e/.33a15b23e/.33a15b23e/.33a15b.22e/.33a13b4c21e/.33a12b6c20e/.33a11b8c19e/.33a9b11c18e/.33a8b13c17e/.33a.6b14c17e/.33a3.2b2.15c16e/.32a8.15c.15e/.32a8.15c2.14e/.32a9.13c4.13e/8.23a13.9c12.7e" },
+  cockpit6: { w: 72, h: 40, sill: SILL, rows: "72./72./58.14f/47.c3.21f/44.6c.21f/.3a37.10c21f/.11a26.13c21f/.17a17.17c20f/.23a9.19c20f/.26a5.21c19f/.27a3.23c18f/.27a2.b.22c18e/.27a4b21c19e/.26a.6b18c20e/.26a8b17c20e/.26a10b14c21e/.25a.11b12c22e/.25a13b10c23e/.25a15b8c23e/.24a.16b6c24e/.24a.17b4c25e/.24a19b2c26e/.24a20b27e/.23a.20b.26e/.23a21bd26e/.23a20b3d25e/.22a.19b5d24e/.22a19b6d24e/.22a19b7d23e/.21a.18b8d23e/.21a.18b8d23e/.21a18b10d22e/.20a.18b10d22e/.20a.17b12d21e/.20a.17b12d21e/.19a.17b14d20e/.19a.17b14d20e/.19a.16b.14d20e/.18a3.14b2.13d2.19e/65.7e" },
+  cockpit4: { w: 72, h: 40, sill: SILL, rows: "72./72./72./72./72./72./.6a4.7b44.10d/.7a2.17b3.17c2.23d/.7a.19b.19c.23d/.8a.19b20c23d/.8a.19b20c23d/.8a.19b20c23d/.8a.19b.19c23d/.8a.19b.19c23d/.8a.20b19c23d/.8a.20b19c23d/.8a.20b19c23d/.9a.19b20c22d/.9a.19b20c22d/.9a.19b.19c22d/.9a.19b.19c22d/.9a.20b19c22d/.9a.20b19c22d/.9a.20b19c22d/.9a2.19b20c21d/.10a.19b20c21d/.10a.19b20c21d/.10a.19b.18c.21d/.10a.18b3.16c4.19d/.10a.14b46./.9a3.6b53./.5a66./72./72./72./72./72./72./72./72." },
+  cockpit5: { w: 72, h: 40, sill: SILL, rows: "72./72./64.8e/.30b4.20d.16e/.32b.22d16e/.32b22d17e/.32b22d17e/.32b22d17e/.32b22d17e/.32b22d17e/.32b22d17e/.32b22d17e/.31b23d17e/.31b23d17e/.31b23d17e/.31b22d18e/.31b22d18e/.31b22d18e/.31b22d18e/.30b.22d18e/.30b.22c18e/.30a23c18e/.30a23c18e/.30a23c18e/.30a23c18e/.30a23c18e/.30a22c19e/.30a22c19e/.30a22c19e/.30a22c19e/.29a23c19e/.29a23c19e/.29a23c19e/.29a23c19e/.29a23c19e/.29a23c19e/.29a23c19e/.29a23c19e/.28a2.20c3.18e/72." },
+  kestrel: { w: 72, h: 40, sill: SILL, rows: "72./72./.12b59./.13b2.9d47./.14b16d41./.14b18d.21f.16h/.14b18d23f16h/.14b18d23f16h/.14b18d23f16h/.13b.18d23f16h/.6a7b.18d23f16h/.13a2.3c14d23f16h/.14a13c4d.23f16h/.14a18c22e.3h13g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a18c23e16g/.14a17c2.20e3.15g/.14a15c42./.13a3.4c51./.10a61./72./72./72./72./72./72./72." }
 };
 export {
   ANNIHILATIONS,
   CAUTIONS,
   COCKPITS,
+  COCKPIT_CUTS,
   COCKPIT_PAINT,
+  COCKPIT_SIZES,
   CONDITIONS,
   CUTS,
   DASH,
@@ -8214,7 +8432,9 @@ export {
   VERSION as UNIVERSE_VERSION,
   WEAPONS,
   addShip,
+  addWrap,
   cabinPaint,
+  cockpitSize,
   createBlasts,
   createCockpit,
   createPopout,

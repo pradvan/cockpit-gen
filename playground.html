@@ -105,7 +105,7 @@
 <main>
   <div class="head">
     <div class="title"><b id="name"></b><div class="tags" id="tags"></div><label class="side" id="sidebox" hidden>flown by <select id="side" title="Another side flies the same cockpit in its own paint"></select></label></div>
-    <div class="mode"><span class="seg" id="aspect" title="The screen's shape: the cockpit grows left and right of the 4:3 box"></span> Click to <span class="seg" id="mode"><button data-v="shoot" class="on" title="A click on the glass or frame fires the weapon below">Shoot</button><button data-v="mend" title="A click on a broken instrument sends the repair rig (M)">Mend</button></span></div>
+    <div class="mode"><span class="seg" id="layout" title="Wrapped: the cabin closes round you and the instruments stand across the whole view. Box: the 4:3 console with wings beside it"></span> <span class="seg" id="aspect" title="The screen's shape: the cockpit grows left and right of the 4:3 box"></span> Click to <span class="seg" id="mode"><button data-v="shoot" class="on" title="A click on the glass or frame fires the weapon below">Shoot</button><button data-v="mend" title="A click on a broken instrument sends the repair rig (M)">Mend</button></span></div>
   </div>
   <div class="status" id="status"></div>
   <div class="vwrap"><canvas id="view" width="400" height="300" tabindex="0" aria-label="The cockpit: click to fire there"></canvas></div>
@@ -154,16 +154,19 @@
 <script src="bundle/cockpit.js"></script>
 <script src="bundle/fleet.js"></script>
 <script src="bundle/capitals.js"></script>
+<script src="bundle/wraps.js"></script>
 <script>
 "use strict";
-const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, addShip, FACTIONS } = window.CockpitGen;
+const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, addShip, FACTIONS, addWrap, cockpitSize, COCKPIT_SIZES } = window.CockpitGen;
 const PACKS = Object.fromEntries((window.CockpitGenFleet || []).map((p) => [p.id, p])); // the ship types' cockpits: a pack each, added here in her maker's paint
 for (const p of Object.values(PACKS)) addShip(p);
 for (const p of window.CockpitGenCapitals || []) addShip(p); // the capital ships' bridges: each a pack that says what she is, one paint
+const WRAPPED = new Set((window.CockpitGenWraps || []).map(addWrap)); // the ships that have a wrapped cockpit too
 const baseOf = (k) => k.split("@")[0], HANGAR = () => Object.keys(SHIPS).filter((k) => !k.includes("@"));
 const $ = (id) => document.getElementById(id), view = $("view"), vx = view.getContext("2d");
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-let cp = createCockpit({ background: "space", ownHull: true });
+let layout = "wrap"; try { layout = localStorage.getItem("cockpit-layout") === "box" ? "box" : "wrap"; } catch (e) { /* a private window */ }
+let cp = createCockpit({ background: "space", ownHull: true, layout });
 // the screen's shape: the view's width at 300 tall (the 4:3 box stays in its middle)
 const ASPECTS = [[400, "4:3"], [480, "16:10"], [536, "16:9"], [704, "21:9"]];
 const WEAPONS = [["bullet", "Bullet"], ["laser", "Laser"], ["missile", "Missile"], ["collision", "Collision"], ["chip", "Chip"], ["scrape", "Scrape"]];
@@ -186,20 +189,20 @@ function toast(t) { toastEl.textContent = t; toastEl.classList.add("on"); clearT
 const tog = (id, on) => $(id).classList.toggle("on", !!on);
 
 // ---------- the hangar ----------
-const thumbs = {};
+const thumbs = {}, sizeOf = (k) => COCKPIT_SIZES[cockpitSize(k)].name.toLowerCase();
 function cards() { const box = $("cards"); box.innerHTML = "";
   for (const k of HANGAR()) { const s = SHIPS[k], c = el("button", "cardx" + (k === baseOf(cp.ship) ? " on" : ""));
-    c.innerHTML = `<span class="ph" style="${thumbs[k] ? `background-image:url(${thumbs[k]})` : ""}"></span><span class="tx"><b>${s.name}</b><i>${s.type.toLowerCase()}${s.after ? ", a " + s.after.toLowerCase() + "'s glass" : ""}</i><i>${s.trim}, ${s.len} m</i></span>`;
+    c.innerHTML = `<span class="ph" style="${thumbs[k] ? `background-image:url(${thumbs[k]})` : ""}"></span><span class="tx"><b>${s.name}</b><i>${s.type.toLowerCase()}${s.after ? ", a " + s.after.toLowerCase() + "'s glass" : ""}</i><i>${sizeOf(k)}, ${s.trim}, ${s.len} m</i></span>`;
     c.title = `${s.name}: ${s.type.toLowerCase()}, ${s.trim} trim, ${s.len} m`; c.onclick = () => pickShip(k); box.append(c); } }
 async function paintThumbs() { // each cockpit once, clean and powered, over space; one at a time so the page stays live
-  for (const k of HANGAR()) { const c = createCockpit({ ship: k, background: "space", seed: 3 }); await c.ready; for (let i = 0; i < 40; i++) c.step();
+  for (const k of HANGAR()) { const c = createCockpit({ ship: k, background: "space", seed: 3, layout: "wrap" }); await c.ready; for (let i = 0; i < 40; i++) c.step();
     const t = document.createElement("canvas"); t.width = 200; t.height = 150; const x = t.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(c.canvas, 0, 0, 200, 150);
     thumbs[k] = t.toDataURL(); cards(); await new Promise((r) => setTimeout(r, 30)); } }
 function pickShip(k) { cp.setShip(k); cp.setModules(Object.fromEntries(MODULES.map((m) => [m, fitted.has(m) ? cond[m] || "new" : null])), true);
   if (k === "car") Object.assign(ctl, cp.getControls()); else cp.setControls(ctl); // the car comes with her key in, at S, on GUN
-  title(); cards(); switches(); }
+  title(); cards(); switches(); aspects(); }
 function title() { const s = SHIPS[cp.ship], id = baseOf(cp.ship), box = $("sidebox"), sel = $("side"); $("name").textContent = s.name;
-  $("tags").innerHTML = [s.type.toLowerCase(), ...(s.after ? ["cut like a " + s.after.toLowerCase()] : []), s.trim + " trim", s.len + " m", ...(s.door ? [s.door + " door"] : []), ...(s.glass ? [s.glass + " glass"] : [])].map((t) => `<span class="tag">${t}</span>`).join("");
+  $("tags").innerHTML = [s.type.toLowerCase(), ...(s.after ? ["cut like a " + s.after.toLowerCase()] : []), sizeOf(id) + " (" + COCKPIT_SIZES[cockpitSize(id)].room + ")", s.trim + " trim", s.len + " m", ...(s.door ? [s.door + " door"] : []), ...(s.glass ? [s.glass + " glass"] : [])].map((t) => `<span class="tag">${t}</span>`).join("");
   box.hidden = !PACKS[id]; if (!PACKS[id]) return; // a ship type: any side can fly her, in its own paint
   sel.innerHTML = [...Object.keys(FACTIONS), "police"].map((f) => `<option value="${f}"${f === s.paint ? " selected" : ""}>${f === "police" ? "the police" : FACTIONS[f].name}${f === SHIPS[id].paint ? " (as built)" : ""}</option>`).join("");
   sel.onchange = () => pickShip(addShip(PACKS[id], { side: sel.value })); }
@@ -310,17 +313,18 @@ let lastAt = 0;
 const listen = (c) => { for (const ev of Object.keys(EVENT_TEXT)) c.on(ev, (d) => { const what = d && d.module ? MODULE_LABELS[d.module] + " " + d.condition : ""; $("last").innerHTML = `Last: <b>${EVENT_TEXT[ev]}</b>${what ? " (" + what + ")" : ""}`; lastAt = performance.now(); }); };
 listen(cp);
 /** A new shape is a new cockpit: she is saved, made again that wide and loaded, so every mark, fire and pane comes along. */
-let aspectSeq = 0; // the last shape clicked wins, however the loads finish
+let made = layout, aspectSeq = 0; // the last shape clicked wins, however the loads finish
 async function setAspect(w) {
-  if (w === cp.width) return;
-  const seq = ++aspectSeq, next = createCockpit({ background: "space", ownHull: true, width: w });
+  if (w === cp.width && made === layout) return;
+  const seq = ++aspectSeq, next = createCockpit({ background: "space", ownHull: true, width: w, layout }), as = layout;
   listen(next); await next.ready; if (seq !== aspectSeq) return;
   await next.load(cp.save()); if (seq !== aspectSeq) return; // saved as she is now, after the art came: nothing done meanwhile is lost
   next.setControls(ctl); next.setReadings({ caution }); if (cutOn) next.emitter(true);
-  cp = next; window.cockpit = cp; view.width = cp.width; view.style.setProperty("--ar", cp.width / 300); aspects();
-  try { localStorage.setItem("cockpit-aspect", String(w)); } catch (e) { /* a private window */ }
+  cp = next; made = as; window.cockpit = cp; view.width = cp.width; view.style.setProperty("--ar", cp.width / 300); aspects();
+  try { localStorage.setItem("cockpit-aspect", String(w)); localStorage.setItem("cockpit-layout", layout); } catch (e) { /* a private window */ }
 }
-function aspects() { seg($("aspect"), ASPECTS, (v) => v === cp.width, setAspect, "seg"); }
+function aspects() { seg($("aspect"), ASPECTS, (v) => v === cp.width, setAspect, "seg");
+  $("layout").hidden = !WRAPPED.has(baseOf(cp.ship)); seg($("layout"), [["wrap", "Wrapped"], ["box", "Box"]], (v) => v === made, (v) => { layout = v; setAspect(cp.width); }, "seg"); }
 const meter = (t, v, cls) => `<span class="meter"><span>${t}</span><span class="bar"><b class="${cls}" style="width:${Math.round(v * 100)}%"></b></span><em>${Math.round(v * 100)}%</em></span>`;
 const level = (v) => (v < 0.25 ? "fail" : v < 0.6 ? "low" : "");
 /** The Systems tab follows what happens to her: a module whose instrument a hit broke (or the rig mended) shows it. */

@@ -95,18 +95,19 @@ test("her controls and her readings move what is drawn: the helm, the telegraph 
   c.setReadings({ caution: { FIRE: 1, HULL: 1 } }); run(4); const tiles = { x: dc.x + 42, y: dc.y + 2, w: 60, h: 42 }, t0 = hash(c, tiles); c.setReadings({ caution: { FIRE: 0, HULL: 0 } }); run(4); assert.notEqual(hash(c, tiles), t0, "the board's tiles are the caution panel");
 });
 
-test("she sees her own deck through her glass: the same picture in the box and wide, clear sky to starboard", async () => {
-  addShip(kestrel); assert.match(kestrel.art.wide.out, /^data:image\/png;base64,/);
+test("her glass is clear: nothing of the ship herself is painted outside it, and the box is the middle of the wide picture", async () => {
+  addShip(kestrel); assert.ok(!kestrel.art.wide.out);
   const box = await make({ ship: "kestrel" }), wide = await make({ ship: "kestrel", width: 720 }); for (let k = 0; k < 5; k++) { box.step(); wide.step(); }
   assert.equal(box.canvas.width, 400); assert.equal(wide.width, 720);
-  let deck = 0, same = 0;
-  for (let y = 60; y < 196; y += 2) for (let x = 14; x < 390; x += 2) { if (box.at(x, y) !== "glass") continue; const a = px(box, x, y), b = px(wide, x + 160, y);
-    if (a[3] === 255) { deck++; if (a.join() === b.join()) same++; assert.ok(x < 215, `her deck is to port of ${x},${y}`); } }
-  assert.ok(deck > 1500, "her deck shows in her port lights: " + deck); assert.equal(same, deck, "the box is the middle of the wide picture");
-  assert.ok(px(box, 300, 120)[3] < 64, "nothing of her to starboard: the sky");
-  const other = await make({ ship: "cockpit1" }); other.step(); await other.setShip("kestrel"); other.step(); assert.equal(px(other, 100, 190)[3], 255, "she brings her deck when a cockpit becomes her");
-  const solid = (c) => { let n = 0; for (let y = 0; y < 300; y += 3) for (let x = 0; x < 400; x += 3) if (c.at(x, y) === "glass" && px(c, x, y)[3] === 255) n++; return n; }, fresh = await make({ ship: "cockpit1" }); fresh.step();
-  await other.setShip("cockpit1"); other.step(); assert.equal(solid(other), solid(fresh), "and takes it with her");
+  let glass = 0; for (let y = 60; y < 196; y += 2) for (let x = 14; x < 390; x += 2) { const a = px(box, x, y); if (box.at(x, y) === "glass") { glass++; assert.ok(a[3] < 64, x + "," + y); } assert.equal(a.join(), px(wide, x + 160, y).join(), x + "," + y); }
+  assert.ok(glass > 5000);
+});
+
+test("a pack of a host's own may still paint something outside its glass (art.wide.out), under the marks, box and wide", async () => {
+  const c = createCanvas(720, 300), g = c.getContext("2d"); g.fillStyle = "#123456"; g.fillRect(0, 0, 720, 300);
+  const id = addShip({ ...kestrel, id: "own-outside", art: { wide: { ...kestrel.art.wide, out: c.toDataURL() } } });
+  for (const width of [400, 720]) { const q = await make({ ship: id, width }); q.step(); let n = 0; for (let y = 70; y < 190; y += 6) for (let x = 20; x < 380; x += 6) if (q.at(x, y) === "glass" && px(q, x + q.box.x, y)[3] === 255) n++; assert.ok(n > 300, width + ": " + n);
+    await q.setShip("kestrel"); q.step(); assert.ok(px(q, 300 + q.box.x, 120)[3] < 64, "and takes it with her"); }
 });
 
 test("she is damaged, saved, mended and ended like any other ship", async () => {
@@ -124,14 +125,14 @@ test("a fresh build reproduces her committed art and glass maps", async () => {
   for (const id of CAPITAL_IDS) { const field = path.join(out, id + ".json");
     execFileSync("python", [path.join(ROOT, "prep.py"), "--mask", path.join(ROOT, "masks", id + "_wide.png"), field], { stdio: "pipe" });
     execFileSync("node", [path.join(ROOT, "capital.cjs"), out, id, field], { stdio: "pipe" });
-    for (const s of ["on", "off", "out"]) { const f = id + "_wide_" + s + ".png"; if (!fs.existsSync(path.join(ROOT, "art", "capital", f))) continue;
+    for (const s of ["on", "off"]) { const f = id + "_wide_" + s + ".png"; if (!fs.existsSync(path.join(ROOT, "art", "capital", f))) continue;
       assert.ok(Buffer.compare(await pixels(path.join(out, "capital", f)), await pixels(path.join(ROOT, "art", "capital", f))) === 0, f + " differs"); }
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, "capital-data.json"), "utf8"))[id], JSON.parse(fs.readFileSync(path.join(ROOT, "capital-data.json"), "utf8"))[id], id + " glass map");
     assert.deepEqual(BRIDGES.find((p) => p.id === id).data, JSON.parse(fs.readFileSync(path.join(ROOT, "capital-data.json"), "utf8"))[id], id + ": run npm run embed"); }
 });
 
 // Her picture is held as the ships' are (test/picture.test.mjs): GOLDEN=write node --test test/capital.test.mjs prints it.
-const GOLDEN = { clean: "9296ba08e9171e59", hurt: "2ed751386c3d2d1a" };
+const GOLDEN = { clean: "9e38155799e6c13b", hurt: "5bcb6841df2ab040" };
 test("her picture is the one on record, clean and hurt", async () => {
   addShip(kestrel);
   const play = async (setup) => { const c = await make({ ship: "kestrel", background: "space", seed: 9 }); if (setup) setup(c); const h = createHash("sha256");
