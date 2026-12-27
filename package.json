@@ -38,11 +38,6 @@
       "import": "./bundle/fleet.mjs",
       "default": "./bundle/fleet.mjs"
     },
-    "./wraps/*": {
-      "types": "./bundle/wraps/*.d.mts",
-      "import": "./bundle/wraps/*.mjs",
-      "default": "./bundle/wraps/*.mjs"
-    },
     "./ships/*": {
       "types": "./bundle/ships/*.d.mts",
       "import": "./bundle/ships/*.mjs",
@@ -56,7 +51,8 @@
     "README.md"
   ],
   "scripts": {
-    "build": "python fleet.py && python prep.py out && node cockpits.cjs out && node car.cjs out && node capital.cjs out && node wraps.cjs --masks && python prep.py --wraps out && node wraps.cjs out && python pack.py out && npm run embed && python cuts.py && npm run bundle",
+    "build": "node car.cjs out && node wraps.cjs --masks && python prep.py --wraps out && node wraps.cjs out && python pack.py out && npm run embed && python cuts.py && npm run bundle",
+    "build:first": "python fleet.py && python prep.py out && node cockpits.cjs out && node capital.cjs out && python pack.py out",
     "embed": "node scripts/embed.mjs",
     "bundle": "node scripts/bundle.mjs",
     "test": "npm run test:unit && npm run test:perf",

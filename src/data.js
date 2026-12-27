@@ -189,7 +189,7 @@ export const KIT = {
 // and a row under it); a ship with a roof carries some of them overhead, on the frame.
 const part = (id, mod, kind, w, h, y, more) => ({ id, mod, kind, w, h, y, mount: y + h <= 110 ? "overhead" : "console", ...more });
 const G = {
-  console: (y, w, h) => part("console", null, "console", w, h, y),
+  console: (y, w, h, n = "") => part("console" + n, null, "console", w, h, y), // n: another desk beside the first ("-l")
   target: (y, look, flip) => part("target", "cpu", "mfd", look === "side" ? 93 : 82, look === "side" ? 58 : look === "tab" ? 62 : 74, y, look ? { look, flip: !!flip } : null),
   ownship: (y, look, flip) => part("ownship", "ownship", "mfd", look === "side" ? 93 : 82, look === "side" ? 58 : look === "tab" ? 62 : 74, y, look ? { look, flip: !!flip } : null),
   radar: (y, d, look) => part("radar", "scanner", "radar", d, d, y, look ? { look } : null),
@@ -241,8 +241,8 @@ for (const k in FLEET) KIT_STYLE[k] = fleetStyle(k);
 Object.assign(KIT, {
   // PC-17: her dials on the struts between the round windows; a porthole scope, the stick at the right hand of it
   cockpit1: [one(139, G.caution(3)),
-    { id: "power", mod: "power_core", kind: "power", v: true, x: 47, y: 112, w: 30, h: 52, mount: "strut-l" },
-    { id: "nav", mod: "navigation", kind: "nav", v: true, x: 324, y: 116, w: 30, h: 42, mount: "strut-r" },
+    { id: "power", mod: "power_core", kind: "power", v: true, x: 67, y: 100, w: 30, h: 52, mount: "strut-l" },
+    { id: "nav", mod: "navigation", kind: "nav", v: true, x: 302, y: 105, w: 30, h: 42, mount: "strut-r" },
     one(86, G.console(238, 228, 62)), { id: "plinth", mod: null, kind: "panel", x: 164, y: 212, w: 76, h: 30, mount: "console" },
     ...row(7, G.target(238, "tab"), G.weapons(228, true), G.throttle(228, 22, 70), [G.radar(218, 64, "port"), G.switches(282)], G.stick(232, 26, 66), [G.range(236), G.mining(273)], G.cooling(244), G.ownship(238, "tab"))],
   // DE-32: a yoke and a thrust quadrant, screens with their keys down the side, the weapons panel overhead
@@ -285,25 +285,25 @@ Object.assign(KIT, {
     ...row(54, G.caution(207), 3, G.power(206), G.nav(206), 3, G.switches(212), G.mining(208)),
     ...row(2, G.weapons(228, true), G.target(238, "tab"), 4, G.cooling(244), G.stick(234, 26, 66), 6, G.radar(238, 62, "hood"), 6, G.throttle(236, 22, 64), G.range(238), 4, G.ownship(238, "tab"))],
   // a cargo plane: the scope on a pedestal that stands up between the knee windows, dials and warnings in the corners of the roof
-  freighter: [one(6, G.power(6)), one(50, G.mining(8)), one(8, G.caution(36, 2)), one(348, G.nav(6)), one(356, G.range(40)), one(86, G.console(236, 228, 64)),
+  freighter: [one(6, G.power(6)), one(50, G.mining(8)), one(139, G.caution(7)), one(318, G.range(3)), one(348, G.nav(6)), one(86, G.console(236, 228, 64)),
     one(160, G.radar(168, 76)), one(156, G.switches(250)),
     ...row(2, G.target(226), G.stick(239, 54, 60), G.cooling(244)), ...row(237, G.throttle(228, 30, 70), G.weapons(228, true), G.ownship(226))],
   // a patrol boat: everything that is not steering is in the deckhead over the windows
   corvette: [...row(4, G.weapons(6, false), G.power(8), 4, G.caution(6), 4, G.nav(8), G.switches(12)), one(86, G.console(236, 228, 64)),
     ...row(2, G.target(226), G.cooling(244), [G.range(236), G.mining(272)], G.throttle(228, 30, 70), G.stick(240, 56, 58), G.radar(224, 76)), one(316, G.ownship(226))],
   // a high speed train: one long desk, the controller at the right hand, the warnings in a strip over the windshield
-  destroyer: [one(82, G.caution(6, 8)), one(2, G.console(236, 396, 64)), ...row(8, G.power(208), G.nav(208)), one(312, G.switches(212)),
+  destroyer: [one(82, G.caution(6, 8)), one(3, G.console(203, 96, 60, "-l")), one(307, G.console(206, 90, 60, "-r")), one(2, G.console(236, 396, 64)), ...row(8, G.power(208), G.nav(208)), one(312, G.switches(212)),
     ...row(6, G.target(242, "side", true), G.throttle(236, 22, 64), G.cooling(244), G.radar(238, 62), G.stick(250, 22, 50), [G.range(238), G.mining(274)], G.weapons(228, true), G.ownship(242, "side"))],
   // a supertanker: the helm and the telegraph, a small hooded scope, the rest in the deckhead
   tanker: [...row(4, G.range(3), G.mining(6), G.power(6)), one(139, G.caution(6)), ...row(266, G.nav(6), G.switches(11)), one(98, G.console(236, 220, 64)),
     ...row(2, G.cooling(244), G.target(226), G.weapons(228, true), G.throttle(234, 44, 64), G.stick(238, 62, 62), G.radar(242, 54, "hood"), G.ownship(226))],
   // a combine harvester: the wheel and the throttle at the left, the screens round a porthole scope, the warnings in a strip over the glass
-  bulker: [one(30, G.caution(4, 8)), one(300, G.switches(3)), one(2, G.console(234, 396, 66)), one(4, G.power(206)), one(48, G.mining(208)), one(300, G.nav(206)),
+  bulker: [one(30, G.caution(4, 8)), one(300, G.switches(3)), one(2, G.console(202, 74, 60, "-l")), one(296, G.console(202, 52, 60, "-r")), one(2, G.console(234, 396, 66)), one(4, G.power(206)), one(48, G.mining(208)), one(300, G.nav(206)),
     ...row(2, G.stick(239, 58, 60), G.throttle(238, 22, 62), G.target(238, "tab"), G.radar(240, 56, "port"), G.ownship(238, "tab"), G.range(238), G.cooling(244), G.weapons(228, true))],
   // an airliner: the yoke, the thrust levers on the pedestal, a glareshield row over the windshield
-  frigate: [...row(96, G.power(4), 2, G.caution(4), 2, G.nav(4), 2, G.switches(8)), one(96, G.console(236, 200, 64)), one(4, G.weapons(196, false)),
+  frigate: [...row(96, G.power(4), 2, G.caution(4), 2, G.nav(4), 2, G.switches(8)), one(96, G.console(236, 200, 64)), one(2, G.console(193, 96, 60, "-l")), one(4, G.weapons(196, false)),
     ...row(2, G.target(242, "side", true), G.stick(239, 54, 60), G.radar(226, 72), G.throttle(228, 30, 70), [G.range(236), G.mining(272)], G.cooling(244), G.ownship(242, "side"))],
   // a battleship: an armoured desk, the helm, the telegraph and a hooded scope, the warnings in a strip in the deckhead
-  cruiser: [one(82, G.caution(4, 8)), one(86, G.console(236, 228, 64)), ...row(2, G.power(206), G.nav(206), G.mining(208)), one(316, G.switches(212)),
+  cruiser: [one(82, G.caution(4, 8)), one(0, G.console(202, 115, 60, "-l")), one(300, G.console(202, 100, 60, "-r")), one(86, G.console(236, 228, 64)), ...row(2, G.power(206), G.nav(206), G.mining(208)), one(316, G.switches(212)),
     ...row(1, G.target(238, "tab"), G.throttle(234, 44, 64), G.stick(238, 58, 60), G.radar(244, 52, "hood"), [G.range(206), G.cooling(246, 50)], G.weapons(228, true), G.ownship(238, "tab"))],
 });

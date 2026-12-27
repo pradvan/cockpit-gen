@@ -9,7 +9,7 @@ const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), load
 const make = async (o = {}) => { const c = createCockpit({ env, seed: 42, ship: "cockpit6", ownFires: false, ...o }); await c.ready; return c; };
 const steps = (c, n) => { for (let k = 0; k < n; k++) c.step(); };
 const hash = (c) => { const d = c.canvas.getContext("2d").getImageData(0, 0, 400, 300).data; let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; };
-const GLASS = [200, 110], FRAME = [120, 40];
+const GLASS = [200, 110], FRAME = [28, 27];
 
 test("every glass and frame look can be asked for, and each one draws its own pixels", async () => {
   const base = await make(); steps(base, 3); const clean = hash(base);

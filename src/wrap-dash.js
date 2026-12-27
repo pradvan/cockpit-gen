@@ -1,4 +1,4 @@
-// The wrapped cockpits' dashes: built into each pack (scripts/embed.mjs), so the engine does not carry them.
+// The wrapped cockpits' dashes: where each ship's instruments stand when they run across the whole view.
 import { DASH as D } from "./data.js";
 
 const at = (x, p, slope) => ({ ...p, x, ...(slope ? { slope } : {}) });

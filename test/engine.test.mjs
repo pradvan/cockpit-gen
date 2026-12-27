@@ -160,15 +160,15 @@ test("a restored instrument looks exactly as it did, later hits included", async
 });
 
 test("PG-27 (cockpit5): a windshield, two wings and two skylights; each pane cracks, blows and is reglazed on its own", async () => {
-  const c = await make({ ship: "cockpit5", ownHull: true }), I = c._internals, centres = { main: [200, 120], wingL: [36, 150], wingR: [364, 150], skyL: [42, 40], skyR: [358, 40] };
+  const c = await make({ ship: "cockpit5", ownHull: true }), I = c._internals, centres = { main: [200, 120], wingL: [48, 168], wingR: [351, 168], skyL: [55, 74], skyR: [344, 74] };
   const ids = Object.fromEntries(Object.entries(centres).map(([k, [x, y]]) => [k, I.pane[y * 400 + x]]));
   assert.equal(ids.main, 0, "the windshield is pane 0"); assert.equal(new Set(Object.values(ids)).size, 5, "five separate panes: " + JSON.stringify(ids));
-  assert.ok(Object.values(ids).every((p) => p >= 0)); assert.ok(I.pane[132 * 400 + 76] < 0 && I.pane[132 * 400 + 324] < 0, "the strut lamps sit on the mullions, not on glass");
-  for (let x = 4; x < 100; x += 4) for (let y = 216; y < 300; y += 4) assert.ok(I.pane[y * 400 + x] < 0 && I.pane[y * 400 + 399 - x] < 0, "no glass behind the side monitors at " + x + "," + y);
+  assert.ok(Object.values(ids).every((p) => p >= 0));
+  for (let x = 4; x < 100; x += 4) for (let y = 220; y < 300; y += 4) assert.ok(I.pane[y * 400 + x] < 0 && I.pane[y * 400 + 399 - x] < 0, "no glass behind the side monitors at " + x + "," + y);
   const blown = []; c.on("blowout", (e) => blown.push(e.pane));
-  for (let k = 0; k < 40 && !blown.includes(ids.skyL); k++) { c.hit("bullet", 42, 40); c.update(50); }
+  for (let k = 0; k < 40 && !blown.includes(ids.skyL); k++) { c.hit("bullet", 55, 74); c.update(50); }
   assert.deepEqual(blown, [ids.skyL], "shooting the skylight blows the skylight and nothing else");
-  assert.equal(c.at(42, 40), "glass", "a blown pane is still an opening the game sees through");
+  assert.equal(c.at(55, 74), "glass", "a blown pane is still an opening the game sees through");
   for (let k = 0; k < 60; k++) c.step(); for (let k = 0; k < 6; k++) c.repairStages(1);
   assert.equal(c.state.blown.length, 0, "reglazed");
 });

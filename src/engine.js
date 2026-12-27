@@ -40,7 +40,7 @@ function browserEnv() {
 
 // The wide glass map of a ship (720 x 300, the box in its middle), decoded once.
 const WIDE_MAPS = new Map();
-function wideMap(d) { // d: a cockpit's glass maps (SHIP_DATA's entry, or a wrapped pack's data)
+function wideMap(d) { // d: a cockpit's glass maps (SHIP_DATA's entry)
   let m = WIDE_MAPS.get(d); if (m) return m;
   m = new Int8Array(MAX_W * H); let i = 0;
   for (const run of d.wide.rle.split(",")) { const [v, n] = run.split(":").map(Number); m.fill(v, i, i + n); i += n; }
@@ -64,7 +64,7 @@ function idsAt(d, vw, shut) {
  * @param {"open"|"shut"} [o.wings="open"] "shut": armour shutters closed over every pane outside the box, so a wide
  *   cockpit asks the game to draw its world no wider than the 4:3 box
  * @param {"box"|"wrap"} [o.layout="box"] "wrap": the cabin wraps round you and the instruments stand across the whole view,
- *   for a ship whose wrapped cockpit was added (addWrap()); any other ship comes as she always has
+ *   the car, and a cockpit of the host's own, come as they do in the box
  * @param {HTMLCanvasElement} [o.canvas] draw into this canvas (width x 300) instead of a new one
  * @param {"space"|"transparent"} [o.background="transparent"] "space" draws a placeholder starfield behind the glass
  * @param {boolean} [o.ownHull=false] hits lower the hull by themselves (the lab); otherwise the host sets the hull
@@ -92,8 +92,8 @@ export function createCockpit(o = {}) {
   let screens = o.screens || {}, R = {}; // R: readings from the host
   const PF = { cache: true, lighting: true, stats: false }; // setPerf(): the kept pictures, the cabin light, the timing of each frame
   const ext = { energy: 1, power: true };
-  const WRAP = o.layout === "wrap"; let wrapped = null; // the pack of the ship's wrapped cockpit, when that is what is shown
-  const wrapFor = (k) => (WRAP && !(o.images && o.images[k]) ? wrapOf(k) : null), mapsOf = (k) => { const w = wrapFor(k); return w ? w.data : SHIP_DATA[k]; };
+  const WRAP = o.layout === "wrap"; let wrapped = null; // the ship's wrapped dash, when that is what is shown
+  const wrapFor = (k) => (WRAP && !(o.images && o.images[k]) ? wrapOf(k) : null);
   let KB = null; // KB: the built kit (housing pictures, slots, controls): modules in slots round the cockpit
   const kit = createKit(env, o.labels || {}, { foot: o.foot !== false });
   // every live effect is plotted on the same whole-pixel grid as the art
@@ -150,7 +150,7 @@ export function createCockpit(o = {}) {
   const middle = (img) => { const c = env.createCanvas(W, H), x = c.getContext("2d"); x.drawImage(img, (img.width - W) / 2, 0, W, H, 0, 0, W, H); return c; };
   function loadShip(k) {
     if (!own(SHIP_DATA, k)) throw new Error("cockpit-gen: unknown ship " + k);
-    const was = ck; ck = k; wrapped = wrapFor(k); const d = mapsOf(k), given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
+    const was = ck; ck = k; wrapped = wrapFor(k); const d = SHIP_DATA[k], given = o.images && o.images[k], wide = VW !== W && d.wide && (!given || given.wide);
     pane = new Int8Array(VW * H);
     if (wide) { // the wide map cut to the view; the panes in view numbered in order, so the box's keep theirs
       const full = wideMap(d); viewIds = idsAt(d, VW, SHUTTERS); const to = new Int8Array(128).fill(-1); viewIds.forEach((q, p) => (to[q] = p));
@@ -171,7 +171,7 @@ export function createCockpit(o = {}) {
     for (const j of frameList) { din[j] = 0; q.push(j); }
     for (let h = 0; h < q.length; h++) { const j = q[h], x = xOf(j), y = yOf(j), nd = din[j] + 1; if (nd > 40) continue;
       for (const k2 of [x > X0 ? j - 1 : -1, x < X1 - 1 ? j + 1 : -1, y > 0 ? j - VW : -1, y < H - 1 ? j + VW : -1]) if (k2 >= 0 && din[k2] > nd) { din[k2] = nd; q.push(k2); } }
-    const A = given || (wrapped ? { ...wrapped.art, ...(ART[k].repaint && { repaint: ART[k].repaint }) } : ART[k]), crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null; // crop: a ship that comes as her wide art alone, the box its middle
+    const A = given || ART[k], crop = !wide && !A.on && !!A.wide, src = wide || crop ? A.wide : A, front = A.front || null; // crop: a ship that comes as her wide art alone, the box its middle
     frontOn = frontOff = carArt = null; // carArt: the car's live parts (frames and lid), drawn by the kit
     if (given) { setArt(src.on, src.off, src.out); if (front) { frontOn = front.on; frontOff = front.off; carArt = front.live ? { live: front.live, lid: front.lid } : null; } ready = Promise.resolve(); }
     else { setArt(null, null); const im = (u) => (u ? env.loadImage(u) : null);
@@ -1463,7 +1463,7 @@ export function createCockpit(o = {}) {
     const inst = {}; for (const [k, v] of KEEP) inst[k] = v; for (const i of INST) inst[instKey(i)] = instSave(i);
     for (const k of Object.keys(inst)) { if (!inst[k].dmg) delete inst[k]; else { const { fx, ...seeds } = inst[k]; inst[k] = seeds; } } // only damage, and as seeds: the pixels come back from them
     return {
-      v: SAVE_VERSION, width: VW, ...(SHUTTERS && { shut: true }), ...(wrapped && { layout: "wrap" }), ship: ck, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
+      v: SAVE_VERSION, width: VW, ...(SHUTTERS && { shut: true }), ...(wrapped && { layout: "wrap" }), ...(SHIP_DATA[ck].cabin && { cabin: SHIP_DATA[ck].cabin }), ship: ck, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
       hull: S.hull, air: S.air, smoke: S.smoke, hits: S.hits, crazed: [...S.crazed], blown: [...S.blown], damaged: S.damaged, vent: S.vent,
       ...(S.failing.length && { failing: S.failing.map(({ p, x, y, seed, t }) => ({ p, x, y, seed, t })) }), // the cracks come back from the seed
       marks: S.marks.map(({ type, x, y, p, seed, onFrame, a, v }) => ({ type, x, y, p, seed, onFrame: !!onFrame, ...(a != null && { a }), ...(v != null && { v }) })), // wires, glow and smoke come back from the seed
@@ -1505,7 +1505,7 @@ export function createCockpit(o = {}) {
       if (!Array.isArray(l.pal) || l.pal.length > SAVE_CAP.pal || !l.pal.every(fin) || typeof l.runs !== "string" || l.runs.length > SAVE_CAP.runs) throw new Error("cockpit-gen: a save layer that cannot be read (" + k + ")");
       try { atob(l.runs); } catch { throw new Error("cockpit-gen: a save layer that cannot be read (" + k + ")"); }
       layers[k] = { pal: l.pal.map((c) => +c >>> 0), runs: l.runs }; }
-    return { v: d.v, width: d.width, shut: !!d.shut, wrap: d.layout === "wrap", ship: d.ship, fitted: Array.isArray(d.fitted) ? d.fitted.filter((m) => MODULES.includes(m)) : [...MODULES],
+    return { v: d.v, width: d.width, shut: !!d.shut, wrap: d.layout === "wrap", cabin: d.cabin || 0, ship: d.ship, fitted: Array.isArray(d.fitted) ? d.fitted.filter((m) => MODULES.includes(m)) : [...MODULES],
       frame: Math.max(0, int(d.frame)), rng: int(d.rng), energy: num(d.energy, 1), power: d.power == null ? true : !!d.power,
       hull: clamp01(num(d.hull, 1)), air: clamp01(num(d.air, 1)), smoke: clamp01(num(d.smoke)), hits, crazed: (Array.isArray(d.crazed) ? d.crazed : []).filter(Number.isInteger), blown: (Array.isArray(d.blown) ? d.blown : []).filter(Number.isInteger),
       damaged, vent: v, ...(failing.length && { failing }), marks, fireSeq: d.fireSeq == null ? null : Math.max(0, int(d.fireSeq)), fires, drips, drops, conFx, inst, layers };
@@ -1526,9 +1526,9 @@ export function createCockpit(o = {}) {
     const sw = d.v === 1 ? W : snapWidth(d.width); // a save from another width: what is off this view is dropped, new wings start clean
     FITTED = new Set(d.fitted);
     const p = loadShip(d.ship); // a fresh cockpit for that ship, then the damage on top
-    if (d.wrap !== !!wrapped) d = otherLayout(d);
+    if (d.wrap !== !!wrapped || d.cabin !== (SHIP_DATA[d.ship].cabin || 0)) d = otherLayout(d); // her windows were others when it was saved, or her instruments stood elsewhere
     // a pane's number in the save's view, to its number in this one (-1: not in this view, or not a pane at all)
-    const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(mapsOf(d.ship), sw, d.shut), mp = (q) => { const r = from ? (from[q] == null ? -1 : viewIds.indexOf(from[q])) : q; return okPane(r) ? r : -1; };
+    const from = sw === VW && d.shut === SHUTTERS ? null : idsAt(SHIP_DATA[d.ship], sw, d.shut), mp = (q) => { const r = from ? (from[q] == null ? -1 : viewIds.indexOf(from[q])) : q; return okPane(r) ? r : -1; };
     const seen = (x) => sw === VW || (x >= X0 && x < X1), ps = (a) => [...new Set(a.map(mp).filter((q) => q >= 0))];
     const hits = {}; for (const [q, v] of Object.entries(d.hits)) if (mp(+q) >= 0) hits[mp(+q)] = v;
     const blown = ps(d.blown);

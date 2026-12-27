@@ -24,7 +24,7 @@ export const CAPITALS = {
     look: { steer: "helm", throttle: "drives", toggle: "rocker", hood: false, lamp: "a", body: "S", bez: "FR", knob: "H", soft: -1, paint: "#ffd890", red: "#ff4a3a", guard: ["#e8b020", "#14161c"] },
     kit: [
       ...D.row(4, D.weapons(3, false), 3, D.power(4)), D.one(148, D.decks(2)), ...D.row(256, D.nav(4), D.switches(9), D.cooling(3, 40)),
-      D.one(2, D.console(236, 396, 64)),
+      D.one(2, D.console(200, 116, 60, "-l")), D.one(2, D.console(236, 396, 64)),
       ...D.row(4, D.comms(205), 3, D.range(203), 3, D.mining(208)),
       D.one(150, D.plot(204, 100, 40)), D.one(169, D.radar(214, 62, "port")),
       D.one(2, D.target(238, "tab")), D.one(90, D.stick(239, 58, 60)), D.one(252, D.throttle(234, 62, 64)), D.one(316, D.ownship(238, "tab")),

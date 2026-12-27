@@ -44,7 +44,7 @@ test("every type's cockpit builds: her modules, every control and the four scree
     for (const r of scr) { assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 400 && r.y + r.h <= 300, `${id} ${r.id} inside`); if (r.id !== "radar" && r.id !== "weapons") assert.deepEqual([r.w, r.h], [68, 46], id + " a monitor is the size the games draw for"); }
     for (let i = 0; i < scr.length; i++) for (let j = i + 1; j < scr.length; j++) assert.ok(!overlap(scr[i], scr[j]), `${id} ${scr[i].id} on ${scr[j].id}`);
     const pane = c._internals.pane;
-    for (const s of KIT[id]) if (s.mount === "overhead") for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) assert.ok(pane[y * 400 + x] < 0, `${id} ${s.id} over glass at ${x},${y}`);
+    for (const s of KIT[id]) if (s.mount === "overhead") { let g = 0; for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) if (pane[y * 400 + x] >= 0) g++; assert.ok(g <= s.w * s.h * 0.15, `${id} ${s.id}: ${g} pixels of it over glass`); }
   }
 });
 

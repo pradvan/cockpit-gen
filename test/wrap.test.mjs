@@ -1,9 +1,10 @@
-// The wrapped layout (layout "wrap") and the cockpit sizes. Without the layout nothing changes, pack or no pack.
+// The wrapped layout (layout "wrap"), the cabin both layouts share, and the cockpit sizes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas, ImageData, loadImage } from "canvas";
-import { createCockpit, addShip, addWrap, cockpitSize, COCKPIT_SIZES, SHIPS, FLEET_IDS, MODULES, COCKPIT_CUTS } from "../src/index.js";
-import wraps from "../src/wraps/all.js";
+import { createCockpit, addShip, cockpitSize, COCKPIT_SIZES, SHIPS, FLEET_IDS, MODULES, COCKPIT_CUTS } from "../src/index.js";
+import { WRAP_DASH } from "../src/wrap-dash.js";
+import { SHIP_DATA } from "../src/assets.js";
 import kestrel from "../src/capitals/kestrel.js";
 import fleet from "../src/fleet/all.js";
 import { execFileSync } from "node:child_process";
@@ -18,15 +19,25 @@ const make = async (o) => { const c = createCockpit({ env, seed: 7, ship: "cockp
 const steps = (c, n) => { for (let k = 0; k < n; k++) c.step(); return c; };
 const shot = (c) => c.canvas.getContext("2d").getImageData(0, 0, c.width, 300).data;
 const hurt = (c) => { c.hit("missile", 200, 120); c.hitInstrument("cpu"); c.moduleHit("engine"); return steps(c, 40); };
-const plain = shot(hurt(await make({ width: 536 }))), asked = shot(hurt(await make({ width: 536, layout: "wrap" }))); // before any pack is added
-const IDS = wraps.map(addWrap), WIDTHS = [400, 480, 536, 704, 720];
+const IDS = Object.keys(WRAP_DASH), WIDTHS = [400, 480, 536, 704, 720];
 
-test("without the layout, or without a pack, the cockpit is the one it was", async () => {
-  assert.deepEqual(asked, plain, "asked for, no pack added");
-  const c = await make({ width: 536 }); assert.equal(c.layout, "box"); assert.deepEqual(shot(hurt(c)), plain, "a pack added, not asked for");
-  assert.ok(!("layout" in c.save()), "a box save has no new key");
-  const other = await make({ ship: "car", layout: "wrap" }); assert.equal(other.layout, "box");
-  assert.equal((await make({ layout: "wrap" })).layout, "wrap");
+test("both layouts are one cabin: the same windows, her instruments elsewhere", async () => {
+  const b = await make({ width: 536 }), w = await make({ width: 536, layout: "wrap" }); assert.equal(b.layout, "box"); assert.equal(w.layout, "wrap");
+  assert.deepEqual(b._internals.pane, w._internals.pane); assert.notDeepEqual(b.controls(), w.controls()); assert.ok(!("layout" in b.save()), "a box save does not name it");
+  const car = await make({ ship: "car", layout: "wrap" }); assert.equal(car.layout, "box"); assert.ok(!("cabin" in car.save()), "the car's windows are the ones she had");
+});
+
+test("a save from before these windows: each instrument's damage comes along, the marks on the glass that was do not", async () => {
+  const c = hurt(await make({ width: 536 })); c.blowout(0, { now: true }); steps(c, 3); const now = JSON.parse(JSON.stringify(c.save())), old = { ...now }; assert.equal(now.cabin, 2); delete old.cabin;
+  const lv = (q) => q.instruments().map((i) => i.module + i.level).sort();
+  const same = await make({ width: 536 }); await same.load(now); assert.deepEqual(same.state.blown, [0]); assert.ok(same.state.marks > 0);
+  const n = await make({ width: 536 }); await n.load(old); assert.deepEqual(lv(n), lv(c)); assert.equal(n.hull, c.hull); assert.deepEqual(n.state.blown, []); assert.equal(n.state.marks, 0); steps(n, 3);
+  const car = await make({ ship: "car" }); car.hit("bullet", 200, 100); steps(car, 2); const back = await make({ ship: "car" }); await back.load(car.save()); assert.equal(back.state.marks, car.state.marks, "the car keeps hers");
+});
+
+test("a pack from before these windows still flies, in the box", async () => {
+  const tug = SHIP_DATA.tug, { cabin, ...old } = tug; assert.equal(cabin, 2);
+  try { SHIP_DATA.tug = old; assert.equal((await make({ ship: "tug", layout: "wrap" })).layout, "box"); } finally { SHIP_DATA.tug = tug; }
 });
 
 for (const ship of IDS) for (const width of WIDTHS) test(`${ship} at ${width}: every instrument and control of the box is there, in view and in no other's way`, async () => {
@@ -104,8 +115,6 @@ test("a save goes to another width, and to the other layout with the instruments
 test("the end of the ship plays out, and a side of the view can be shuttered", async () => {
   for (const ship of IDS) { const c = await make({ ship, width: 536, layout: "wrap", wings: "shut" }); assert.notEqual(c.at(-40, 130), "glass"); let gone = false; c.on("gone", () => { gone = true; }); c.annihilate({ kind: "chain" }); steps(c, 480); assert.ok(gone, ship); c.reset(); steps(c, 2); }
 });
-
-test("addWrap takes only a wrapped cockpit's pack", () => { for (const p of [null, {}, kestrel, { ...wraps[0], dash: [] }]) assert.throws(() => addWrap(p), /not a wrapped/); assert.equal(addWrap(wraps[0]), wraps[0].id); });
 
 test("cockpit sizes: every ship has one, the big ships a bridge, the rest by their length", () => {
   const S = Object.keys(COCKPIT_SIZES); assert.deepEqual(S, ["car", "light", "medium", "heavy", "capital"]);

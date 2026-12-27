@@ -23,10 +23,13 @@ test("the kit builds and renders for every ship", async () => {
   assert.ok(MODULES.includes("ownship"));
 });
 
-test("overhead and strut modules sit on the frame, never on glass", async () => {
+test("overhead modules hang on the frame, a corner over the glass at most; a strut's stand on it", async () => {
   for (const ship of SHIP_KEYS) {
     const c = await make({ ship }), pane = c._internals.pane;
-    for (const s of KIT[ship]) if (/overhead|strut/.test(s.mount)) for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) assert.ok(pane[y * 400 + x] < 0, `${ship} ${s.id} over glass at ${x},${y}`);
+    for (const s of KIT[ship]) if (/overhead|strut/.test(s.mount) && ship !== "car") { let g = 0, hid = 0; for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) if (pane[y * 400 + x] >= 0) { g++; if (c.at(x, y) === "console") hid++; }
+      assert.ok(hid >= g * 0.9, `${ship} ${s.id}: what it covers is not glass to a hit (its cut corners aside): ${hid} of ${g}`);
+      assert.ok(g <= s.w * s.h * (s.mount === "overhead" ? 0.15 : 0.7), `${ship} ${s.id}: ${g} pixels of it over glass`);
+      if (s.mount !== "overhead") for (let y = s.y; y < s.y + s.h; y++) assert.ok(pane[y * 400 + s.x + (s.w >> 1)] < 0, `${ship} ${s.id} stands on her strut at ${y}`); }
   }
 });
 

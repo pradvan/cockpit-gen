@@ -26,11 +26,6 @@ export type DashSlot = { id: string; mod: string | null; kind: string; x: number
 export interface CustomShipPack { id: string; data: ShipPack["data"]; art: { wide: { on: string; off: string; /** What she shows of herself through her glass (720x300), drawn under the glass marks. */ out?: string } };
   ship: { name: string; ink: string; trim?: "civilian" | "utility" | "military" | "luxury"; type?: string; after?: string; [k: string]: unknown };
   paint: { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face?: string }; kit: DashSlot[]; look?: Record<string, unknown> }
-/** A ship's wrapped cockpit (bundle/wraps/<ship>.mjs): her glass maps and art as seen from the seat, and her dash for each width
- *  of view (from: the narrowest it is for). A dash part's slope turns it toward the seat: pixels it steps down for each one out. */
-export interface WrapPack { id: string; data: ShipPack["data"]; art: { wide: { on: string; off: string } }; dash: { from: number; kit: (DashSlot & { slope?: number })[] }[] }
-/** Add a wrapped cockpit, for createCockpit({ layout: "wrap" }). Returns its ship key; adding it again is harmless. */
-export function addWrap(pack: WrapPack): string;
 export type CockpitSize = "car" | "light" | "medium" | "heavy" | "capital";
 /** The cockpit sizes, smallest first: the ship lengths each covers in metres (from <= length < to) and the sort of room it is. */
 export const COCKPIT_SIZES: Record<CockpitSize, { name: string; room: "cabin" | "canopy" | "cockpit" | "flight deck" | "bridge"; from: number; to: number }>;
@@ -100,9 +95,8 @@ export interface CockpitOptions {
   /** "shut": armour shutters closed over every pane outside the box, so a wide cockpit asks the game to draw its world
    *  no wider than 4:3 (the wings are wall). Default "open". No effect at width 400. */
   wings?: "open" | "shut";
-  /** "wrap": the cabin closes round you and the instruments stand across the whole view, the outer ones turned toward the
-   *  seat. For a ship whose wrapped cockpit was added (addWrap); any other comes as she does in "box" (cockpit.layout says
-   *  which it is). Instruments and controls may then sit at x < 0 and x >= 400. Default "box". Fixed for the cockpit's life. */
+  /** "box": the instruments stand in the 4:3 middle, wherever the view ends. "wrap": they stand across the whole view, the
+   *  outer ones turned toward the seat; every ship has it but the car and a cockpit of your own (cockpit.layout says which it is). Instruments and controls may then sit at x < 0 and x >= 400. Default "box". Fixed for the cockpit's life. */
   layout?: "box" | "wrap";
   /** Draw into this canvas (width x 300) instead of a new one. */
   canvas?: HTMLCanvasElement;
@@ -191,7 +185,7 @@ export interface CockpitState {
 
 /** Opaque, versioned save data: store it as JSON, hand it back to load(). */
 /** v 2 keeps the view's width (and shut wings); a v 1 save is a 4:3 one. Either loads at any width. */
-export interface CockpitSave { v: 1 | 2; ship: ShipKey; width?: number; shut?: boolean; layout?: "wrap"; [k: string]: unknown }
+export interface CockpitSave { v: 1 | 2; ship: ShipKey; width?: number; shut?: boolean; layout?: "wrap"; cabin?: number; [k: string]: unknown }
 
 export interface CockpitEvents {
   /** A pane has started to give way: cracks race across it from (x, y), and it blows out `seconds` later (a creak, a crackle). */

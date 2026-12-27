@@ -2,15 +2,15 @@
 //   node scripts/wrap-sheet.mjs [ship,ship|all] [off|hurt|""] [width,width]
 import fs from "node:fs";
 import { createCanvas, ImageData, loadImage } from "canvas";
-import { createCockpit, addShip, addWrap } from "../src/index.js";
-import wraps from "../src/wraps/all.js";
+import { createCockpit, addShip } from "../src/index.js";
+import { WRAP_DASH } from "../src/wrap-dash.js";
 import capitals from "../src/capitals/all.js";
 import fleet from "../src/fleet/all.js";
 import { paintSky } from "./sky.mjs";
 const env = { createCanvas, createImageData: (w, h) => new ImageData(w, h), loadImage }, [only, how = "", sizes] = process.argv.slice(2);
 for (const p of [...fleet, ...capitals]) addShip(p);
 fs.mkdirSync("out/wrap-sheet", { recursive: true });
-for (const p of wraps) { addWrap(p); if (only && only !== "all" && !only.split(",").includes(p.id)) continue;
+for (const p of Object.keys(WRAP_DASH).map((id) => ({ id }))) { if (only && only !== "all" && !only.split(",").includes(p.id)) continue;
   for (const width of sizes ? sizes.split(",").map(Number) : [400, 480, 536, 704]) {
     const c = createCockpit({ env, seed: 5, ship: p.id, width, layout: "wrap" }); await c.ready;
     c.setControls({ throttle: 2, stick: 0.2, arm: 1, selector: 1, range: 1 }); for (let i = 0; i < 140; i++) c.step();

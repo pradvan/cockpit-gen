@@ -5,23 +5,31 @@ the version you copy before you swap it in.
 
 ## 0.5.0 (2026-12-26)
 
-- **A cockpit that wraps round you**: `createCockpit({ layout: "wrap" })`. Seen from the seat, the windows turn away to the
-  sides, the frames thicken as they come near, and the instruments stand across the whole view, the outer ones turned toward
-  you. Each shape of screen has a dash laid out for it. All four cockpit ships, the fifteen types and HSC-07
-  have one, each a pack for the new `addWrap()`: `bundle/wraps/<ship>.mjs` (`bundle/wraps.js` has them all for a plain
-  script, `window.CockpitGenWraps`). A ship whose pack was not added comes as she always has; `cockpit.layout` says which.
-- **Seven big ships have a bridge** in it: FF-37, the destroyer, the tanker, the bulker, the frigate, the cruiser and HSC-07.
-  A hall of glass with stations and seats under the windows, each her own shape.
-- **Cockpit sizes**: `cockpitSize("tug")` is `"light"`. Five of them: `car`, `light` (under 20 m),
-  `medium` (under 30 m), `heavy` (under 100 m), `capital`; the big types are
-  `capital` whatever their length. `COCKPIT_SIZES` has their limits and the sort of room each is.
+The cockpits look different after this one. The calls are the same: nothing is removed and nothing is renamed.
+
+- **Every cockpit but the car's is redrawn, seen from the seat.** The windows turn away to the sides in true proportion on
+  a wide screen, and the cabin is one structure: a thin frame between each two panes, each ship's fastened her own way, and
+  ribs that run on over your head. This is the art in `bundle/cockpit.*` and in every pack of `bundle/ships/`: take both.
+- **Seven big ships have a bridge**: FF-37, the destroyer, the tanker, the bulker, the frigate, the cruiser and HSC-07. A
+  wall of glass with stations and seats under the windows, each her own shape.
+- **Instruments across the whole view**: `createCockpit({ layout: "wrap" })` stands them from edge to edge, the outer ones
+  turned toward you, with a dash laid out for each shape of screen. They may then sit at x < 0 and x >= 400, and a turned
+  screen's `screenRects()` entry has a `slope`. Without it they stand in the 4:3 middle as before. `cockpit.layout` says
+  which it is; the car and a cockpit of your own are always `"box"`.
+- **In the box the instruments are where they were**, but for these: PC-17's power and navigation dials moved onto her new
+  struts, and the freighter's warnings and range switch moved up between her other overhead panels.
+- **Pane numbers are new**, as the windows are. If your game names a pane by its number (`blowout(3)`), look again.
+- **Old saves load.** One from before these windows brings the hull, the fires and each instrument's damage; the marks on
+  the old glass are left behind. The same goes for a save taken from one layout to the other. A save now has `cabin`.
+- **Overhead panels may cover a corner of the glass** (15% of the panel at most); a hit there is on the panel.
+- **Cockpit sizes**: `cockpitSize("tug")` is `"light"`. Five of them: `car`, `light` (under 20 m), `medium` (under 30 m),
+  `heavy` (under 100 m) and `capital`; the big types are `capital` whatever their length. `COCKPIT_SIZES` has their limits
+  and the sort of room each is.
 - **HSC-07's glass is clear**: her pack no longer paints her roof deck and turrets outside her windows. What is out there is
   the game's to draw. (A pack of your own may still carry `art.wide.out`.)
-- **The glass from outside matches the new windows**: `CUTS` is cut from the wrapped cockpits now, and `COCKPIT_CUTS` has the
-  same for the four cockpit ships and the carrier. Take ship-gen 0.10.0 with this one: it draws them.
-- **Nothing else you have changes.** Without `layout: "wrap"` every other picture, number, control and save is as it was. In a wrapped
-  cockpit instruments and controls may sit in the wings (x < 0, x >= 400), and a turned screen's `screenRects()` entry has a
-  `slope`. A save goes from one layout to the other: each instrument's damage comes along, marks on the glass do not.
+- **The glass from outside matches**: `CUTS` is cut from the new windows, and `COCKPIT_CUTS` has the same for the four
+  cockpit ships and the carrier. Take ship-gen 0.10.0 with this one: it draws them.
+- **A smaller file**: `bundle/cockpit.mjs` is 0.93 MB, from 1.16.
 
 ## 0.4.3 (2026-12-24)
 
