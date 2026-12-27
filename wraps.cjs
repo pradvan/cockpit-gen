@@ -153,7 +153,7 @@ for (const [id, windowsOf] of Object.entries(WINDOWS)) {
   const c = CAPITALS[id], ship = c ? K.cabin(id, c.paint, c.cut, c.seed) : own[id], ink = c ? c.ship.ink : (TYPE_COCKPITS[id] || COCKPITS[id]).ink;
   WRAPS[id] = { windows: () => framed(id, windowsOf()), ship, after: windowsOf().room === "hall" ? (buf, on) => bridge(buf, on, { hull: ship.H, steel: ship.S }, framed(id, windowsOf()).sill, inkOf(ink), leatherOf(SEATS[id])) : null };
 }
-module.exports = { WRAPS, windows, grid, span, neg, mask }; // and the window builders, for a game that paints cabins of its own
+module.exports = { WRAPS, windows, grid, span, neg, mask, shell, W }; // and the window builders, for a game that paints cabins of its own
 if (require.main === module) {
   const [OUT = "out", ONLY] = process.argv.slice(2), MASKS = OUT === "--masks", { spawn } = require("child_process"), ids = ONLY ? ONLY.split(",") : Object.keys(WRAPS), N = 5;
   if (!ONLY) { // all of them: a few at a time, each lot in a process of its own
