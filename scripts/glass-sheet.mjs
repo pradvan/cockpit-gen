@@ -16,6 +16,6 @@ for (const [r, grade] of ids.entries()) for (const [s, name] of GLASS_STAGES.ent
   if (s === 3) c.blowout(p.pane, { now: true });
   c.repairStages(0); for (let k = 0; k < (s === 3 ? 260 : 150); k++) c.step();
   const X = s * (CW + 8), Y = r * (CH + T + 6); x.drawImage(c.canvas, 0, 0, CW, CH, X, Y + T, CW, CH);
-  x.fillStyle = "#e8e4d8"; x.font = "12px monospace"; x.fillText(`${GLASS_GRADES[grade].name}: ${name}${n ? `, after ${n}` : ""}`, X + 4, Y + 13);
+  x.fillStyle = "#e8e4d8"; x.font = "12px monospace"; x.fillText(`${GLASS_GRADES[grade].name}: ${name}${n && name !== "gone" ? `, after ${n}` : ""}`, X + 4, Y + 13);
 }
 fs.mkdirSync(out, { recursive: true }); const f = path.join(out, `glass-${ship}-${type}.png`); fs.writeFileSync(f, sheet.toBuffer("image/png")); console.log(f);
