@@ -30,10 +30,13 @@ export interface CustomShipPack { id: string; data: ShipPack["data"]; art: { wid
   wrapped?: { data: ShipPack["data"]; art: CustomShipPack["art"]; kit: { from: number; kit: DashSlot[] }[] } }
 export type CockpitSize = "car" | "light" | "medium" | "heavy" | "capital";
 /** The cockpit sizes, smallest first: the ship lengths each covers in metres (from <= length < to) and the sort of room it is. */
-export const COCKPIT_SIZES: Record<CockpitSize, { name: string; room: "cabin" | "canopy" | "cockpit" | "flight deck" | "bridge"; from: number; to: number }>;
+export const COCKPIT_SIZES: Record<CockpitSize, { name: string; room: "cabin" | "canopy" | "cockpit" | "flight deck" | "bridge"; from: number; to: number; damage: [far: number, near: number] }>;
 /** The size of a ship's cockpit, by ship key (a type needs no pack for it) or by length in metres. null when it cannot be told.
  *  A cockpit of your own may say its size in its pack (ship.size); otherwise it goes by ship.len. */
 export function cockpitSize(shipOrLength: string | number): CockpitSize | null;
+/** How big damage is drawn in that cockpit, 1 as in a small one: far (windows, frame, ceiling, crew stations) and near (your own console).
+ *  A pack of your own sets it by saying its size (ship.size); one whose size cannot be told is [1, 1]. */
+export function damageScale(shipOrLength: string | number): [far: number, near: number];
 export function addShip(pack: ShipPack, o?: { side?: string }): ShipKey;
 /** A cockpit of your own: returns her id, the ship key to make her with. She has the one paint (no side). */
 export function addShip(pack: CustomShipPack): string;

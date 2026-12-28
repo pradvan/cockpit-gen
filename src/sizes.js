@@ -9,11 +9,11 @@ import { UNIVERSE } from "./universe.mjs";
  * seat; "heavy" a flight deck; "capital" a bridge: a hall with a station under every window.
  */
 export const COCKPIT_SIZES = {
-  car: { name: "Car", room: "cabin", from: 0, to: 7 },
-  light: { name: "Light", room: "canopy", from: 7, to: 20 },
-  medium: { name: "Medium", room: "cockpit", from: 20, to: 30 },
-  heavy: { name: "Heavy", room: "flight deck", from: 30, to: 100 },
-  capital: { name: "Capital", room: "bridge", from: 100, to: Infinity },
+  car: { name: "Car", room: "cabin", from: 0, to: 7, damage: [1, 1] },
+  light: { name: "Light", room: "canopy", from: 7, to: 20, damage: [1, 1] },
+  medium: { name: "Medium", room: "cockpit", from: 20, to: 30, damage: [0.9, 1] },
+  heavy: { name: "Heavy", room: "flight deck", from: 30, to: 100, damage: [0.8, 1] },
+  capital: { name: "Capital", room: "bridge", from: 100, to: Infinity, damage: [0.5, 0.75] },
 };
 /** The ships on the list that have a bridge. */
 const BRIDGES = ["cockpit4", "destroyer", "tanker", "bulker", "frigate", "cruiser"];
@@ -35,3 +35,10 @@ export function cockpitSize(what) {
   if (typeof len !== "number" || !(len > 0)) return null;
   return Object.keys(COCKPIT_SIZES).find((k) => len < COCKPIT_SIZES[k].to) || "capital";
 }
+
+/**
+ * How big damage is drawn in a cockpit: [far, near], 1 as in a small one. In a bigger room everything stands further
+ * off, so a hole, a crack, a wire or a spill in it is smaller. far: the windows, the frame, the ceiling and the crew's
+ * stations; near: your own console. A cockpit whose size cannot be told is a small one.
+ */
+export const damageScale = (what) => (COCKPIT_SIZES[cockpitSize(what)] || COCKPIT_SIZES.light).damage;

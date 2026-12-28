@@ -1,7 +1,7 @@
 // cockpit-gen: a 400x300 pixel-art cockpit that takes damage. See README.md for the API.
 export { createCockpit } from "./engine.js";
 export { addShip, FLEET_IDS } from "./fleet.js";
-export { COCKPIT_SIZES, cockpitSize } from "./sizes.js";
+export { COCKPIT_SIZES, cockpitSize, damageScale } from "./sizes.js";
 export { viewWidth, MAX_W } from "./util.js";
 export { createPopout } from "./popout.js";
 export { MODULES, MODULE_LABELS, CONDITIONS, SHIPS, WEAPONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, KIT, CAUTIONS, FLEET, DASH } from "./data.js";

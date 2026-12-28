@@ -413,6 +413,15 @@ working ship or warship is flown from a bridge whatever her length, so she is `c
 | `heavy` | 30 to 100 m | flight deck | DE-32 |
 | `capital` | 100 m and up, and the big types | bridge | FF-37, destroyer, tanker, bulker, frigate, cruiser, HSC-07 |
 
+**Damage is drawn to fit the room.** On a bridge the windows, the ceiling and the crew's stations stand well away from
+you, so a bullet hole, a crack, a fallen wire, a spill or a fire there is smaller than in a fighter; your own console is
+nearer, so what breaks on it is bigger than that. `COCKPIT_SIZES[size].damage` is `[far, near]`, and `damageScale(ship)`
+reads it for a ship: `[1, 1]` for `car` and `light`, `[0.9, 1]` for `medium`, `[0.8, 1]` for `heavy`, `[0.5, 0.75]` for
+`capital`. Only the drawing changes: a hit counts for as much as ever. A cockpit of your own takes it from `ship.size` (or
+`ship.len`) in its pack.
+
+![The same bullet, beam and missile hits in a fighter, a DE-32 and a cruiser's bridge](docs/scale.png)
+
 ### The instruments
 
 Every cockpit carries its instruments in slots round the ship's frame, drawn in the frame's own style: a guarded POWER MASTER, a CAUTION panel, NAV, a round RADAR with its range knob, a yaw stick, a

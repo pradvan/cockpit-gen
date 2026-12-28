@@ -132,7 +132,7 @@ test("a fresh build reproduces her committed art and glass maps", async () => {
 });
 
 // Her picture is held as the ships' are (test/picture.test.mjs): GOLDEN=write node --test test/capital.test.mjs prints it.
-const GOLDEN = { clean: "877ca1f85c6d1bf7", hurt: "4d248bd5111a3355" };
+const GOLDEN = { clean: "877ca1f85c6d1bf7", hurt: "deb46692560b7c2d" };
 test("her picture is the one on record, clean and hurt", async () => {
   addShip(kestrel);
   const play = async (setup) => { const c = await make({ ship: "kestrel", background: "space", seed: 9 }); if (setup) setup(c); const h = createHash("sha256");

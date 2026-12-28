@@ -3,6 +3,21 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.7.0 (2026-12-28)
+
+**Damage is drawn to fit the room.** Marks, cracks, crazing, wires, spills, fires, sparks, smoke and blasts were one size in
+every cockpit, so on a bridge a bullet hole was as wide as a crew chair. They now go by the size of the cockpit and by how
+far off the damaged part stands.
+
+- **`COCKPIT_SIZES[size].damage`** is `[far, near]`: far for the windows, the frame, the ceiling and the crew's stations, near for
+  your own console. Car and light `[1, 1]`, medium `[0.9, 1]`, heavy `[0.8, 1]`, capital `[0.5, 0.75]`. `damageScale(ship)` reads it.
+- **Small cockpits are the same to the pixel** (PC-17, the shuttle, courier, tug, fighter, cutter, interceptor, the car, and a cockpit
+  of your own that gives no size). Medium and bigger ones change where they are damaged, so picture records of those need
+  making again.
+- **Only the drawing changes.** What a pane takes, what a hit breaks, the events and the saves are as they were; an older save
+  opens with its marks drawn the new size.
+- `node scripts/scale-sheet.mjs` draws the same damage in a cockpit of each size.
+
 ## 0.6.0 (2026-12-28)
 
 **Glass comes in four grades**, `plain`, `laminated`, `armoured` and `bulletproof`, and every ship has one (`SHIPS[k].grade`,
