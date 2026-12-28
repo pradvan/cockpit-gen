@@ -9,7 +9,7 @@
 // game prints capitals. Ids never change: saves and code key on them.
 
 /** Bumped by one on every change to this file's data. A copy says which it is. */
-export const VERSION = 20;
+export const VERSION = 21;
 
 /**
  * The six factions. colour: the one colour a side is known by everywhere (flags, names, standings). emblem: its sign in
@@ -42,6 +42,21 @@ export const DOORS = ["plug", "blast", "iris", "double", "hinged"];
 export const FAMILIES = ["round", "straight"];
 export const TRIMS = ["civilian", "utility", "military", "luxury"];
 
+/**
+ * How strong a ship's cockpit glass is, weakest first (GLASS is its shape, this is what it is made of; a ship's grade says
+ * which she has). hold: how much a pane takes before it goes, laminated being 1. takes: the share of each kind of hit
+ * that counts against it, a round (shot), a beam, a warhead (blast), a collision (ram), a light knock (a crate, debris): 0
+ * marks the glass and no more. plate: how thick a pane is as plating, for a hull seen from outside.
+ */
+export const GLASS_GRADES = {
+  plain: { name: "Plain", hold: 0.6, plate: 1, takes: { shot: 1, beam: 1, blast: 1, ram: 1, knock: 1 }, about: "One clear sheet, as in a car. Cheap to replace, and it will need replacing." },
+  laminated: { name: "Laminated", hold: 1, plate: 2, takes: { shot: 1, beam: 1, blast: 1, ram: 1, knock: 1 }, about: "Two sheets with a film between. It crazes before it goes, so there is a warning." },
+  armoured: { name: "Armoured", hold: 2.2, plate: 4, takes: { shot: 0.8, beam: 0.8, blast: 1, ram: 0.8, knock: 0 }, about: "Thick layered glass in a steel lip. Knocks do nothing; it takes a real fight to open." },
+  bulletproof: { name: "Bulletproof", hold: 3.5, plate: 8, takes: { shot: 0, beam: 0.25, blast: 1, ram: 0.5, knock: 0 }, about: "No round gets through, however many land. Warheads can still bring it down, one after another." },
+};
+/** What a pane goes through, whatever its grade: the same four steps as a walker's armour (mech-gen's stageOf, 0 to 3). */
+export const GLASS_STAGES = ["whole", "cracked", "crazed", "gone"];
+
 /** The rooms a ship is made of, and what a panel calls each. crewed: it needs a crew, and so air, to work. */
 export const ROOMS = {
   bridge: { name: "Bridge", label: "BRIDGE", crewed: true },
@@ -57,38 +72,40 @@ export const ROOMS = {
  * The cockpits: four ships and a space car. craft: "ship" or "car" (a car is not a ship: SHIP_COCKPITS and SHIP_IDS
  * leave it out). name: her designation (the type's letters and her length in metres). type: the designation spelled
  * out. decks: as a ship type's. trim: her cockpit's fit. hull: her hull's id in ship-gen (the car's too: ship-gen draws her from outside). len: metres. family,
- * glass, door: as a faction's. ink: the colour of her instruments. maker: whose lines she has. field: who flies her.
+ * glass, door: as a faction's. ink: the colour of her instruments. maker: whose lines she has. grade: how strong
+ * her glass is (GLASS_GRADES). field: who flies her.
  * In the order a picker shows them.
  */
 export const COCKPITS = {
-  cockpit1: { craft: "ship", name: "PC-17", type: "Patrol Craft", trim: "civilian", hull: "civix", len: 17.7, decks: 1, family: "round", glass: "bubble", door: "plug", ink: "#ffb030", role: "war", maker: "settlers", field: ["settlers", "independent"] },
-  cockpit6: { craft: "ship", name: "DE-32", type: "Destroyer Escort", trim: "utility", hull: "takoma", len: 32.3, decks: 2, family: "straight", glass: "bomber", door: "blast", ink: "#3cdc64", role: "war", maker: "nomads", field: ["nomads", "settlers"] },
-  cockpit4: { craft: "ship", name: "FF-37", type: "Frigate", trim: "military", hull: "silvrado", len: 37.4, decks: 2, family: "round", glass: "bands", door: "iris", ink: "#ff5040", role: "war", maker: "pirates", field: ["pirates", "cult"] },
-  cockpit5: { craft: "ship", name: "PG-27", type: "Patrol Gunboat", trim: "luxury", hull: "aurum", len: 27.4, decks: 1, family: "straight", glass: "raked", door: "double", ink: "#ffd890", role: "war", maker: "corp", field: ["corp", "independent"] },
-  car: { craft: "car", name: "HC-5", type: "Hardtop Cruiser", trim: "civilian", hull: "hardtop", len: 5.4, decks: 1, family: "round", glass: "wrap", door: "hinged", ink: "#22b0a4", role: "trade", maker: "settlers", field: ["settlers", "independent"] },
+  cockpit1: { craft: "ship", name: "PC-17", type: "Patrol Craft", trim: "civilian", hull: "civix", len: 17.7, decks: 1, family: "round", glass: "bubble", door: "plug", ink: "#ffb030", role: "war", maker: "settlers", grade: "laminated", field: ["settlers", "independent"] },
+  cockpit6: { craft: "ship", name: "DE-32", type: "Destroyer Escort", trim: "utility", hull: "takoma", len: 32.3, decks: 2, family: "straight", glass: "bomber", door: "blast", ink: "#3cdc64", role: "war", maker: "nomads", grade: "armoured", field: ["nomads", "settlers"] },
+  cockpit4: { craft: "ship", name: "FF-37", type: "Frigate", trim: "military", hull: "silvrado", len: 37.4, decks: 2, family: "round", glass: "bands", door: "iris", ink: "#ff5040", role: "war", maker: "pirates", grade: "bulletproof", field: ["pirates", "cult"] },
+  cockpit5: { craft: "ship", name: "PG-27", type: "Patrol Gunboat", trim: "luxury", hull: "aurum", len: 27.4, decks: 1, family: "straight", glass: "raked", door: "double", ink: "#ffd890", role: "war", maker: "corp", grade: "armoured", field: ["corp", "independent"] },
+  car: { craft: "car", name: "HC-5", type: "Hardtop Cruiser", trim: "civilian", hull: "hardtop", len: 5.4, decks: 1, family: "round", glass: "wrap", door: "hinged", ink: "#22b0a4", role: "trade", maker: "settlers", grade: "plain", field: ["settlers", "independent"] },
 };
 
 /**
  * The ship types, smallest first. len: metres. decks: how many decks she has, one over another: every kit that draws
  * her and every game you walk her in has this many. role: a key of ROLES. maker: who builds her (the paint and lines she
  * wears unless someone else flies her). field: who flies her, the maker first. livery: paint she always wears.
+ * grade: how strong her cockpit glass is (GLASS_GRADES).
  */
 export const SHIP_TYPES = {
-  shuttle: { name: "Shuttle", len: 8, decks: 1, role: "trade", maker: "settlers", field: ["settlers", "independent"] },
-  courier: { name: "Courier", len: 10, decks: 1, role: "trade", maker: "nomads", field: ["nomads", "independent"] },
-  tug: { name: "Tug", len: 13, decks: 1, role: "trade", maker: "pirates", field: ["pirates", "nomads"] },
-  fighter: { name: "Fighter", len: 15, decks: 1, role: "war", maker: "pirates", field: ["pirates", "cult", "corp"] },
-  cutter: { name: "Cutter", len: 15, decks: 1, role: "law", maker: "corp", field: ["corp"], livery: "police" },
-  interceptor: { name: "Interceptor", len: 19, decks: 1, role: "law", maker: "corp", field: ["corp"], livery: "police" },
-  hauler: { name: "Hauler", len: 20, decks: 1, role: "trade", maker: "pirates", field: ["pirates", "nomads", "settlers"] },
-  gunship: { name: "Gunship", len: 21, decks: 1, role: "war", maker: "pirates", field: ["pirates", "corp", "cult"] },
-  freighter: { name: "Freighter", len: 26, decks: 2, role: "trade", maker: "nomads", field: ["nomads", "settlers"] },
-  corvette: { name: "Corvette", len: 27, decks: 2, role: "war", maker: "corp", field: ["corp", "cult"] },
-  destroyer: { name: "Destroyer", len: 30, decks: 2, role: "war", maker: "corp", field: ["corp", "cult"] },
-  tanker: { name: "Tanker", len: 30, decks: 2, role: "trade", maker: "nomads", field: ["nomads", "corp"] },
-  bulker: { name: "Bulker", len: 33, decks: 2, role: "trade", maker: "settlers", field: ["settlers", "nomads"] },
-  frigate: { name: "Frigate", len: 35, decks: 3, role: "war", maker: "corp", field: ["corp", "cult"] },
-  cruiser: { name: "Cruiser", len: 42, decks: 3, role: "war", maker: "cult", field: ["cult", "corp"] },
+  shuttle: { name: "Shuttle", len: 8, decks: 1, role: "trade", maker: "settlers", grade: "plain", field: ["settlers", "independent"] },
+  courier: { name: "Courier", len: 10, decks: 1, role: "trade", maker: "nomads", grade: "plain", field: ["nomads", "independent"] },
+  tug: { name: "Tug", len: 13, decks: 1, role: "trade", maker: "pirates", grade: "laminated", field: ["pirates", "nomads"] },
+  fighter: { name: "Fighter", len: 15, decks: 1, role: "war", maker: "pirates", grade: "laminated", field: ["pirates", "cult", "corp"] },
+  cutter: { name: "Cutter", len: 15, decks: 1, role: "law", maker: "corp", grade: "armoured", field: ["corp"], livery: "police" },
+  interceptor: { name: "Interceptor", len: 19, decks: 1, role: "law", maker: "corp", grade: "laminated", field: ["corp"], livery: "police" },
+  hauler: { name: "Hauler", len: 20, decks: 1, role: "trade", maker: "pirates", grade: "laminated", field: ["pirates", "nomads", "settlers"] },
+  gunship: { name: "Gunship", len: 21, decks: 1, role: "war", maker: "pirates", grade: "bulletproof", field: ["pirates", "corp", "cult"] },
+  freighter: { name: "Freighter", len: 26, decks: 2, role: "trade", maker: "nomads", grade: "laminated", field: ["nomads", "settlers"] },
+  corvette: { name: "Corvette", len: 27, decks: 2, role: "war", maker: "corp", grade: "armoured", field: ["corp", "cult"] },
+  destroyer: { name: "Destroyer", len: 30, decks: 2, role: "war", maker: "corp", grade: "armoured", field: ["corp", "cult"] },
+  tanker: { name: "Tanker", len: 30, decks: 2, role: "trade", maker: "nomads", grade: "laminated", field: ["nomads", "corp"] },
+  bulker: { name: "Bulker", len: 33, decks: 2, role: "trade", maker: "settlers", grade: "laminated", field: ["settlers", "nomads"] },
+  frigate: { name: "Frigate", len: 35, decks: 3, role: "war", maker: "corp", grade: "armoured", field: ["corp", "cult"] },
+  cruiser: { name: "Cruiser", len: 42, decks: 3, role: "war", maker: "cult", grade: "bulletproof", field: ["cult", "corp"] },
 };
 
 /**
@@ -418,6 +435,12 @@ export function shipOf(key) {
   return null;
 }
 
+/** The grade of a cockpit's glass (a GLASS_GRADES key): of a ship, a vehicle or a capital ship by id; laminated for one the list does not know. */
+export function gradeOf(key) {
+  const at = (t) => (own(t, key) ? t[key] : null), c = at(COCKPITS) || at(SHIP_TYPES) || at(CAPITALS) || at(VEHICLES);
+  return c ? c.grade || (c.ship ? gradeOf(c.ship) : "laminated") : "laminated";
+}
+
 /** The ids of the places of a kind, in atlas order. */
 export const placesOf = (kind) => Object.keys(PLACES).filter((id) => PLACES[id].kind === kind);
 
@@ -497,9 +520,9 @@ export function route(a, b) {
  * the planet kit puts them in its streets and skies.
  */
 export const VEHICLES = {
-  buggy: { name: "Buggy", len: 2.9, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, paint: "civil" },
-  groundcar: { name: "Ground Car", len: 3.6, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, paint: "civil" },
-  van: { name: "Van", len: 4.4, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, paint: "civil" },
+  buggy: { name: "Buggy", len: 2.9, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, grade: "plain", paint: "civil" },
+  groundcar: { name: "Ground Car", len: 3.6, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, grade: "plain", paint: "civil" },
+  van: { name: "Van", len: 4.4, ground: true, drive: { 1: "wheels", 2: "hover", 3: "hover" }, ship: null, grade: "plain", paint: "civil" },
   hardtop: { name: "Hardtop Cruiser", len: 5.4, ground: false, drive: { 1: "jets", 2: "jets", 3: "jets" }, ship: "car", paint: "civil" },
   shuttle: { name: "Shuttle", len: 8, ground: false, drive: { 1: "jets", 2: "jets", 3: "jets" }, ship: "shuttle", paint: "side" },
   courier: { name: "Courier", len: 10, ground: false, drive: { 1: "jets", 2: "jets", 3: "jets" }, ship: "courier", paint: "side" },
@@ -542,7 +565,7 @@ export const BIG_ROOMS = {
  */
 export const CAPITALS = {
   kestrel: {
-    name: "HSC-07", type: "Drop Carrier", hull: "kestrel", len: 275, maker: null, role: "war", game: "hardstep", drives: 4, airlocks: 3,
+    name: "HSC-07", type: "Drop Carrier", hull: "kestrel", len: 275, maker: null, grade: "bulletproof", role: "war", game: "hardstep", drives: 4, airlocks: 3,
     decks: { 0: "Bridge", 1: "Crew Deck", 2: "Hangar Deck", 3: "Supply Deck" },
     rooms: [
       ["bridge", "bridge", 0],
@@ -1066,4 +1089,4 @@ export function manners(address) {
 }
 
 /** Everything in one object, for a caller that wants to walk it. */
-export const UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, KEEPERS, TEMPERS, GOSSIP, SETTLEMENTS, WILDLIFE, WORLDS, VEHICLES, BIG_ROOMS, CAPITALS, FIXTURES, BUILDINGS, PARKED, MAPS, SEED, MODEL_KINDS, VIEWS, DOOR_KINDS, BERTH_KINDS, EPOCH_MS, DAY_MS, DOORWAYS, PILOT_FIELDS };
+export const UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, GLASS_GRADES, GLASS_STAGES, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, KEEPERS, TEMPERS, GOSSIP, SETTLEMENTS, WILDLIFE, WORLDS, VEHICLES, BIG_ROOMS, CAPITALS, FIXTURES, BUILDINGS, PARKED, MAPS, SEED, MODEL_KINDS, VIEWS, DOOR_KINDS, BERTH_KINDS, EPOCH_MS, DAY_MS, DOORWAYS, PILOT_FIELDS };

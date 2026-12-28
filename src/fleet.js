@@ -5,7 +5,7 @@
 import { SHIP_DATA, ART } from "./assets.js";
 import { addWrapped } from "./wrap.js";
 import { SHIPS, FLEET, KIT, KIT_STYLE, PHOS, fleetStyle, customStyle, phosOf } from "./data.js";
-import { SHIP_TYPES, cabinPaint, paintId, factionId } from "./universe.mjs";
+import { GLASS_GRADES, SHIP_TYPES, cabinPaint, paintId, factionId } from "./universe.mjs";
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const num = (h) => parseInt(h.slice(1), 16);
@@ -51,6 +51,7 @@ const CUSTOM = new Map(); // the host's own cockpits: id -> the art they came wi
 function addCustom(pack, o) {
   const id = pack.id, s = pack.ship;
   if (typeof id !== "string" || !id || id.includes("@") || !pack.data || !pack.art || !Array.isArray(pack.kit) || !pack.paint || !s.name || !/^#[0-9a-f]{6}$/i.test(s.ink || "")) throw new Error("cockpit-gen: not a ship pack");
+  if (s.grade != null && !own(GLASS_GRADES, s.grade)) throw new Error("cockpit-gen: no grade of glass " + s.grade);
   if (o.side != null) throw new Error("cockpit-gen: " + id + " has the one paint");
   if (CUSTOM.get(id) === pack.art) return id;
   if (own(FLEET, id) || own(SHIPS, id)) throw new Error("cockpit-gen: there is a ship " + id + " already");
@@ -61,7 +62,7 @@ function addCustom(pack, o) {
   if (w != null && (!w.data || !w.data.wide || !w.art || !w.art.wide || !Array.isArray(w.kit) || !w.kit.length || w.kit.some((d) => !d || !(d.from >= 0) || !Array.isArray(d.kit)))) throw new Error("cockpit-gen: " + id + "'s wrapped cabin needs data, art and kit: [{ from, kit }]");
   if (w) addWrapped(id, w);
   CUSTOM.set(id, pack.art); SHIP_DATA[id] = pack.data; ART[id] = pack.art; KIT[id] = pack.kit; PHOS[id] = phosOf(s.ink);
-  SHIPS[id] = { craft: "ship", type: String(s.name).toUpperCase(), trim: "utility", hull: null, len: null, family: null, glass: null, door: null, maker: null, ...s };
+  SHIPS[id] = { craft: "ship", type: String(s.name).toUpperCase(), trim: "utility", hull: null, len: null, family: null, glass: null, grade: "laminated", door: null, maker: null, ...s };
   KIT_STYLE[id] = customStyle(pack.paint, SHIPS[id].trim, id, pack.look);
   return id;
 }

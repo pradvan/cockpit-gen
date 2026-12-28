@@ -3,6 +3,26 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.6.0 (2026-12-28)
+
+**Glass comes in four grades**, `plain`, `laminated`, `armoured` and `bulletproof`, and every ship has one (`SHIPS[k].grade`,
+from the shared list, version 21). Ships change with this: read the table before you swap the bundle in.
+
+- **What each takes** on a pane of the PC-17 (bullets, lasers, missiles, collisions): plain 11, 11, 4, 6; laminated 18, 18, 6, 9,
+  which is what every pane took before; armoured 50, 50, 14, 25, and light knocks only mark it; bulletproof is never worn by
+  bullets or knocks, and takes 21 missiles. `GLASS_GRADES` has the numbers.
+- **Who has what.** Plain: the car, the shuttle, the courier. Laminated: PC-17, the tug, fighter, interceptor, hauler, freighter,
+  tanker and bulker. Armoured: DE-32, PG-27, the cutter, corvette, destroyer and frigate. Bulletproof: FF-37, the gunship, the
+  cruiser and HSC-07. A cockpit of your own is laminated unless its pack says `ship.grade`.
+- **To keep the old strength everywhere**, pass `grade: "laminated"`.
+- **Four stages, one more than before**: whole, cracked (new: long cracks across the pane at a quarter of what it takes), crazed,
+  gone. The new event `glass` says when a pane is cracked or crazed, and `cockpit.glass()` how each one stands.
+- **`setGrade()`** fits other glass while the game runs, for an upgrade; a save keeps it.
+- **Each grade has its look**: the layers of thick glass along the frame, lead flattened on bulletproof, big clear pieces in
+  crazed plain glass, more left in the frame the thicker it was. Whole plain and laminated glass is drawn as it always was.
+- **Mended glass is as good as new.** A pane whose marks were all repaired used to remember what it had taken, and went sooner.
+- Old saves load. `blowout()` and `annihilate()` take any grade.
+
 ## 0.5.2 (2026-12-28)
 
 Nothing changes for a game: every picture and call is as it was in 0.5.1.

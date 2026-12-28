@@ -77,7 +77,7 @@ test("the glass from outside is cut from these windows", () => {
 });
 
 test("nothing of the ship herself is painted outside the glass", async () => {
-  for (const ship of IDS) { const c = steps(await make({ ship, width: 720, layout: "wrap" }), 3), d = shot(c); let glass = 0;
+  for (const ship of IDS) { const c = steps(await make({ ship, width: 720, layout: "wrap", grade: "laminated" /* thick glass has an edge of its own */ }), 3), d = shot(c); let glass = 0;
     for (let y = 0; y < 300; y += 2) for (let x = -160; x < 560; x += 2) if (c.at(x, y) === "glass") { glass++; assert.ok(d[(y * 720 + x + 160) * 4 + 3] < 64, ship + " " + x + "," + y); } assert.ok(glass > 10000); }
 });
 

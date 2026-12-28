@@ -14,16 +14,16 @@ export const CONDITIONS = { new: 0, refurbished: 0, malfunctioning: 1, destroyed
  * universe-gen's bundle, which the ship and avatar kits carry too). craft: "ship" or "car". name: her designation (the
  * type's letters and her length in metres); type spells it out; trim: this cockpit's fit; hull: her hull's id in
  * ship-gen (null for the car); len: metres; family, glass,
- * door: her lines, canopy and airlock; ink: the colour of her instruments; maker: whose lines she has.
+ * door: her lines, canopy and airlock; grade: how strong her glass is (GLASS_GRADES); ink: the colour of her instruments; maker: whose lines she has.
  */
-export const SHIPS = Object.fromEntries(Object.entries(LIST).map(([k, c]) => [k, { craft: c.craft, name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker }]));
+export const SHIPS = Object.fromEntries(Object.entries(LIST).map(([k, c]) => [k, { craft: c.craft, name: c.name, type: upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, grade: c.grade, door: c.door, ink: c.ink, maker: c.maker }]));
 
 /**
  * The ship types, each with a cockpit of her own: as SHIPS has a cockpit, and after, the working vehicle her cockpit is
  * taken from. Her art comes in a pack (addShip), and she is in SHIPS once added.
  */
 export const FLEET = Object.fromEntries(Object.entries(SHIP_TYPES).map(([k, t]) => { const c = TYPE_COCKPITS[k], m = SIDES[t.maker];
-  return [k, { craft: "ship", name: t.name, type: upper(t.name), trim: c.trim, hull: k, len: t.len, family: m.family, glass: m.glass, door: m.door, ink: c.ink, maker: t.maker, after: c.after }]; }));
+  return [k, { craft: "ship", name: t.name, type: upper(t.name), trim: c.trim, hull: k, len: t.len, family: m.family, glass: m.glass, grade: t.grade, door: m.door, ink: c.ink, maker: t.maker, after: c.after }]; }));
 
 /** Screen phosphors (5 steps, dark to light). */
 export const PHOS = {
@@ -48,6 +48,21 @@ export const MOUNTS = {};
 export const WEAPONS = { bullet: { dmg: 0.03, w: 1, shake: 2 }, laser: { dmg: 0.04, w: 1, shake: 2 }, missile: { dmg: 0.1, w: 3, shake: 7 }, collision: { dmg: 0.06, w: 2, shake: 5 },
   // light knocks (a crate, a glancing pass): a pit or a scratch, a small kick, never breaks an instrument; many still craze a pane
   chip: { dmg: 0.006, w: 0.3, shake: 1 }, scrape: { dmg: 0.004, w: 0.25, shake: 1 } };
+
+/** Which share of a grade's `takes` each kind of hit is (GLASS_GRADES, the shared list): a round, a beam, a warhead, a collision, a light knock. */
+export const TAKES = { bullet: "shot", laser: "beam", missile: "blast", collision: "ram", chip: "knock", scrape: "knock" };
+/**
+ * How each grade of glass looks. edge: the lines of its thickness along the frame, outermost first ([r, g, b, a], a pixel
+ * each); tint: over the whole pane; shard: how much of a blown pane is
+ * left in its frame (1: laminated); split: how many long cracks a cracked pane has; craze: a crazed one's frosted film
+ * (fifths of its pixels), how dense its web is and how long its cracks run ([least, more]).
+ */
+export const GLASS_LOOK = {
+  plain: { edge: [], tint: null, shard: 0.7, split: 3, craze: { film: 0, web: 0.5, len: [30, 50] } },
+  laminated: { edge: [], tint: null, shard: 1, split: 2, craze: { film: 1, web: 1, len: [10, 25] } },
+  armoured: { edge: [[10, 24, 26, 200], [150, 198, 188, 96]], tint: null, shard: 1.4, split: 2, craze: { film: 1, web: 1.3, len: [8, 20] } },
+  bulletproof: { edge: [[8, 18, 20, 225], [146, 196, 182, 120], [14, 40, 38, 140], [120, 178, 162, 70]], tint: [70, 130, 110, 14], shard: 1.9, split: 2, craze: { film: 2, web: 1.6, len: [6, 14] } },
+};
 
 /**
  * The looks each kind of mark can take, with their weights. A mark picks one from its own seed (so a save regrows it the

@@ -124,7 +124,7 @@
     <section><h3>The next hit</h3><p class="help">Click the view to fire there. A look picks one mark; random lets the seed choose.</p>
       <div class="chips" id="looks"></div>
       <div class="acts" style="margin-top:9px"><button id="randhit" title="A hit of this weapon somewhere on her">Hit at random</button><button id="pepper" title="Grit and debris on the glass">Pepper the glass</button><button id="hurt" title="The red flash at the edge of sight">Hurt flash</button></div></section>
-    <section><h3>Glass</h3><div class="acts"><button id="blowout" title="A pane cracks and blows out (B)">Blow out a pane</button></div></section>
+    <section><h3>Glass</h3><p class="help" id="gradeis"></p><div class="chips" id="grades"></div><div class="acts" style="margin-top:9px"><button id="blowout" title="A pane cracks and blows out (B)">Blow out a pane</button></div></section>
     <section><h3>A module bursts</h3><div id="bursts"></div></section>
     <section><h3>Fire</h3><div class="f"><label>What it burns</label><div class="chips" id="fuels"></div></div>
       <div class="acts"><button id="fire" title="A fire on the frame (F)">Light a fire</button><button id="putout">Put out fires</button></div></section>
@@ -156,7 +156,7 @@
 <script src="bundle/capitals.js"></script>
 <script>
 "use strict";
-const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, addShip, FACTIONS, cockpitSize, COCKPIT_SIZES } = window.CockpitGen;
+const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, addShip, FACTIONS, cockpitSize, COCKPIT_SIZES, GLASS_GRADES } = window.CockpitGen;
 const PACKS = Object.fromEntries((window.CockpitGenFleet || []).map((p) => [p.id, p])); // the ship types' cockpits: a pack each, added here in her maker's paint
 for (const p of Object.values(PACKS)) addShip(p);
 for (const p of window.CockpitGenCapitals || []) addShip(p); // the capital ships' bridges: each a pack that says what she is, one paint
@@ -172,7 +172,7 @@ const DEATHS = [["", "Any"], ["core", "Core breach"], ["chain", "Chain reaction"
 const BURSTS = [["engine", "Engine oil"], ["reactor", "Reactor coolant"], ["hydraulics", "Hydraulics"], ["leak", "Leak"]];
 const COND = [["new", "OK"], ["malfunctioning", "Faulty"], ["destroyed", "Dead"]];
 // the state of the page (a game would hold these): weapon, looks, fuel, death, fitted, conditions, switches, lamps
-let weapon = "bullet", look = "", fuel = "", death = "", mode = "shoot", fitted = new Set(MODULES);
+let weapon = "bullet", look = "", gradeAs = "", fuel = "", death = "", mode = "shoot", fitted = new Set(MODULES);
 const burstLook = {}, cond = {};
 const ctl = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, wipe: 0, lamp: 0, visorL: 0, visorR: 0 };
 const CAR_ONLY = new Set(["wipe", "lamp", "visorL", "visorR"]); // the space car's own controls
@@ -198,9 +198,9 @@ async function paintThumbs() { // each cockpit once, clean and powered, over spa
     thumbs[k] = t.toDataURL(); cards(); await new Promise((r) => setTimeout(r, 30)); } }
 function pickShip(k) { cp.setShip(k); cp.setModules(Object.fromEntries(MODULES.map((m) => [m, fitted.has(m) ? cond[m] || "new" : null])), true);
   if (k === "car") Object.assign(ctl, cp.getControls()); else cp.setControls(ctl); // the car comes with her key in, at S, on GUN
-  title(); cards(); switches(); aspects(); }
+  title(); cards(); switches(); aspects(); grades(); }
 function title() { const s = SHIPS[cp.ship], id = baseOf(cp.ship), box = $("sidebox"), sel = $("side"); $("name").textContent = s.name;
-  $("tags").innerHTML = [s.type.toLowerCase(), ...(s.after ? ["cut like a " + s.after.toLowerCase()] : []), sizeOf(id) + " (" + COCKPIT_SIZES[cockpitSize(id)].room + ")", s.trim + " trim", s.len + " m", ...(s.door ? [s.door + " door"] : []), ...(s.glass ? [s.glass + " glass"] : [])].map((t) => `<span class="tag">${t}</span>`).join("");
+  $("tags").innerHTML = [s.type.toLowerCase(), ...(s.after ? ["cut like a " + s.after.toLowerCase()] : []), sizeOf(id) + " (" + COCKPIT_SIZES[cockpitSize(id)].room + ")", s.trim + " trim", s.len + " m", ...(s.door ? [s.door + " door"] : []), ...(s.glass ? [s.glass + " canopy"] : []), s.grade + " glass"].map((t) => `<span class="tag">${t}</span>`).join("");
   box.hidden = !PACKS[id]; if (!PACKS[id]) return; // a ship type: any side can fly her, in its own paint
   sel.innerHTML = [...Object.keys(FACTIONS), "police"].map((f) => `<option value="${f}"${f === s.paint ? " selected" : ""}>${f === "police" ? "the police" : FACTIONS[f].name}${f === SHIPS[id].paint ? " (as built)" : ""}</option>`).join("");
   sel.onchange = () => pickShip(addShip(PACKS[id], { side: sel.value })); }
@@ -210,6 +210,9 @@ function weapons() { seg($("weapon"), WEAPONS.map(([v, t], i) => [v, t]), (v) =>
 function looks() { const g = (MARK_VARIANTS.glass[weapon] || []).map(([v]) => [v, "<small>glass</small>" + v]), f = (MARK_VARIANTS.frame[weapon] || []).map(([v]) => ["frame:" + v, "<small>frame</small>" + v]);
   chips($("looks"), [["", "Random"], ...g, ...f], (v) => v === look, (v) => { look = v; }); }
 const lookOpt = () => (look ? { variant: look.replace(/^frame:/, "") } : undefined);
+/** Her glass: her own grade, or another fitted to try it. */
+function grades() { const own = SHIPS[cp.ship].grade; cp.setGrade(gradeAs || null); $("gradeis").textContent = GLASS_GRADES[gradeAs || own].about;
+  chips($("grades"), [["", `Her own (${own})`], ...Object.entries(GLASS_GRADES).map(([k, g]) => [k, g.name])], (v) => v === gradeAs, (v) => { gradeAs = v; grades(); }); }
 let burst = 0, burstT = 0, cutOn = false, pepper = 0, job = null;
 const fireGuns = () => { burst = 6; burstT = 0; };
 $("guns").onclick = fireGuns; $("guns2").onclick = fireGuns;
@@ -306,7 +309,7 @@ addEventListener("keydown", (e) => { if (e.ctrlKey || e.metaKey || e.altKey || /
 
 // ---------- what she is doing: the status strip and the last thing that happened ----------
 const EVENT_TEXT = { crack: "a pane is giving way", blowout: "a pane blew out", instrument: "an instrument broke", wires: "wires came down", annihilate: "she is going", explosion: "an explosion",
-  blast: "a blast", eject: "a part flew off", burst: "a line burst", breach: "the glass is gone", powerdown: "power down", breakup: "she breaks up", dark: "dark", gone: "gone" };
+  blast: "a blast", eject: "a part flew off", burst: "a line burst", breach: "the glass is gone", glass: "a pane took damage", powerdown: "power down", breakup: "she breaks up", dark: "dark", gone: "gone" };
 let lastAt = 0;
 const listen = (c) => { for (const ev of Object.keys(EVENT_TEXT)) c.on(ev, (d) => { const what = d && d.module ? MODULE_LABELS[d.module] + " " + d.condition : ""; $("last").innerHTML = `Last: <b>${EVENT_TEXT[ev]}</b>${what ? " (" + what + ")" : ""}`; lastAt = performance.now(); }); };
 listen(cp);
@@ -345,7 +348,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 window.cockpit = cp; // for the console and headless checks
-title(); cards(); weapons(); looks(); bursts(); mods(); switches(); lamps(); hint(); aspects();
+title(); cards(); weapons(); looks(); grades(); bursts(); mods(); switches(); lamps(); hint(); aspects();
 cp.ready.then(async () => { const w = +(() => { try { return localStorage.getItem("cockpit-aspect"); } catch (e) { return 0; } })();
   if (ASPECTS.some(([v]) => v === w)) await setAspect(w); status(); requestAnimationFrame(frame); paintThumbs(); });
 </script>

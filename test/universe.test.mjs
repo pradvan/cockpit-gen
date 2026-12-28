@@ -18,7 +18,7 @@ test("the copy is the one its stamp names", () => {
 test("the cockpits: the list's ids in its order, each with the list's designation, type, hull, lines, glass, door and ink", () => {
   assert.deepEqual(Object.keys(K.SHIPS), Object.keys(U.COCKPITS));
   for (const [k, c] of Object.entries(U.COCKPITS)) {
-    assert.deepEqual(K.SHIPS[k], { craft: c.craft, name: c.name, type: U.upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, door: c.door, ink: c.ink, maker: c.maker });
+    assert.deepEqual(K.SHIPS[k], { craft: c.craft, name: c.name, type: U.upper(c.type), trim: c.trim, hull: c.hull, len: c.len, family: c.family, glass: c.glass, grade: c.grade, door: c.door, ink: c.ink, maker: c.maker });
   }
 });
 

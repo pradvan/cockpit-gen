@@ -5,8 +5,9 @@
 // a box x, so the box keeps its numbers; the wings are x < 0 and x >= 400. Pixel buffers cover the whole view and are
 // indexed through at() / xOf() / yOf(); the canvas carries a base translate of OX so drawing calls take box x as they are.
 import { W, H, mulberry, BAYER, clamp01, hyp, snapWidth, viewOf, MAX_W } from "./util.js";
-import { MODULES, CONDITIONS, WEAPONS, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD, KIT_STYLE } from "./data.js";
+import { MODULES, CONDITIONS, SHIPS, WEAPONS, TAKES, GLASS_LOOK, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD, KIT_STYLE } from "./data.js";
 import { SHIP_DATA } from "./assets.js";
+import { GLASS_GRADES } from "./universe.mjs";
 import { createKit } from "./kit.js";
 import { wrapOf, dashFor, cabinOf } from "./wrap.js";
 import { createExtras } from "./extras.js";
@@ -72,6 +73,8 @@ function idsAt(d, vw, shut) {
  * @param {object} [o.screens] { radar, target, ownship, weapons }(ctx, w, h, info): the game draws its own screen pictures
  * @param {object} [o.images] { [ship]: { on, off } } already-loaded images to use instead of the embedded art
  * @param {object} [o.env] { createCanvas, createImageData, loadImage } for hosts without a DOM
+ * @param {string} [o.grade] how strong her glass is, a GLASS_GRADES key ("plain", "laminated", "armoured", "bulletproof");
+ *   left out, each ship has the grade the shared list gives her
  * @param {boolean} [o.foot=true] false leaves off the console's foot strip, for a game's own keys along the bottom
  */
 export function createCockpit(o = {}) {
@@ -137,10 +140,23 @@ export function createCockpit(o = {}) {
       d[j * 4] = c[0]; d[j * 4 + 1] = c[1]; d[j * 4 + 2] = c[2]; d[j * 4 + 3] = 255; }
     x.putImageData(id, 0, 0);
   };
-  const setArt = (on, off, out) => { imgOn = on; imgOff = off; imgOut = out || null; artOn = on && sized(on); artOff = off && sized(off); artOut = out ? sized(out) : null; };
+  const setArt = (on, off, out) => { rawArt = [on, off, out]; artOn = edged(on, true); artOff = edged(off, false); const thick = GLASS_LOOK[grade].edge.length > 0; imgOn = thick && VW === W ? artOn : on; imgOff = thick && VW === W ? artOff : off; imgOut = out || null; artOut = out ? sized(out) : null; };
   /** The art onto a context at x (box x on the view, 0 on a view-sized scratch canvas). Kept pictures off, the 4:3 art is sampled down every time. */
   const art = (c, on, x) => { if (PF.cache || VW !== W) c.drawImage(on ? artOn : artOff, x, 0); else c.drawImage(on ? imgOn : imgOff, 0, 0, W, H); };
   const outArt = (c, x) => { if (PF.cache || VW !== W) c.drawImage(artOut, x, 0); else c.drawImage(imgOut, 0, 0, W, H); };
+  // ---------- what her glass is made of (GLASS_GRADES), and how thick it looks ----------
+  let grade = "laminated", gradeSet = null, GR = GLASS_GRADES.laminated, rawArt = null; // gradeSet: the grade the host asked for, over the ship's own; rawArt: the art as it came
+  const askGrade = (g) => { if (g != null && !own(GLASS_GRADES, g)) throw new Error("cockpit-gen: no grade of glass " + g); gradeSet = g ?? null; };
+  const setGrade = () => { const g = gradeSet || (SHIPS[ck] && SHIPS[ck].grade); grade = own(GLASS_GRADES, g) ? g : "laminated"; GR = GLASS_GRADES[grade]; };
+  askGrade(o.grade);
+  /** The edge of thick glass, where it goes into its frame: a line a layer, painted into the art once, so a blown pane takes its edge with it. */
+  const edged = (img, lit) => { const q = lit ? 1 : 0.4; // the cabin light is what shows it: dim with the power off
+    const E = GLASS_LOOK[grade], c0 = img && sized(img); if (!img || (!E.edge.length && !E.tint)) return c0;
+    const c = canvasOf(), x = c.getContext("2d"); x.imageSmoothingEnabled = false; const id = imageData(), d = id.data; let ink = false;
+    for (const l of paneList) { let deep = 0; for (const j of l) if (din[j] > deep) deep = din[j]; const n = Math.min(E.edge.length, Math.floor(deep / 3)); // a narrow pane shows fewer layers: it stays glass
+      for (const j of l) { const e = din[j] <= n ? E.edge[din[j] - 1] : E.tint; if (!e) continue; d[j * 4] = e[0] * q; d[j * 4 + 1] = e[1] * q; d[j * 4 + 2] = e[2] * q; d[j * 4 + 3] = e[3]; ink = true; } }
+    if (!ink) return c0;
+    x.putImageData(id, 0, 0); x.drawImage(c0, 0, 0); return c; }; // under the art: her glare streaks and what stands before the glass stay on top
   let frame = 0, onA = 1, flick = 0, acc = 0;
   // a picture with each colour of a map changed for its other (a side's paint over her maker's), and the box cut from the middle of a wide one
   const repainted = (img, map) => { const c = env.createCanvas(img.width, img.height), x = c.getContext("2d"); x.drawImage(img, 0, 0);
@@ -163,7 +179,7 @@ export function createCockpit(o = {}) {
       if (box !== pane) { pane.fill(-1); for (let y = 0; y < H; y++) pane.set(box.subarray(y * W, y * W + W), at(0, y)); } // no wide map: the wings are frame
       viewIds = d.panes.map((_, p) => p); shutMask = null;
     }
-    paneList = viewIds.map(() => []); frameList = []; shardsOf = []; shardAhead = null;
+    setGrade(); paneList = viewIds.map(() => []); frameList = []; shardsOf = []; shardAhead = null;
     for (let j = 0; j < VW * H; j++) (pane[j] >= 0 ? paneList[pane[j]] : frameList).push(j);
     paneInfo = wide ? paneList.map((l) => { let sx = 0, sy = 0; for (const j of l) { sx += xOf(j); sy += yOf(j); } return { cx: Math.round(sx / l.length), cy: Math.round(sy / l.length), area: l.length }; }) : d.panes; // centres of what shows
     // multi-source BFS: how deep each pixel sits from the glass/frame boundary (capped)
@@ -256,7 +272,7 @@ export function createCockpit(o = {}) {
   }
   const ring = (x, y, rad, c, keep, r, w = G) => { for (let t = 0; t < Math.PI * 2; t += 0.6 / Math.max(1, rad)) if (r() < keep) w(x + Math.cos(t) * rad, y + Math.sin(t) * rad, c); };
   const MARKS = {
-    bullet(m, r) { // a round through the glass: always a dark hole in a crushed white rim, in one of five breaks
+    bullet(m, r) { if (GR.takes.shot === 0) return stopped(m, r); // a round through the glass: always a dark hole in a crushed white rim, in one of five breaks
       const v = choose(r, MARK_VARIANTS.glass.bullet, m.v), a = markA(m), ux = Math.cos(a), uy = Math.sin(a);
       if (v === "star") { rays(m.x, m.y, 4 + (r() * 5 | 0), 4, 16, r); hole(m.x, m.y, 1, r); }
       else if (v === "punch") { // a clean punch: a cone of crushed glass round the hole, a couple of hairlines past it
@@ -365,14 +381,28 @@ export function createCockpit(o = {}) {
       streak(m, r, 6 + r() * 8, G, CR, CHIP, [24, 24, 32, 170], glassAt);
     },
   };
-  function craze(p) { // a pane past its limit: frosted film and a dense web
-    const r = mulberry(p * 977 + 3);
-    for (const j of paneList[p]) { const x = xOf(j), y = yOf(j); if ((x * 7 + y * 3) % 5 === 0) G(x, y, [215, 225, 240, 70]); }
-    for (let k = 0; k < Math.max(12, paneList[p].length / 900); k++) { const j = paneList[p][(r() * paneList[p].length) | 0]; crack(xOf(j), yOf(j), r() * 6.28, 10 + r() * 25, true, r); }
+  function stopped(m, r) { // a round that bulletproof glass stopped: lead flattened in a crushed white pit, a pale bruise round it, no hole
+    const R0 = 2 + r() * 1.2, R1 = R0 + 3 + r() * 2.5, e = Math.ceil(R1);
+    for (let j = -e; j <= e; j++) for (let i = -e; i <= e; i++) { const d = Math.hypot(i, j);
+      if (d <= R0 * 0.55) G(m.x + i, m.y + j, i + j < 0 ? LEAD : [60, 60, 68, 255]); else if (d <= R0) G(m.x + i, m.y + j, CHIP);
+      else if (d <= R1 && (BAYER[(m.y + j) & 3][(m.x + i) & 3] + 0.5) / 16 < 0.75 * (1 - (d - R0) / (R1 - R0))) G(m.x + i, m.y + j, [214, 226, 240, 130]); }
+    for (let k = 0; k < 3 + r() * 3; k++) { const a = r() * 6.28; crack(m.x + Math.cos(a) * R0, m.y + Math.sin(a) * R0, a, 3 + r() * 5, false, r); }
+  }
+  /** Stage 1, cracked: a few long cracks run in from the frame and across the pane. */
+  function split(p) {
+    const r = mulberry(p * 613 + 11), c = paneInfo[p], l = paneList[p], across = Math.sqrt(l.length);
+    for (let k = 0; k < GLASS_LOOK[grade].split; k++) { let j = l[(r() * l.length) | 0]; for (let t = 0; t < 60 && din[j] > 2; t++) j = l[(r() * l.length) | 0]; // a place by the frame
+      const x = xOf(j), y = yOf(j); crack(x, y, Math.atan2(c.cy - y, c.cx - x) + (r() - 0.5) * 0.7, across * (0.5 + r() * 0.6), true, r); }
+  }
+  /** Stage 2, crazed: a pane past its limit. Plain glass has broken into big pieces, clear between the cracks; the rest is a dense web in a frosted film, whiter the more layers it has. */
+  function craze(p) {
+    const r = mulberry(p * 977 + 3), C = GLASS_LOOK[grade].craze;
+    for (const j of paneList[p]) { const x = xOf(j), y = yOf(j); if ((x * 7 + y * 3) % 5 < C.film) G(x, y, [215, 225, 240, 70]); }
+    for (let k = 0; k < Math.max(12, paneList[p].length / 900) * C.web; k++) { const j = paneList[p][(r() * paneList[p].length) | 0]; crack(xOf(j), yOf(j), r() * 6.28, C.len[0] + r() * C.len[1], true, r); }
   }
   const SHARD = [[40, 48, 60, 170], [245, 250, 255, 220], [190, 208, 232, 120]];
   let shardsOf = []; // by pane: [pixel, colour, pixel, colour, ..]; the same for a pane every time, so worked out once a ship
-  function shardJob(p) { const r = mulberry(p * 131 + 7), ph = [r() * 6, r() * 6, r() * 6]; let deep = 0; for (const j of paneList[p]) deep = Math.max(deep, din[j]); return { p, ph, k: Math.min(1, deep / 30), i: 0, list: [] }; } // k: narrow panes keep thinner edges
+  function shardJob(p) { const r = mulberry(p * 131 + 7), ph = [r() * 6, r() * 6, r() * 6]; let deep = 0; for (const j of paneList[p]) deep = Math.max(deep, din[j]); return { p, ph, k: Math.min(1, deep / 30) * GLASS_LOOK[grade].shard, i: 0, list: [] }; } // k: narrow panes keep thinner edges
   function shardWork(job, n) { // up to n more of the pane's pixels; true once its list is whole
     const { ph, k, list } = job, c = paneInfo[job.p], px = paneList[job.p], far = 12 * k, end = Math.min(px.length, job.i + n);
     for (; job.i < end; job.i++) {
@@ -506,10 +536,27 @@ export function createCockpit(o = {}) {
     },
   };
   const artC = canvasOf(), holeC = canvasOf(), artX = artC.getContext("2d"), holeX = holeC.getContext("2d"); let holeImg = null;
+  // ---------- how a pane wears: whole, cracked, crazed, gone (GLASS_STAGES) ----------
+  const limitOf = (p) => (4 + paneList[p].length / 6000) * GR.hold; // what crazes it: bigger panes take more, and stronger glass; GONE times that and it goes
+  const GONE = 1.9, CRACKED = 0.25; // it cracks at a quarter of all it can take
+  const stageOf = (p) => (S.blown.has(p) ? 3 : S.crazed.has(p) ? 2 : S.cracked.has(p) ? 1 : 0);
+  const worn = () => S.crazed.size * 1000 + S.cracked.size; // changes when a pane reaches another stage: every mark is then drawn again over it
+  /** Which panes are cracked, from what each has taken. Kept from the hits, so a save needs no word of it. */
+  function recrack() { S.cracked = new Set(); for (let p = 0; p < paneList.length; p++) if (!S.blown.has(p) && (S.crazed.has(p) || (S.hits[p] || 0) >= limitOf(p) * GONE * CRACKED)) S.cracked.add(p); }
+  /** A hit on pane p, its mark just added: what it counts for against her grade of glass, and the stage that brings it to. */
+  function wear(p, type, x, y) {
+    const was = worn(), stage = stageOf(p), take = WEAPONS[type].w * GR.takes[TAKES[type]]; if (!take) return markAdded(was); // it leaves its mark and no more
+    const h = (S.hits[p] = (S.hits[p] || 0) + take), limit = limitOf(p);
+    if (h >= limit * GONE) return fail(p, x, y) ? redrawMarks() : markAdded(was); // already going: only the new mark
+    if (h >= limit) S.crazed.add(p);
+    if (h >= limit * GONE * CRACKED) S.cracked.add(p);
+    markAdded(was);
+    if (stageOf(p) > stage) emit("glass", { pane: p, stage: stageOf(p), grade, x: Math.round(x), y: Math.round(y) });
+  }
   /** The last mark was just added. The marks are drawn in order, so with no pane giving way, none blown and no pane newly
-   *  crazed (was: how many were crazed before this hit) the new one goes on top of what is there; otherwise all of them again. */
+   *  cracked or crazed (was: worn() before this hit) the new one goes on top of what is there; otherwise all of them again. */
   function markAdded(was) {
-    if (marksStale || !PF.cache || S.crazed.size !== was) return redrawMarks();
+    if (marksStale || !PF.cache || worn() !== was) return redrawMarks();
     const m = S.marks[S.marks.length - 1], r = mulberry(m.seed), open = S.failing.length || S.blown.size;
     if (open) { // the webs and shards lie over the marks: start from the layers as the marks left them, not from every mark again
       if (!markBase || markBase.n !== S.marks.length - 1) return redrawMarks();
@@ -535,6 +582,7 @@ export function createCockpit(o = {}) {
   function redrawMarks() {
     marksStale = false;
     for (const l of [L.glass, L.frame]) { l.img.data.fill(0); l.dirty = true; l.ink = false; }
+    for (const p of S.cracked) if (!S.blown.has(p)) split(p);
     for (const p of S.crazed) if (!S.blown.has(p)) craze(p);
     for (const m of S.marks) { const r = mulberry(m.seed); if (m.onFrame) FRAME_MARKS[m.type](m, r); else if (!S.blown.has(m.p)) MARKS[m.type](m, r); }
     keepBase(); overMarks();
@@ -843,13 +891,9 @@ export function createCockpit(o = {}) {
       if (consoleAt(x, y)) return sparks(x, y, 3, true);
       const m = { type, x: x | 0, y: y | 0, p, seed: (rnd() * 1e9) | 0, t0: frame }; if (aimed && typeof angle === "number") m.a = angle;
       sparks(x, y, 3, false);
-      if (frameAt(x, y)) { m.onFrame = true; S.marks.push(m); return markAdded(S.crazed.size); }
+      if (frameAt(x, y)) { m.onFrame = true; S.marks.push(m); return markAdded(worn()); }
       if (p < 0 || S.blown.has(p)) return; // off the cockpit, or through an empty frame
-      S.marks.push(m); S.hits[p] = (S.hits[p] || 0) + w.w;
-      const limit = 4 + paneList[p].length / 6000, was = S.crazed.size;
-      if (S.hits[p] >= limit * 1.9) return fail(p, x, y) ? redrawMarks() : markAdded(was); // already going: only the new mark
-      if (S.hits[p] >= limit) S.crazed.add(p);
-      return markAdded(was);
+      S.marks.push(m); return wear(p, type, x, y);
     }
     if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3 }[type]) dropWires();
     hitBlast(type, x, y, angle); S.rings.push({ x, y, t: 0, big: type === "missile" }); kickFrom(x, y, w.shake * 1.6, type === "missile" ? 26 : type === "collision" ? 20 : 12);
@@ -863,16 +907,11 @@ export function createCockpit(o = {}) {
       m.onFrame = true; S.marks.push(m); sparks(x, y, type === "missile" ? 30 : type === "laser" ? 9 : 14, false, sk);
       if (type === "missile") { for (let k = 0; k < 6; k++) smokePuff(x, y, (rnd() - 0.5) * 0.6, -0.2 - rnd() * 0.3, 120, 0);
         for (let k = 0; k < 7; k++) { const a = rnd() * 6.28, v = 0.6 + rnd() * 1.4; P.push({ k: "debris", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, life: 0, max: 60 + rnd() * 30, c: ["#5a5a64", "#3a3a40", "#8a8f99", "#2a2622"][(rnd() * 4) | 0] }); } }
-      return markAdded(S.crazed.size);
+      return markAdded(worn());
     }
     const [fx, fy] = nearestFrame(x, y); sparks(fx, fy, type === "missile" ? 26 : type === "laser" ? 7 : 10, false, sk);
     if (p < 0 || S.blown.has(p)) return; // off the view, or through an empty frame
-    S.marks.push(m);
-    S.hits[p] = (S.hits[p] || 0) + w.w;
-    const limit = 4 + paneList[p].length / 6000, was = S.crazed.size; // bigger panes take more before they go
-    if (S.hits[p] >= limit * 1.9) return fail(p, x, y) ? redrawMarks() : markAdded(was); // already going: only the new mark
-    if (S.hits[p] >= limit) S.crazed.add(p);
-    markAdded(was);
+    S.marks.push(m); wear(p, type, x, y);
   }
   // ---------- a pane giving way: cracks race across it from where it broke, it holds a moment, then it goes ----------
   const failing = (p) => S.failing.some((f) => f.p === p);
@@ -949,13 +988,13 @@ export function createCockpit(o = {}) {
     else if (anyFluid || S.drips.length) { for (const l of [L.fluid, L.screen]) { l.img.data.fill(0); l.dirty = true; } S.drips = []; }
     else if (S.failing.length) S.failing.pop(); // caught in time: the pane holds, cracked
     else if (S.blown.size) { const p = [...S.blown].pop(); S.blown.delete(p); S.crazed.delete(p); S.hits[p] = 0; S.marks = S.marks.filter((m) => m.onFrame || m.p !== p); if (!S.blown.size) { S.vent = null; S.air = 1; } }
-    else if (S.crazed.size) { const p = [...S.crazed].pop(); S.crazed.delete(p); S.hits[p] = Math.floor(S.hits[p] / 2); }
-    else if (S.marks.length || S.drops.length || INST.some((i) => i.dmg) || S.conFx.length) { S.marks.splice(0, 6); S.drops = []; S.damaged = {}; for (const i of INST) { i.dmg = 0; i.hist = null; i.stuck = null; i.fx = null; i.again = null; i.smokeT = 0; } S.conFx = []; KEEP.clear(); }
+    else if (S.crazed.size) { const p = [...S.crazed].pop(); S.crazed.delete(p); S.hits[p] = Math.min(Math.floor(S.hits[p] / 2), limitOf(p) * 0.9); }
+    else if (S.marks.length || S.cracked.size || S.drops.length || INST.some((i) => i.dmg) || S.conFx.length) { S.marks.splice(0, 6); if (!S.marks.length) S.hits = {}; /* the last mark is out: the glass is as good as new */ S.drops = []; S.damaged = {}; for (const i of INST) { i.dmg = 0; i.hist = null; i.stuck = null; i.fx = null; i.again = null; i.smokeT = 0; } S.conFx = []; KEEP.clear(); }
     else { L.burn.img.data.fill(0); L.burn.dirty = true; } // burn marks are scrubbed last
-    if (ownHull) setHull(S.hull + 0.12); redrawMarks();
+    recrack(); if (ownHull) setHull(S.hull + 0.12); redrawMarks();
   }
   const inked = (l) => l.ink && (l.ink = l.img.data.some((v, i) => i % 4 === 3 && v)); // a layer scanned once after it was drawn on, then known
-  const damaged = () => !!(S.fires.length || S.drips.length || S.blown.size || S.failing.length || S.crazed.size || S.marks.length || S.drops.length || S.conFx.length || INST.some((i) => i.dmg) || [L.fluid, L.screen, L.burn].some(inked));
+  const damaged = () => !!(S.fires.length || S.drips.length || S.blown.size || S.failing.length || S.crazed.size || S.cracked.size || S.marks.length || S.drops.length || S.conFx.length || INST.some((i) => i.dmg) || [L.fluid, L.screen, L.burn].some(inked));
 
   // ---------- the frame loop ----------
   const space = canvasOf();
@@ -1434,7 +1473,7 @@ export function createCockpit(o = {}) {
   }
 
   function reset() { // a fresh, undamaged cockpit for the current ship
-    S = { fireSeq: 0, hull: 1, marks: [], hits: {}, crazed: new Set(), blown: new Set(), failing: [], drips: [], fires: [], damaged: {}, smoke: 0, rings: [], arcs: [], shake: 0, vent: null, drops: [], air: 1, kick: null, flash: null, conFx: [] };
+    S = { fireSeq: 0, hull: 1, marks: [], hits: {}, crazed: new Set(), cracked: new Set(), blown: new Set(), failing: [], drips: [], fires: [], damaged: {}, smoke: 0, rings: [], arcs: [], shake: 0, vent: null, drops: [], air: 1, kick: null, flash: null, conFx: [] };
     KEEP.clear(); P.length = 0; for (const l of Object.values(L)) { l.img.data.fill(0); l.dirty = true; } hazeAt = -1; redrawMarks(); INST = buildKit(ck); BOOT = SHUT = null; XT.reship(); XT.clear(); if (AN) { AN.clear(); ext.power = true; }
   }
 
@@ -1464,7 +1503,7 @@ export function createCockpit(o = {}) {
     for (const k of Object.keys(inst)) { if (!inst[k].dmg) delete inst[k]; else { const { fx, ...seeds } = inst[k]; inst[k] = seeds; } } // only damage, and as seeds: the pixels come back from them
     return {
       v: SAVE_VERSION, width: VW, ...(SHUTTERS && { shut: true }), ...(wrapped && { layout: "wrap" }), ...(cabinOf(ck, wrapped).data.cabin && { cabin: cabinOf(ck, wrapped).data.cabin }), ship: ck, fitted: [...FITTED], frame, rng: rs, energy: ext.energy, power: ext.power,
-      hull: S.hull, air: S.air, smoke: S.smoke, hits: S.hits, crazed: [...S.crazed], blown: [...S.blown], damaged: S.damaged, vent: S.vent,
+      ...(gradeSet && { grade: gradeSet }), hull: S.hull, air: S.air, smoke: S.smoke, hits: S.hits, crazed: [...S.crazed], blown: [...S.blown], damaged: S.damaged, vent: S.vent,
       ...(S.failing.length && { failing: S.failing.map(({ p, x, y, seed, t }) => ({ p, x, y, seed, t })) }), // the cracks come back from the seed
       marks: S.marks.map(({ type, x, y, p, seed, onFrame, a, v }) => ({ type, x, y, p, seed, onFrame: !!onFrame, ...(a != null && { a }), ...(v != null && { v }) })), // wires, glow and smoke come back from the seed
       fireSeq: S.fireSeq, fires: S.fires.map((f) => ({ id: f.id, mod: f.mod, x: f.x, y: f.y, i: f.i, ph: f.ph, air: f.air, fuel: f.fuel, w: f.w })), drips: S.drips, drops: S.drops, conFx: S.conFx, inst,
@@ -1505,7 +1544,7 @@ export function createCockpit(o = {}) {
       if (!Array.isArray(l.pal) || l.pal.length > SAVE_CAP.pal || !l.pal.every(fin) || typeof l.runs !== "string" || l.runs.length > SAVE_CAP.runs) throw new Error("cockpit-gen: a save layer that cannot be read (" + k + ")");
       try { atob(l.runs); } catch { throw new Error("cockpit-gen: a save layer that cannot be read (" + k + ")"); }
       layers[k] = { pal: l.pal.map((c) => +c >>> 0), runs: l.runs }; }
-    return { v: d.v, width: d.width, shut: !!d.shut, wrap: d.layout === "wrap", cabin: d.cabin || 0, ship: d.ship, fitted: Array.isArray(d.fitted) ? d.fitted.filter((m) => MODULES.includes(m)) : [...MODULES],
+    return { v: d.v, width: d.width, shut: !!d.shut, wrap: d.layout === "wrap", cabin: d.cabin || 0, ship: d.ship, ...(own(GLASS_GRADES, d.grade) && { grade: d.grade }), fitted: Array.isArray(d.fitted) ? d.fitted.filter((m) => MODULES.includes(m)) : [...MODULES],
       frame: Math.max(0, int(d.frame)), rng: int(d.rng), energy: num(d.energy, 1), power: d.power == null ? true : !!d.power,
       hull: clamp01(num(d.hull, 1)), air: clamp01(num(d.air, 1)), smoke: clamp01(num(d.smoke)), hits, crazed: (Array.isArray(d.crazed) ? d.crazed : []).filter(Number.isInteger), blown: (Array.isArray(d.blown) ? d.blown : []).filter(Number.isInteger),
       damaged, vent: v, ...(failing.length && { failing }), marks, fireSeq: d.fireSeq == null ? null : Math.max(0, int(d.fireSeq)), fires, drips, drops, conFx, inst, layers };
@@ -1524,7 +1563,7 @@ export function createCockpit(o = {}) {
   }
   function applySave(d) {
     const sw = d.v === 1 ? W : snapWidth(d.width); // a save from another width: what is off this view is dropped, new wings start clean
-    FITTED = new Set(d.fitted);
+    FITTED = new Set(d.fitted); if (d.grade) gradeSet = d.grade; // a save says a grade only when the game had set one
     const p = loadShip(d.ship); // a fresh cockpit for that ship, then the damage on top
     if (d.wrap !== !!wrapped || d.cabin !== (cabinOf(d.ship, wrapped).data.cabin || 0)) d = otherLayout(d); // her windows were others when it was saved, or her instruments stood elsewhere
     // a pane's number in the save's view, to its number in this one (-1: not in this view, or not a pane at all)
@@ -1536,7 +1575,7 @@ export function createCockpit(o = {}) {
       marks: d.marks.filter((m) => seen(m.x) && (m.onFrame || m.p == null || mp(m.p) >= 0)).map((m) => ({ ...m, ...(!m.onFrame && m.p != null && { p: mp(m.p) }), t0: -1e9 })), drips: d.drips.filter((x) => seen(x.x)).map((x) => ({ ...x })), drops: d.drops.filter((x) => seen(x.x)).map((x) => ({ ...x, wires: x.wires.map((w) => ({ ...w })) })), conFx: d.conFx.slice(),
       fireSeq: d.fireSeq ?? d.fires.length, fires: d.fires.filter((f) => seen(f.x)).map((f, k) => ({ id: k + 1, mod: null, fuel: (own(MODULE_FUEL, f.mod) && MODULE_FUEL[f.mod]) || "plain", w: 1, ...f, ...(f.fuel === "classic" && { fuel: "plain" }), flare: 0, heat: new Uint8Array(FW * FH) })),
       failing: (d.failing || []).filter((f) => mp(f.p) >= 0 && !blown.includes(mp(f.p))).map((f) => { const g = web({ ...f, p: mp(f.p) }); g.drawn = failTarget(g); return g; }) });
-    for (const k of ["fluid", "screen", "burn"]) unpackLayer(L[k], d.layers[k], sw);
+    recrack(); for (const k of ["fluid", "screen", "burn"]) unpackLayer(L[k], d.layers[k], sw);
     redrawMarks();
     KEEP.clear(); for (const [k, v] of Object.entries(d.inst)) KEEP.set(k, { ...v, fx: null });
     INST = buildKit(ck); applyKeep(false);
@@ -1665,6 +1704,11 @@ export function createCockpit(o = {}) {
     setDown(v) { const x = v && +v[0] || 0, y = v ? +v[1] : 1, l = Math.hypot(x, y); DN = l > 1e-6 ? [x / l, y / l] : [0, 1]; TILT = Math.abs(DN[0]) > 1e-3 || DN[1] < 0; if (!TILT) DN = [0, 1]; },
     /** The way that is down now: [x, y], a unit vector. */
     get down() { return DN.slice(); },
+    /** What her glass is made of and how each pane stands: { grade, panes: [{ pane, stage (0 whole, 1 cracked, 2 crazed, 3 gone), left (0..1), x, y }] }. */
+    glass() { return { grade, panes: paneInfo.map((c, p) => ({ pane: p, stage: stageOf(p), left: S.blown.has(p) ? 0 : clamp01(1 - (S.hits[p] || 0) / (limitOf(p) * GONE)), x: Math.round(c.cx), y: Math.round(c.cy) })) }; },
+    /** Fit other glass: a GLASS_GRADES key, or null for the ship's own. What each pane has taken stays, against the new strength. Kept by save(). */
+    setGrade(g) { askGrade(g); const was = GR.hold; setGrade(); shardsOf = []; shardAhead = null; if (rawArt && rawArt[0]) setArt(...rawArt);
+      for (const p in S.hits) S.hits[p] *= GR.hold / was; recrack(); redrawMarks(); },
     /** Bring wires down from the ceiling (optionally near column x). */
     dropWires(x) { dropWires(x); },
     /** One repair stage: fires, fluids, panes, crazing, marks and instruments, burns. */
@@ -1718,7 +1762,7 @@ export function createCockpit(o = {}) {
     get online() { return online(); },
     /** A read-only summary of the damage. */
     get state() { return { hull: S.hull, air: S.air, smoke: S.smoke, fires: S.fires.length, blown: [...S.blown], cracking: S.failing.map((f) => f.p), crazed: [...S.crazed], marks: S.marks.length, wires: S.drops.length, damaged: damaged(), fitted: [...FITTED], instruments: INST.filter((i) => i.mod && i.t !== "switches").map((i) => ({ module: i.mod, type: i.t, level: i.dmg })) }; },
-    /** Listen for "crack" {pane, x, y, seconds}, "blowout" {pane, force, x, y}, "instrument" {module, level, condition}, "wires" {x, y}. Returns an unsubscribe function. */
+    /** Listen for "glass" {pane, stage, grade, x, y}, "crack" {pane, x, y, seconds}, "blowout" {pane, force, x, y}, "instrument" {module, level, condition}, "wires" {x, y}. Returns an unsubscribe function. */
     on(ev, fn) { if (typeof fn !== "function") throw new TypeError("cockpit-gen: on() takes a function"); (listeners[ev] ||= []).push(fn); return () => { listeners[ev] = listeners[ev].filter((f) => f !== fn); }; },
     /** Where is (x, y)? "glass", "frame", "console" or "outside". */
     at(x, y) { return consoleAt(x, y) ? "console" : glassAt(x, y) ? "glass" : frameAt(x, y) ? "frame" : "outside"; },

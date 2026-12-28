@@ -97,7 +97,7 @@ test("her controls and her readings move what is drawn: the helm, the telegraph 
 
 test("her glass is clear: nothing of the ship herself is painted outside it, and the box is the middle of the wide picture", async () => {
   addShip(kestrel); assert.ok(!kestrel.art.wide.out);
-  const box = await make({ ship: "kestrel" }), wide = await make({ ship: "kestrel", width: 720 }); for (let k = 0; k < 5; k++) { box.step(); wide.step(); }
+  const box = await make({ ship: "kestrel", grade: "laminated" }), wide = await make({ ship: "kestrel", width: 720, grade: "laminated" }); /* thick glass has an edge of its own */ for (let k = 0; k < 5; k++) { box.step(); wide.step(); }
   assert.equal(box.canvas.width, 400); assert.equal(wide.width, 720);
   let glass = 0; for (let y = 60; y < 196; y += 2) for (let x = 14; x < 390; x += 2) { const a = px(box, x, y); if (box.at(x, y) === "glass") { glass++; assert.ok(a[3] < 64, x + "," + y); } assert.equal(a.join(), px(wide, x + 160, y).join(), x + "," + y); }
   assert.ok(glass > 5000);
@@ -132,7 +132,7 @@ test("a fresh build reproduces her committed art and glass maps", async () => {
 });
 
 // Her picture is held as the ships' are (test/picture.test.mjs): GOLDEN=write node --test test/capital.test.mjs prints it.
-const GOLDEN = { clean: "9db88d4a34aa6af9", hurt: "be4f2db3a94f7ec6" };
+const GOLDEN = { clean: "877ca1f85c6d1bf7", hurt: "4d248bd5111a3355" };
 test("her picture is the one on record, clean and hurt", async () => {
   addShip(kestrel);
   const play = async (setup) => { const c = await make({ ship: "kestrel", background: "space", seed: 9 }); if (setup) setup(c); const h = createHash("sha256");

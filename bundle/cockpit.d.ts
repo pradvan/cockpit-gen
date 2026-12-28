@@ -24,7 +24,7 @@ export type DashSlot = { id: string; mod: string | null; kind: string; x: number
  * seven steel, three accent); look: what a ship type's FLEET_LOOK has (steer, throttle, toggle, soft, body, bez...).
  */
 export interface CustomShipPack { id: string; data: ShipPack["data"]; art: { wide: { on: string; off: string; /** What she shows of herself through her glass (720x300), drawn under the glass marks. */ out?: string } };
-  ship: { name: string; ink: string; trim?: "civilian" | "utility" | "military" | "luxury"; type?: string; after?: string; [k: string]: unknown };
+  ship: { name: string; ink: string; trim?: "civilian" | "utility" | "military" | "luxury"; type?: string; after?: string; /** How strong her glass is; laminated when left out. */ grade?: GlassGradeId; [k: string]: unknown };
   paint: { hull: string[]; frame: string[]; steel: string[]; accent: string[]; face?: string }; kit: DashSlot[]; look?: Record<string, unknown>;
   /** Her cabin for the layout "wrap": its own windows (data, art, as above) and a dash for each shape of view (the widest `from` that fits is used). None: she is always in the box. */
   wrapped?: { data: ShipPack["data"]; art: CustomShipPack["art"]; kit: { from: number; kit: DashSlot[] }[] } }
@@ -53,7 +53,7 @@ export const DASH: { row(x: number, ...items: (DashPart | DashPart[] | number)[]
 /** The ship types there are packs for, smallest first. */
 export const FLEET_IDS: ShipType[];
 /** Each type's cockpit as SHIPS has the five: what she is named and cut after (`after`: the working vehicle her windows are drawn from). */
-export const FLEET: Record<ShipType, { craft: "ship"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: ShipType; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; maker: FactionId; after: string }>;
+export const FLEET: Record<ShipType, { craft: "ship"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: ShipType; len: number; family: "round" | "straight"; glass: string; grade: GlassGradeId; door: string; ink: string; maker: FactionId; after: string }>;
 /**
  * Each type's cockpit glass from outside, cut from the same windows: the port half of her canopy (the wing's end to the middle of
  * her windshield) laid aft to nose as a grid w x h of pane ids ("." hull, "a".. a pane), rows run-length coded ("12.5a") and joined
@@ -112,6 +112,8 @@ export interface CockpitOptions {
    *  console), a ram, a module blown, an instrument destroyed. At most 6 at once, one every 8 frames, none in a death.
    *  Bullets, lasers, chips and scrapes stay sparks and marks. false: none (blast() still works). */
   hitBlasts?: boolean;
+  /** How strong her glass is. Default: the grade the shared list gives the ship shown (SHIPS[ship].grade). See GLASS_GRADES. */
+  grade?: GlassGradeId;
   /** Default true. false leaves off the console's foot strip (the trim along the bottom edge), for a game's own keys there. */
   foot?: boolean;
   /** Default true: broken instruments spit sparks and wrecked ones smoke. false leaves them out (the frames are then exactly as without crew parts). */
@@ -189,7 +191,13 @@ export interface CockpitState {
 /** v 2 keeps the view's width (and shut wings); a v 1 save is a 4:3 one. Either loads at any width. */
 export interface CockpitSave { v: 1 | 2; ship: ShipKey; width?: number; shut?: boolean; layout?: "wrap"; cabin?: number; [k: string]: unknown }
 
+/** What her glass is made of, weakest first. Laminated is what every pane was before 0.6.0. No bullet wears "bulletproof". */
+export type GlassGradeId = "plain" | "laminated" | "armoured" | "bulletproof";
+/** What a pane goes through, whatever its grade: 0 whole, 1 cracked, 2 crazed, 3 gone (GLASS_STAGES names them). */
+export type GlassStage = 0 | 1 | 2 | 3;
 export interface CockpitEvents {
+  /** A hit brought a pane to its next stage (1 cracked, 2 crazed), at (x, y). Gone is "crack", then "blowout". */
+  glass: { pane: number; stage: 1 | 2; grade: GlassGradeId; x: number; y: number };
   /** A pane has started to give way: cracks race across it from (x, y), and it blows out `seconds` later (a creak, a crackle). */
   crack: { pane: number; x: number; y: number; seconds: number };
   /** The pane is gone: glass and bigger pieces fly out, the air goes (a bang, then a roar for about 4 s times force). */
@@ -343,6 +351,10 @@ export interface Cockpit {
   setDown(v?: [number, number] | null): void;
   /** The way that is down now, a unit vector. */
   readonly down: [number, number];
+  /** What her glass is made of and how each pane stands; left is the share of what it can take that it still has. */
+  glass(): { grade: GlassGradeId; panes: { pane: number; stage: GlassStage; left: number; /** The middle of the pane. */ x: number; y: number }[] };
+  /** Fit other glass (an upgrade), or null for the ship's own. A worn pane keeps the same share left. save() keeps it. */
+  setGrade(grade: GlassGradeId | null): void;
   dropWires(x?: number): void;
   /** One repair stage: fires, fluids, panes, crazing, marks and instruments, burns. */
   repair(): void;
@@ -402,9 +414,14 @@ export const CONDITIONS: Record<Condition, 0 | 1 | 2>;
  * (PC-17 a patrol craft, 17.7 m); type spells it out; trim: this cockpit's fit; hull: her hull's id in ship-gen (the car's is "hardtop");
  * family, glass, door: her lines, canopy and airlock; ink: her instruments' colour; maker: whose lines she has.
  */
-export const SHIPS: Record<BuiltInShip, { craft: "ship" | "car"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; door: "plug" | "blast" | "iris" | "double" | "hinged"; ink: string; maker: FactionId }> & Partial<Record<ShipKey, { craft: "ship"; name: string; type: string; hull: string; len: number; ink: string; maker: FactionId; after: string; paint: PaintId }>>;
+export const SHIPS: Record<BuiltInShip, { craft: "ship" | "car"; name: string; type: string; trim: "civilian" | "utility" | "military" | "luxury"; hull: string; len: number; family: "round" | "straight"; glass: string; grade: GlassGradeId; door: "plug" | "blast" | "iris" | "double" | "hinged"; ink: string; maker: FactionId }> & Partial<Record<ShipKey, { craft: "ship"; name: string; type: string; hull: string; len: number; ink: string; maker: FactionId; after: string; paint: PaintId }>>;
 
 // ---- the shared list (universe-gen), as every kit of the family exports it ----
+/** The grades of glass, weakest first. hold: how much a pane takes before it goes, laminated being 1. takes: the share of each kind of hit that counts against it (shot: bullets, beam: lasers, blast: missiles, ram: collisions, knock: chips and scrapes); 0 only marks it. plate: its thickness as plating, for ship-gen. */
+export const GLASS_GRADES: Record<GlassGradeId, { name: string; hold: number; plate: number; takes: { shot: number; beam: number; blast: number; ram: number; knock: number }; about: string }>;
+export const GLASS_STAGES: ["whole", "cracked", "crazed", "gone"];
+/** The grade the shared list gives a ship, a vehicle or a capital ship, by id; "laminated" for one it does not know. */
+export function gradeOf(id: string): GlassGradeId;
 export type FactionId = "settlers" | "corp" | "pirates" | "cult" | "nomads" | "independent";
 export type RoleId = "trade" | "war" | "law";
 export type PlaceKind = "region" | "station" | "planet" | "deck" | "ship";
@@ -418,7 +435,7 @@ export const UNIVERSE: Record<string, any>;
 export const FACTIONS: Record<FactionId, Faction>;
 export const FACTION_ALIAS: Record<string, FactionId>;
 /** The list's own cockpit records (sentence-case type, role, field); SHIPS is the same five in this kit's words. */
-export const COCKPITS: Record<BuiltInShip, { craft: "ship" | "car"; name: string; type: string; trim: string; hull: string; len: number; family: "round" | "straight"; glass: string; door: string; ink: string; role: RoleId; maker: FactionId; field: FactionId[] }>;
+export const COCKPITS: Record<BuiltInShip, { craft: "ship" | "car"; name: string; type: string; trim: string; hull: string; len: number; family: "round" | "straight"; glass: string; grade: GlassGradeId; door: string; ink: string; role: RoleId; maker: FactionId; field: FactionId[] }>;
 export const PLACES: Record<string, Place>;
 export const SHIP_TYPES: Record<string, ListedShip>;
 /** What each cockpit is painted in, dark to light (seven shades; accent three): the cabin, the frame (her plating from outside), the fittings, the trim, the dials. */

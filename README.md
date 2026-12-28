@@ -65,6 +65,10 @@ A heavy hit blows up on the glass. A pane that has had enough cracks all the way
 
 ![A missile bursts on the glass, cracks race across the pane, and it blows out](docs/blowout.gif)
 
+**From a car's window to bulletproof.** Glass comes in four grades, and every ship has the one that suits her: `plain` in the car, the shuttle and the courier, `laminated` in the working ships, `armoured` in the patrol ships, `bulletproof` in the gunship, the cruiser, the FF-37 and the carrier. All of it goes the same way, whole, cracked, crazed, gone, but not as fast: about 11 bullets on one pane for plain, 18 for laminated, 50 for armoured. Bulletproof stops every round and wears the flattened lead; it takes some twenty missiles on one pane to bring it down. Thick glass shows its layers where it meets the frame.
+
+![The four grades of glass, each whole, cracked, crazed and gone](docs/glass.png)
+
 ## Cold and dark to lit
 
 Every cockpit carries a full console in its frame's own style: a guarded POWER MASTER, a CAUTION panel, NAV, a round RADAR, a yaw stick, a throttle with four notches, two multi-function displays and a WEAPONS panel with a guarded MASTER ARM. Lift the guard, throw the switch, and she boots: a lamp test across the panel, screens rolling in behind a bright line, needles sweeping full scale and back. Your game can paint its own pictures on every screen.
@@ -187,6 +191,8 @@ cockpit.moduleHit("engine", { variant: "gob" }); // oil, coolant and hydraulic b
 cockpit.fire({ module: "engine" }); // burns its module's fuel: oil (black smoke), electric (blue arcs), chemical (green)
 cockpit.hitInstrument("weapon");
 cockpit.on("instrument", (e) => console.log(e.module, e.condition));
+cockpit.setGrade("bulletproof"); // better glass, as an upgrade: plain, laminated, armoured, bulletproof (null: the ship's own)
+cockpit.on("glass", (e) => playSound("tick", e.stage)); // a pane reached its next stage: 1 cracked, 2 crazed; cockpit.glass() has them all
 cockpit.on("crack", (e) => playSound("creak")); // a pane starts to go: cracks race across it, it blows e.seconds later
 cockpit.on("blowout", (e) => playSound("bang", e.force)); // glass and bigger chunks fly out, the air roars out
 

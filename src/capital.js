@@ -14,7 +14,7 @@ export const CAPITALS = {
   // glass, the engine telegraph with the board of her four drives at the right hand, comms at the left; overhead the
   // damage control board with her four decks, and the weapons panel.
   kestrel: {
-    ship: { name: "HSC-07", type: "DROP CARRIER", trim: "military", len: 275, hull: "kestrel", ink: "#ffb840", after: "Carrier island bridge" },
+    ship: { name: "HSC-07", type: "DROP CARRIER", trim: "military", grade: "bulletproof", len: 275, hull: "kestrel", ink: "#ffb840", after: "Carrier island bridge" },
     paint: {
       hull: ["#0a0e15", "#121923", "#1b2531", "#273442", "#364657", "#4a5c70", "#66798f"],
       frame: ["#0d1117", "#1a2029", "#29323d", "#3b4653", "#515e6d", "#6c7b8c", "#92a1b1"],

@@ -15,6 +15,7 @@ const hurt = (c) => { beat(c); c.setModules({ scanner: "malfunctioning", cpu: "d
 const KINDS = ["bullet", "laser", "missile", "collision", "chip", "scrape"];
 const SCENES = {
   clean: { n: 200 },
+  clean_laminated: { n: 200, o: { grade: "laminated" } },
   clean_space_cockpit1: { n: 120, o: { ship: "cockpit1", background: "space" } },
   damaged: { n: 240, setup: hurt },
   dark: { n: 120, setup: (c) => c.set({ power: false }), at: (n, c) => { if (n === 60) c.set({ power: true, quick: true }); } }, // off, then the boot
@@ -34,24 +35,25 @@ const SCENES = {
   uneven: { n: 200, setup: hurt, dt: [16.7, 33.4, 50, 8, 70, 16.7, 25] }, // the host's frames are uneven: update() catches up
 };
 const GOLDEN = {
-  clean: "0132ba1b53a4e50d",
+  clean: "496cb930395d8556",
+  clean_laminated: "0132ba1b53a4e50d", // thin glass is drawn as it was before there were grades (0.5.2)
   clean_space_cockpit1: "5db98e2363b45c7a",
-  damaged: "c911547e18cb31f1",
-  dark: "74fc65d1efae448a",
-  fire: "6fe05d4abd150c26",
-  heavy: "79fa70f764e85bec",
-  zerog: "893c3af88970fb57",
-  fight: "6df6a1af8982d486",
-  fight_cockpit4: "1b5d1fa6aa1b2486",
-  blowout: "c270660538e35030",
-  core: "b4381711b3c33547",
-  chain: "96288fde8a60c2ba",
+  damaged: "703e54673db3e8b2",
+  dark: "9a7cc24f7ab959b5",
+  fire: "167d796c3e5a2d1f",
+  heavy: "49ad0166dfd4a145",
+  zerog: "bbd9447959ee86db",
+  fight: "36c4f5539cbac931",
+  fight_cockpit4: "d2bccc673898d2be",
+  blowout: "4e846585ff847499",
+  core: "173270e665382a6a",
+  chain: "463ffcb7913c1768",
   shear_space_cockpit1: "429a30f2bfc6ff33",
-  impact_cockpit4: "d1213b8d74ac1433",
-  hulk_cockpit5: "e3b1ffb1cefe58fd",
-  twice: "319ba78a1e5ec3c7",
-  saved: "91004aba5c845407",
-  uneven: "a133880c1be24eac",
+  impact_cockpit4: "c19e66084b697408",
+  hulk_cockpit5: "8557c99f9e8a2303",
+  twice: "47072c71ec55460d",
+  saved: "7c1d997c7f1d94b7",
+  uneven: "33431b1099bd7501",
 };
 
 async function fingerprint(name, cache) {
