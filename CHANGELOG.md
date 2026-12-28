@@ -3,6 +3,13 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.5.2 (2026-12-28)
+
+Nothing changes for a game: every picture and call is as it was in 0.5.1.
+
+- The shared list is at version 20 (ships have decks and modules). A test holds the window cuts to the ones ship-gen draws a
+  ship's glass from, so the inside and the outside of a cockpit stay the same windows.
+
 ## 0.5.1 (2026-12-27)
 
 Nothing changes for a game that does not ask for it: every picture, call and pack is as it was in 0.5.0.

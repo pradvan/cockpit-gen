@@ -47,3 +47,8 @@ test("the list rides along", () => {
   assert.equal(K.PLACES, U.PLACES); assert.equal(K.FACTIONS, U.FACTIONS); assert.equal(K.COCKPITS, U.COCKPITS); assert.deepEqual(K.SHIP_IDS, U.SHIP_IDS); assert.deepEqual(K.SHIP_COCKPITS, U.SHIP_COCKPITS); assert.ok(!K.SHIP_IDS.includes("car"));
   assert.equal(K.factionId("merc"), "independent"); assert.equal(K.shipOf("civix").id, "cockpit1"); assert.deepEqual(K.whereIs("hangar"), ["hangar", "freeport", "lane"]);
 });
+
+test("the windows a ship kit cuts her glass from are these: the fingerprint of the cuts is the one ship-gen's tests hold too", async () => {
+  const { createHash } = await import("node:crypto"), C = await import("../src/cuts.js");
+  assert.equal(createHash("sha1").update(JSON.stringify([C.CUTS, C.COCKPIT_CUTS])).digest("hex").slice(0, 16), "36bccf6a12d069c4", "copy src/cuts.js to ship-gen, and change this in both");
+});

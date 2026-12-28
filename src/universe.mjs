@@ -9,7 +9,7 @@
 // game prints capitals. Ids never change: saves and code key on them.
 
 /** Bumped by one on every change to this file's data. A copy says which it is. */
-export const VERSION = 18;
+export const VERSION = 20;
 
 /**
  * The six factions. colour: the one colour a side is known by everywhere (flags, names, standings). emblem: its sign in
@@ -56,38 +56,39 @@ export const ROOMS = {
 /**
  * The cockpits: four ships and a space car. craft: "ship" or "car" (a car is not a ship: SHIP_COCKPITS and SHIP_IDS
  * leave it out). name: her designation (the type's letters and her length in metres). type: the designation spelled
- * out. trim: her cockpit's fit. hull: her hull's id in ship-gen (the car's too: ship-gen draws her from outside). len: metres. family,
+ * out. decks: as a ship type's. trim: her cockpit's fit. hull: her hull's id in ship-gen (the car's too: ship-gen draws her from outside). len: metres. family,
  * glass, door: as a faction's. ink: the colour of her instruments. maker: whose lines she has. field: who flies her.
  * In the order a picker shows them.
  */
 export const COCKPITS = {
-  cockpit1: { craft: "ship", name: "PC-17", type: "Patrol Craft", trim: "civilian", hull: "civix", len: 17.7, family: "round", glass: "bubble", door: "plug", ink: "#ffb030", role: "war", maker: "settlers", field: ["settlers", "independent"] },
-  cockpit6: { craft: "ship", name: "DE-32", type: "Destroyer Escort", trim: "utility", hull: "takoma", len: 32.3, family: "straight", glass: "bomber", door: "blast", ink: "#3cdc64", role: "war", maker: "nomads", field: ["nomads", "settlers"] },
-  cockpit4: { craft: "ship", name: "FF-37", type: "Frigate", trim: "military", hull: "silvrado", len: 37.4, family: "round", glass: "bands", door: "iris", ink: "#ff5040", role: "war", maker: "pirates", field: ["pirates", "cult"] },
-  cockpit5: { craft: "ship", name: "PG-27", type: "Patrol Gunboat", trim: "luxury", hull: "aurum", len: 27.4, family: "straight", glass: "raked", door: "double", ink: "#ffd890", role: "war", maker: "corp", field: ["corp", "independent"] },
-  car: { craft: "car", name: "HC-5", type: "Hardtop Cruiser", trim: "civilian", hull: "hardtop", len: 5.4, family: "round", glass: "wrap", door: "hinged", ink: "#22b0a4", role: "trade", maker: "settlers", field: ["settlers", "independent"] },
+  cockpit1: { craft: "ship", name: "PC-17", type: "Patrol Craft", trim: "civilian", hull: "civix", len: 17.7, decks: 1, family: "round", glass: "bubble", door: "plug", ink: "#ffb030", role: "war", maker: "settlers", field: ["settlers", "independent"] },
+  cockpit6: { craft: "ship", name: "DE-32", type: "Destroyer Escort", trim: "utility", hull: "takoma", len: 32.3, decks: 2, family: "straight", glass: "bomber", door: "blast", ink: "#3cdc64", role: "war", maker: "nomads", field: ["nomads", "settlers"] },
+  cockpit4: { craft: "ship", name: "FF-37", type: "Frigate", trim: "military", hull: "silvrado", len: 37.4, decks: 2, family: "round", glass: "bands", door: "iris", ink: "#ff5040", role: "war", maker: "pirates", field: ["pirates", "cult"] },
+  cockpit5: { craft: "ship", name: "PG-27", type: "Patrol Gunboat", trim: "luxury", hull: "aurum", len: 27.4, decks: 1, family: "straight", glass: "raked", door: "double", ink: "#ffd890", role: "war", maker: "corp", field: ["corp", "independent"] },
+  car: { craft: "car", name: "HC-5", type: "Hardtop Cruiser", trim: "civilian", hull: "hardtop", len: 5.4, decks: 1, family: "round", glass: "wrap", door: "hinged", ink: "#22b0a4", role: "trade", maker: "settlers", field: ["settlers", "independent"] },
 };
 
 /**
- * The ship types, smallest first. len: metres. role: a key of ROLES. maker: who builds her (the paint and lines she
+ * The ship types, smallest first. len: metres. decks: how many decks she has, one over another: every kit that draws
+ * her and every game you walk her in has this many. role: a key of ROLES. maker: who builds her (the paint and lines she
  * wears unless someone else flies her). field: who flies her, the maker first. livery: paint she always wears.
  */
 export const SHIP_TYPES = {
-  shuttle: { name: "Shuttle", len: 8, role: "trade", maker: "settlers", field: ["settlers", "independent"] },
-  courier: { name: "Courier", len: 10, role: "trade", maker: "nomads", field: ["nomads", "independent"] },
-  tug: { name: "Tug", len: 13, role: "trade", maker: "pirates", field: ["pirates", "nomads"] },
-  fighter: { name: "Fighter", len: 15, role: "war", maker: "pirates", field: ["pirates", "cult", "corp"] },
-  cutter: { name: "Cutter", len: 15, role: "law", maker: "corp", field: ["corp"], livery: "police" },
-  interceptor: { name: "Interceptor", len: 19, role: "law", maker: "corp", field: ["corp"], livery: "police" },
-  hauler: { name: "Hauler", len: 20, role: "trade", maker: "pirates", field: ["pirates", "nomads", "settlers"] },
-  gunship: { name: "Gunship", len: 21, role: "war", maker: "pirates", field: ["pirates", "corp", "cult"] },
-  freighter: { name: "Freighter", len: 26, role: "trade", maker: "nomads", field: ["nomads", "settlers"] },
-  corvette: { name: "Corvette", len: 27, role: "war", maker: "corp", field: ["corp", "cult"] },
-  destroyer: { name: "Destroyer", len: 30, role: "war", maker: "corp", field: ["corp", "cult"] },
-  tanker: { name: "Tanker", len: 30, role: "trade", maker: "nomads", field: ["nomads", "corp"] },
-  bulker: { name: "Bulker", len: 33, role: "trade", maker: "settlers", field: ["settlers", "nomads"] },
-  frigate: { name: "Frigate", len: 35, role: "war", maker: "corp", field: ["corp", "cult"] },
-  cruiser: { name: "Cruiser", len: 42, role: "war", maker: "cult", field: ["cult", "corp"] },
+  shuttle: { name: "Shuttle", len: 8, decks: 1, role: "trade", maker: "settlers", field: ["settlers", "independent"] },
+  courier: { name: "Courier", len: 10, decks: 1, role: "trade", maker: "nomads", field: ["nomads", "independent"] },
+  tug: { name: "Tug", len: 13, decks: 1, role: "trade", maker: "pirates", field: ["pirates", "nomads"] },
+  fighter: { name: "Fighter", len: 15, decks: 1, role: "war", maker: "pirates", field: ["pirates", "cult", "corp"] },
+  cutter: { name: "Cutter", len: 15, decks: 1, role: "law", maker: "corp", field: ["corp"], livery: "police" },
+  interceptor: { name: "Interceptor", len: 19, decks: 1, role: "law", maker: "corp", field: ["corp"], livery: "police" },
+  hauler: { name: "Hauler", len: 20, decks: 1, role: "trade", maker: "pirates", field: ["pirates", "nomads", "settlers"] },
+  gunship: { name: "Gunship", len: 21, decks: 1, role: "war", maker: "pirates", field: ["pirates", "corp", "cult"] },
+  freighter: { name: "Freighter", len: 26, decks: 2, role: "trade", maker: "nomads", field: ["nomads", "settlers"] },
+  corvette: { name: "Corvette", len: 27, decks: 2, role: "war", maker: "corp", field: ["corp", "cult"] },
+  destroyer: { name: "Destroyer", len: 30, decks: 2, role: "war", maker: "corp", field: ["corp", "cult"] },
+  tanker: { name: "Tanker", len: 30, decks: 2, role: "trade", maker: "nomads", field: ["nomads", "corp"] },
+  bulker: { name: "Bulker", len: 33, decks: 2, role: "trade", maker: "settlers", field: ["settlers", "nomads"] },
+  frigate: { name: "Frigate", len: 35, decks: 3, role: "war", maker: "corp", field: ["corp", "cult"] },
+  cruiser: { name: "Cruiser", len: 42, decks: 3, role: "war", maker: "cult", field: ["cult", "corp"] },
 };
 
 /**
@@ -374,7 +375,7 @@ export function wildlifeOf(key) {
 export const WORLDS = {
   dust: { type: "desert", air: "dust", hour: 15, set: "dust", tech: 1, settlement: "settlement", wildlife: "sparse" },
   frost: { type: "ice", air: "snow", hour: 18.6, set: "frost", tech: 2, settlement: "village", wildlife: "barren" },
-  tide: { type: "water", air: "rain", hour: 11, set: "tide", tech: 2, settlement: "town", wildlife: "patchy" },
+  tide: { type: "water", air: "rain", hour: 11, set: "tide", tech: 2, settlement: "city", wildlife: "patchy" },
   cinder: { type: "volcanic", air: "embers", hour: 19.5, set: "cinder", tech: 2, settlement: "town", wildlife: "barren" },
   verdance: { type: "jungle", air: "spores", hour: 9, set: "verdance", tech: 2, settlement: "village", wildlife: "teeming" },
 };
@@ -581,23 +582,24 @@ export const FIXTURES = {
 
 /**
  * A house for each trade (TRADES): what it is called, the things inside it (FIXTURES, beside the common ones), the
- * deck that is its inside where one is built (a PLACES deck id), and whether its door opens yet. A building that is
- * not open is drawn shut and has no inside: it opens when its level is built.
+ * deck of the atlas it is one of a kind with (a PLACES deck id: Freeport's own bar, the Hangar Bay), and whether its
+ * door opens. A building that is not open is drawn shut and has no inside. The inside of an open one is made from
+ * its address (the planet kit's buildingModelOf, which Deckfire lays out as a deck), so no two are alike.
  */
 export const BUILDINGS = {
-  market: { name: "Market", fixtures: ["stall"], deck: null, open: false },
-  repair: { name: "Repair Shop", fixtures: [], deck: null, open: false },
+  market: { name: "Market", fixtures: ["stall"], deck: null, open: true },
+  repair: { name: "Repair Shop", fixtures: [], deck: null, open: true },
   cantina: { name: "Cantina", fixtures: ["trophies"], deck: "cantina", open: true },
-  clonelab: { name: "Clone Lab", fixtures: ["clonetank", "mirror"], deck: null, open: false },
+  clonelab: { name: "Clone Lab", fixtures: ["clonetank", "mirror"], deck: null, open: true },
   spaceport: { name: "Spaceport", fixtures: [], deck: "hangar", open: true },
-  arena: { name: "Arena", fixtures: [], deck: null, open: false },
-  bountyboard: { name: "Bounty Office", fixtures: ["board"], deck: null, open: false },
-  hairsalon: { name: "Hair Salon", fixtures: ["barberchair", "mirror"], deck: null, open: false },
-  accessories: { name: "Clothes Shop", fixtures: ["rack", "mirror"], deck: null, open: false },
-  casino: { name: "Casino", fixtures: [], deck: null, open: false },
-  droneparlour: { name: "Drone Parlour", fixtures: ["pod", "dronebay"], deck: null, open: false },
-  recruiting: { name: "Recruiting Office", fixtures: ["desk"], deck: null, open: false },
-  school: { name: "Training School", fixtures: ["trainer"], deck: null, open: false },
+  arena: { name: "Arena", fixtures: [], deck: null, open: true },
+  bountyboard: { name: "Bounty Office", fixtures: ["board"], deck: null, open: true },
+  hairsalon: { name: "Hair Salon", fixtures: ["barberchair", "mirror"], deck: null, open: true },
+  accessories: { name: "Clothes Shop", fixtures: ["rack", "mirror"], deck: null, open: true },
+  casino: { name: "Casino", fixtures: [], deck: null, open: true },
+  droneparlour: { name: "Drone Parlour", fixtures: ["pod", "dronebay"], deck: null, open: true },
+  recruiting: { name: "Recruiting Office", fixtures: ["desk"], deck: null, open: true },
+  school: { name: "Training School", fixtures: ["trainer"], deck: null, open: true },
 };
 
 /** The fixtures a building of a trade may hold: its own and the common ones. */
@@ -905,7 +907,7 @@ function buildDoors() {
   };
   const flown = (place) => whereIs(place).find((p) => PLACES[p].kind !== "deck"); // the place a ship flies to: the deck's station, the building's world
   // the buildings of each world's town whose doors open: the street outside and the deck inside are one address
-  const open = Object.keys(BUILDINGS).filter((t) => BUILDINGS[t].open && BUILDINGS[t].deck);
+  const open = Object.keys(BUILDINGS).filter((t) => BUILDINGS[t].open);
   for (const w of Object.keys(WORLDS)) for (const t of SETTLEMENTS[WORLDS[w].settlement].trades) if (open.includes(t)) pair("enter", addressOf(w, t), addressOf(w, t), { deck: BUILDINGS[t].deck });
   // where ships stand parked in an open building: on each world that has one, and at the deck's own place
   for (const t of open) { const deck = BUILDINGS[t].deck; if (!own(PARKED, deck) || !PARKED[deck].length) continue;
@@ -929,7 +931,7 @@ function buildDoors() {
  * way; a drop leads to its map's own spot on its world (mapAddress); one that is shut leads to the world alone, or to null where the list is not sure of the world). views: how the near side and the far side are shown (VIEWS).
  * game: the game that opens on the far side. seed: the seed of the door's film, one for both ways. open: the list is
  * sure of both ends (whether a game has built the crossing is that game's to say); why: what is missing when it is
- * not. deck: the deck that is the inside. capital: the big ship. map: the game's own map (MAPS). over: the world a
+ * not. deck: the atlas's deck of its kind, or null for an inside made from the address alone. capital: the big ship. map: the game's own map (MAPS). over: the world a
  * big ship must be standing over for her door to be there (a world's id, or a station's): she sails, so the list holds her doors at every station and
  * doorsOver(capital, mission) gives the ones that are there for a mission. Worked out from
  * WORLDS, SETTLEMENTS, BUILDINGS, PARKED, CAPITALS and MAPS, so a building that opens or a map that is placed gains
@@ -1003,5 +1005,65 @@ export function checkPilot(p) {
   return bad;
 }
 
+// ---------- the people who are in ----------
+
+/** How a person talks, by temper. The lines are the old game's own (lore/people.md). first: to a face they do not know. again: to one they do. */
+export const TEMPERS = {
+  gruff: { first: ["New face. Don't make me remember it for the wrong reasons.", "You lost? Everyone here is either working or leaving.", "Hm. Off-worlder. Wipe your boots.", "State your business or buy something."], again: ["You again. Fine.", "Back, huh. Boots.", "Still flying that thing? Respect.", "What now."] },
+  chatty: { first: ["Well hello! Haven't seen YOU before. Come in, come in.", "A new face! You would not believe the week this place has had.", "Ooh, off-world boots. Sit down, tell me everything.", "Welcome welcome welcome. First visit? It shows. In a nice way."], again: ["You came BACK! I knew it. Sit, sit. So much has happened.", "There they are! I was just talking about you. Good things. Mostly.", "Back again! You want the news or the gossip first?", "My favorite off-worlder returns!"] },
+  shady: { first: ["Don't know you. That's not a problem. Yet.", "You buying, selling, or looking? Pick one before someone picks for you.", "New in town. Word travels. Make sure it's the right word.", "Easy. We get all kinds here. Most of them leave fine."], again: ["Back for more. Smart.", "You're becoming a regular. Regulars get... considerations.", "I remember you. I remember everyone. Relax, it was fine.", "Look who found their way back."] },
+  sunny: { first: ["Welcome, traveler! Beautiful day for it, whatever it is.", "First time here? You picked a good day. They're all good days.", "Come in out of the weather! Or into it. It does both.", "A new friend! That's what I call inventory."], again: ["Welcome back! The place missed you. I can tell.", "There you are! Safe skies treat you well?", "Back again. You must like us! We like you too.", "Good to see that hull in one piece again!"] },
+  weary: { first: ["Another ship, another stranger. What'll it be.", "You're new. Congratulations. It wears off.", "Welcome, I suppose. Mind the queue. There is no queue.", "If you're selling something, the answer is probably no."], again: ["Oh. You. Hello.", "Back again. The galaxy's small and getting smaller.", "You're back. Nothing's changed. It never does.", "The usual nothing, or something new?"] },
+  zealous: { first: ["The stars have sent us a traveler! They do that.", "Welcome, welcome. Every arrival is written somewhere. Yours too.", "A pilgrim! No? You will be. Everyone is, eventually.", "You arrive at a meaningful hour. All hours are meaningful."], again: ["The wanderer returns, as foretold! By me. Just now.", "Back to us! The stars keep their favorites circling.", "You return. The pattern holds. It always holds.", "Twice-come traveler! That means something. I will find out what."] },
+};
+
+/** What people say when there is nothing else to say. */
+export const GOSSIP = ["They say the arena champion sleeps in their flight suit. Standing up.", "Someone taught the dock loader birds to whistle the news jingle. Nobody confesses.", "Third shift swears the vending machine gives free bars during eclipses.", "A hauler crew claims they saw a casino barge lose a bet with itself.", "The noodle cook and the clone tech are feuding about broth. Deeply.", "Somebody's grandmother out-drank a mining crew last cycle. Same grandmother as always.", "A kid on the docks trades rocks that hum. The rocks do not hum. Probably."];
+
+/** Who keeps each trade's house: the title, the face kit's job they are dressed for, and how many others may be in (fewest, most). rough: how likely a house of the trade is a rough one, of 100. */
+export const KEEPERS = {
+  market: { title: "Shopkeeper", job: "trader", guests: [2, 4], rough: 10 },
+  repair: { title: "Mechanic", job: "miner", guests: [0, 2], rough: 10 },
+  cantina: { title: "Bartender", job: "trader", guests: [3, 7], rough: 40 },
+  clonelab: { title: "Technician", job: "pilot", guests: [0, 2], rough: 0 },
+  spaceport: { title: "Dockmaster", job: "pilot", guests: [2, 5], rough: 0 },
+  arena: { title: "Promoter", job: "bounty_hunter", guests: [3, 6], rough: 50 },
+  bountyboard: { title: "Clerk", job: "bounty_hunter", guests: [1, 3], rough: 30 },
+  hairsalon: { title: "Stylist", job: "trader", guests: [1, 2], rough: 0 },
+  accessories: { title: "Outfitter", job: "trader", guests: [1, 2], rough: 0 },
+  casino: { title: "Pit Boss", job: "trader", guests: [3, 7], rough: 40 },
+  droneparlour: { title: "Attendant", job: "trader", guests: [1, 4], rough: 10 },
+  recruiting: { title: "Recruiter", job: "pilot", guests: [1, 3], rough: 0 },
+  school: { title: "Instructor", job: "pilot", guests: [1, 4], rough: 0 },
+};
+const GUEST_TITLES = [["Dockworker", "miner"], ["Retired Hauler", "trader"], ["Street Preacher", "trader"], ["Off-duty Medic", "pilot"], ["Cargo Inspector", "trader"], ["Ex-Navy", "pilot"], ["Local Fixer", "smuggler"], ["Tinkerer", "miner"], ["Rat-catcher", "miner"], ["Courier", "pilot"], ["Union Rep", "miner"], ["Greenhouse Keeper", "trader"]];
+const CAST = 21320; // the salt the cast is rolled from: chosen so that no two people of the list's towns share a name (a test holds it)
+const FIRST = "Vera Moss Adelia Bix Corin Dree Elba Fenn Gusta Harlan Ilsa Juno Kess Lomo Mirren Nook Ottla Pell Quill Rasa Soren Tibb Ursa Vint Wren Yara Zeph".split(" ");
+const LAST = "Ashdown Bellows Cardamon Dyer Ecker Farrow Grieves Hollis Ipsum Jasker Krill Loam Marrow Nettle Oduya Pemberton Quist Rooke Sallow Tarn Umber Vetch Wickers Yale Zonn".split(" ");
+
+/**
+ * The people of a building, the same ones every visit: its keeper first, then its guests. { id (address#keeper,
+ * address#guest-1), role ("keeper", "guest"), name, title, job (the face kit's), temper (TEMPERS), seed (their face),
+ * floor (a guest may be upstairs: a wish, a house with fewer floors has them below) }. [] for what is no building of
+ * the list.
+ */
+export function residentsOf(address) {
+  const e = entryOf(address);
+  if (!e || e.kind !== "building" || !own(KEEPERS, e.thing)) return [];
+  const house = KEEPERS[e.thing], at = parseAddress(address).address, taken = new Set(), tempers = Object.keys(TEMPERS), many = house.guests[0] + seedOf(at, 700) % (house.guests[1] - house.guests[0] + 1);
+  return Array.from({ length: 1 + many }, (_, i) => {
+    const roll = (n) => seedOf(at, CAST + i * 10 + n);
+    let k = roll(0) % (FIRST.length * LAST.length); while (taken.has(k % FIRST.length)) k = (k + 1) % (FIRST.length * LAST.length); taken.add(k % FIRST.length);
+    const [title, job] = i ? GUEST_TITLES[roll(1) % GUEST_TITLES.length] : [house.title, house.job];
+    return { id: at + (i ? "#guest-" + i : "#keeper"), role: i ? "guest" : "keeper", name: FIRST[k % FIRST.length] + (i ? " " + "ABCDEFGHIJKLMNOPRSTVWZ"[roll(5) % 22] + ". " : " ") + LAST[Math.floor(k / FIRST.length)], title, job, temper: tempers[roll(2) % tempers.length], seed: (roll(3) % 0x7ffffffe) + 1, floor: i && roll(4) % 100 < 35 ? 1 : 0 };
+  });
+}
+
+/** Whether a house is a rough one, where a fight may start ("rough"), or not ("calm"): by its trade and its address, always the same. A town's first cantina never is: everybody needs one quiet bar. A door says so before anyone walks in. null for what is no building of the list. */
+export function manners(address) {
+  const e = entryOf(address);
+  return e && e.kind === "building" && own(KEEPERS, e.thing) ? (!(e.thing === "cantina" && e.n < 2) && seedOf(parseAddress(address).address, 690) % 100 < KEEPERS[e.thing].rough ? "rough" : "calm") : null;
+}
+
 /** Everything in one object, for a caller that wants to walk it. */
-export const UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, SETTLEMENTS, WILDLIFE, WORLDS, VEHICLES, BIG_ROOMS, CAPITALS, FIXTURES, BUILDINGS, PARKED, MAPS, SEED, MODEL_KINDS, VIEWS, DOOR_KINDS, BERTH_KINDS, EPOCH_MS, DAY_MS, DOORWAYS, PILOT_FIELDS };
+export const UNIVERSE = { VERSION, UNIVERSES, GALAXIES, SYSTEMS, LINKS, WORMHOLES, FACTIONS, FACTION_ALIAS, LIVERIES, ROLES, GLASS, DOORS, FAMILIES, TRIMS, ROOMS, COCKPITS, COCKPIT_PAINT, SHIP_COCKPITS, SHIP_TYPES, SHIP_IDS, SHIP_PAINT, TYPE_COCKPITS, CABIN_STEEL, CABIN_FACE, PLACE_KINDS, PLACES, WORLD_TYPES, AIRS, TECHS, TRADES, KEEPERS, TEMPERS, GOSSIP, SETTLEMENTS, WILDLIFE, WORLDS, VEHICLES, BIG_ROOMS, CAPITALS, FIXTURES, BUILDINGS, PARKED, MAPS, SEED, MODEL_KINDS, VIEWS, DOOR_KINDS, BERTH_KINDS, EPOCH_MS, DAY_MS, DOORWAYS, PILOT_FIELDS };
