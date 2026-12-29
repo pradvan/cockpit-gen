@@ -69,6 +69,10 @@ A heavy hit blows up on the glass. A pane that has had enough cracks all the way
 
 ![The four grades of glass, each whole, cracked, crazed and gone](docs/glass.png)
 
+**Damage that fits the ship.** In a fighter the glass is an arm's length away and a hole is big. On a cruiser's bridge the windows stand far off, so the same hole, crack, fire or fallen wire is drawn smaller, and she feels as big as she is. The kit does it from the ship's size; [the numbers](#cockpit-sizes) are yours to set for a cockpit you make.
+
+![The same bullets, beams and missiles in a fighter and on a cruiser's bridge: the marks on the bridge are about half the size](docs/rooms.gif)
+
 ## Cold and dark to lit
 
 Every cockpit carries a full console in its frame's own style: a guarded POWER MASTER, a CAUTION panel, NAV, a round RADAR, a yaw stick, a throttle with four notches, two multi-function displays and a WEAPONS panel with a guarded MASTER ARM. Lift the guard, throw the switch, and she boots: a lamp test across the panel, screens rolling in behind a bright line, needles sweeping full scale and back. Your game can paint its own pictures on every screen.
