@@ -6638,7 +6638,7 @@ var CockpitGen = (() => {
     }
     const FAIL_FRAMES = 26;
     const failTarget = (f) => {
-      const u = Math.min(1, f.t / (FAIL_FRAMES * 0.62)), R2 = f.reach * (1 - (1 - u) ** 2.2);
+      const u = Math.min(1, f.t / (FAIL_FRAMES * 0.62)), R2 = f.reach * (1 - Math.pow(1 - u, 2.2));
       let i = f.drawn;
       while (i < f.pts.length && f.pts[i][2] <= R2) i++;
       return i;

@@ -3,6 +3,11 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.8.2 (2026-12-29)
+
+- How far a crack has run is worked out with `Math.pow` and not with `**`, so a host that puts its own maths in place (to play
+  a flight again in another engine) is asked for it. The picture is the same.
+
 ## 0.8.1 (2026-12-29)
 
 - **`scuff()`** rolls none of the cockpit's dice: it is called from a host's drawing, and drawing must not change what comes

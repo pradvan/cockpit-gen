@@ -966,7 +966,7 @@ export function createCockpit(o = {}) {
     return f;
   }
   const FAIL_FRAMES = 26; // about 0.43 s from the first crack to the blowout
-  const failTarget = (f) => { const u = Math.min(1, f.t / (FAIL_FRAMES * 0.62)), R = f.reach * (1 - (1 - u) ** 2.2); let i = f.drawn; while (i < f.pts.length && f.pts[i][2] <= R) i++; return i; };
+  const failTarget = (f) => { const u = Math.min(1, f.t / (FAIL_FRAMES * 0.62)), R = f.reach * (1 - Math.pow(1 - u, 2.2)); let i = f.drawn; while (i < f.pts.length && f.pts[i][2] <= R) i++; return i; };
   const webPx = ([x, y, , k]) => { if (k === 0) { G(x, y, CR); G(x + 1, y + 1, CS); } else if (k === 1) G(x, y, CR); else { G(x, y, [228, 236, 255, 220]); G(x, y + 1, CS); } };
   function fail(p, x, y) { // a pane past what it can take: it starts to go, and blows out FAIL_FRAMES later; true when it starts
     if (p == null) p = biggestPane();
