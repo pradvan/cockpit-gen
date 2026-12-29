@@ -148,7 +148,7 @@ export function createExtras(K) {
     clear() { X.ticks = []; X.muz = [0, 0]; X.hurt = 0; X.recoil = 0; X.jx = X.jy = 0; },
     recoil(a = 3) { if (!K.calm()) X.recoil = Math.max(X.recoil, +a || 0); },
     hurt(a = 16) { X.hurt = Math.max(X.hurt, +a || 0); },
-    scuff(x, y) { x = Math.round(x); y = Math.round(y); if (!K.glassAt(x, y)) return false; X.ticks.push({ x, y, t: 0, s: (K.rnd() * SCUFFS.length) | 0 }); if (X.ticks.length > 40) X.ticks.shift(); K.emit("scuff", { x, y }); return true; },
+    scuff(x, y) { x = Math.round(x); y = Math.round(y); if (!K.glassAt(x, y)) return false; X.ticks.push({ x, y, t: 0, s: (x * 31 + y * 17) % SCUFFS.length }); if (X.ticks.length > 40) X.ticks.shift(); K.emit("scuff", { x, y }); return true; },
     muzzle(side) { X.muz[side ? 1 : 0] = 5; },
     emitter(on) { X.cut = !!on; },
     mounts() { const M = mounts(); return { guns: M.guns.map((g) => ({ ...g })), nose: { ...M.nose } }; },

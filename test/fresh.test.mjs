@@ -32,3 +32,7 @@ test("fresh: whole, powered, nothing in hand", async () => {
   const c = await make({ ship: "cockpit6", seed: 3 }); c.set({ power: false }); c.setWork([{ module: "engine", t: 1, need: 2, live: true }]); c.rig({ x: 100, y: 100, spark: 3 }); rough(c, 4, 200); c.fresh(5);
   assert.equal(c.state.hull, 1); assert.equal(c.online, true); assert.equal(c.state.fires, 0); assert.ok(c.instruments().every((i) => !i.level)); assert.equal(c._internals.frame, 0);
 });
+test("a scuff is the host's drawing: it rolls none of the cockpit's dice", async () => {
+  const c = await make({ ship: "cockpit6", seed: 3 }); c.fresh(5); const was = c.save().rng; let on = 0; for (let x = 60; x < 340; x += 20) if (c.scuff(x, 90)) on++;
+  assert.ok(on > 3); assert.equal(c.save().rng, was);
+});

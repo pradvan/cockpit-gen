@@ -3257,7 +3257,7 @@ var CockpitGen = (() => {
         x = Math.round(x);
         y = Math.round(y);
         if (!K.glassAt(x, y)) return false;
-        X.ticks.push({ x, y, t: 0, s: K.rnd() * SCUFFS.length | 0 });
+        X.ticks.push({ x, y, t: 0, s: (x * 31 + y * 17) % SCUFFS.length });
         if (X.ticks.length > 40) X.ticks.shift();
         K.emit("scuff", { x, y });
         return true;

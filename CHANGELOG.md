@@ -3,6 +3,11 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.8.1 (2026-12-29)
+
+- **`scuff()`** rolls none of the cockpit's dice: it is called from a host's drawing, and drawing must not change what comes
+  next. Which of the scuffs shows goes by where it lands.
+
 ## 0.8.0 (2026-12-29)
 
 - **`fresh(seed)`** starts a cockpit again as if nothing had come before: undamaged, its dice, its frame count and its controls
