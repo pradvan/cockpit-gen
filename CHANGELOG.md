@@ -3,6 +3,11 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.7.1 (2026-12-28)
+
+- **A game may say how big a ship's damage is drawn.** `createCockpit({ damageSize: { cockpit4: "light" } })` draws it as on
+  another size of cockpit, for a game that flies a frigate's cockpit as a fighter's. Left out, nothing changes.
+
 ## 0.7.0 (2026-12-28)
 
 **Damage is drawn to fit the room.** Marks, cracks, crazing, wires, spills, fires, sparks, smoke and blasts were one size in

@@ -117,6 +117,8 @@ export interface CockpitOptions {
   hitBlasts?: boolean;
   /** How strong her glass is. Default: the grade the shared list gives the ship shown (SHIPS[ship].grade). See GLASS_GRADES. */
   grade?: GlassGradeId;
+  /** Draw a ship's damage as on another size of cockpit, by ship id: { cockpit4: "light" }. Default: her own size (COCKPIT_SIZES). */
+  damageSize?: Partial<Record<string, keyof typeof COCKPIT_SIZES>>;
   /** Default true. false leaves off the console's foot strip (the trim along the bottom edge), for a game's own keys there. */
   foot?: boolean;
   /** Default true: broken instruments spit sparks and wrecked ones smoke. false leaves them out (the frames are then exactly as without crew parts). */

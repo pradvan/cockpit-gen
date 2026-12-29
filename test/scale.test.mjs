@@ -28,6 +28,13 @@ test("the same hit, the same seed: its mark on a bridge's window is about half o
   for (const type of ["bullet", "laser"]) { const small = await span("fighter", type), big = await span("cruiser", type); assert.ok(big > 0, type + " still leaves a mark"); assert.ok(big < small * 0.75, `${type}: ${big} px on the bridge, ${small} in the fighter`); }
 });
 
+test("a game may ask for another size of damage for a ship: that ship only, and only a size there is", async () => {
+  const marks = async (id, o) => { const c = await make(id, o), d = await make(id, o), [x, y] = spot(c, "glass", 14, 40, 200); c.hit("laser", x, y, 1); for (let i = 0; i < 60; i++) { c.step(); d.step(); } return changed(shot(d), shot(c), 0, 200)[2]; };
+  const own = await marks("cockpit4"), full = await marks("cockpit4", { damageSize: { cockpit4: "light" } }); assert.ok(full > own * 1.5, `${full} against ${own}`);
+  assert.equal(await marks("cockpit4", { damageSize: { cruiser: "light" } }), own, "another ship's setting changes nothing here");
+  assert.throws(() => createCockpit({ env, damageSize: { cockpit4: "huge" } }), /no size of cockpit/);
+});
+
 test("wires fallen from a bridge's ceiling hang half as far", async () => {
   const len = async (id) => { const c = await make(id); c.set({ hull: 0.6 }); c.set({ hull: 0.45 }); const d = JSON.parse(JSON.stringify(c.save())).drops; return Math.max(...d.flatMap((q) => q.wires.map((w) => w.len))); };
   const a = await len("fighter"), b = await len("cruiser"); assert.ok(Math.abs(b / a - COCKPIT_SIZES.capital.damage[0]) < 1e-6, `${b} of ${a}`);

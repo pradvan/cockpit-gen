@@ -10,7 +10,7 @@ import { SHIP_DATA } from "./assets.js";
 import { GLASS_GRADES } from "./universe.mjs";
 import { createKit } from "./kit.js";
 import { wrapOf, dashFor, cabinOf } from "./wrap.js";
-import { damageScale } from "./sizes.js";
+import { damageScale, COCKPIT_SIZES } from "./sizes.js";
 import { createExtras } from "./extras.js";
 import { createAnnihilation } from "./annihilate.js";
 import { createBlasts, snapR } from "./blast.js";
@@ -76,6 +76,8 @@ function idsAt(d, vw, shut) {
  * @param {object} [o.env] { createCanvas, createImageData, loadImage } for hosts without a DOM
  * @param {string} [o.grade] how strong her glass is, a GLASS_GRADES key ("plain", "laminated", "armoured", "bulletproof");
  *   left out, each ship has the grade the shared list gives her
+ * @param {Object<string,string>} [o.damageSize] draw a ship's damage as on another size of cockpit: { cockpit4: "light" };
+ *   left out, by her own size (COCKPIT_SIZES)
  * @param {boolean} [o.foot=true] false leaves off the console's foot strip, for a game's own keys along the bottom
  */
 export function createCockpit(o = {}) {
@@ -150,6 +152,7 @@ export function createCockpit(o = {}) {
   const askGrade = (g) => { if (g != null && !own(GLASS_GRADES, g)) throw new Error("cockpit-gen: no grade of glass " + g); gradeSet = g ?? null; };
   const setGrade = () => { const g = gradeSet || (SHIPS[ck] && SHIPS[ck].grade); grade = own(GLASS_GRADES, g) ? g : "laminated"; GR = GLASS_GRADES[grade]; };
   askGrade(o.grade);
+  const damageSize = { ...o.damageSize }; for (const k of Object.keys(damageSize)) if (!own(COCKPIT_SIZES, damageSize[k])) throw new Error("cockpit-gen: no size of cockpit " + damageSize[k]);
   /** The edge of thick glass, where it goes into its frame: a line a layer, painted into the art once, so a blown pane takes its edge with it. */
   const edged = (img, lit) => { const q = lit ? 1 : 0.4; // the cabin light is what shows it: dim with the power off
     const E = GLASS_LOOK[grade], c0 = img && sized(img); if (!img || (!E.edge.length && !E.tint)) return c0;
@@ -180,7 +183,7 @@ export function createCockpit(o = {}) {
       if (box !== pane) { pane.fill(-1); for (let y = 0; y < H; y++) pane.set(box.subarray(y * W, y * W + W), at(0, y)); } // no wide map: the wings are frame
       viewIds = d.panes.map((_, p) => p); shutMask = null;
     }
-    setGrade(); DZ = damageScale(k); T = null; paneList = viewIds.map(() => []); frameList = []; shardsOf = []; shardAhead = null;
+    setGrade(); DZ = own(damageSize, k) ? COCKPIT_SIZES[damageSize[k]].damage : damageScale(k); T = null; paneList = viewIds.map(() => []); frameList = []; shardsOf = []; shardAhead = null;
     for (let j = 0; j < VW * H; j++) (pane[j] >= 0 ? paneList[pane[j]] : frameList).push(j);
     paneInfo = wide ? paneList.map((l) => { let sx = 0, sy = 0; for (const j of l) { sx += xOf(j); sy += yOf(j); } return { cx: Math.round(sx / l.length), cy: Math.round(sy / l.length), area: l.length }; }) : d.panes; // centres of what shows
     // multi-source BFS: how deep each pixel sits from the glass/frame boundary (capped)

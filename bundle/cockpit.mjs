@@ -4950,6 +4950,8 @@ function createCockpit(o = {}) {
     GR = GLASS_GRADES[grade];
   };
   askGrade(o.grade);
+  const damageSize = { ...o.damageSize };
+  for (const k of Object.keys(damageSize)) if (!own3(COCKPIT_SIZES, damageSize[k])) throw new Error("cockpit-gen: no size of cockpit " + damageSize[k]);
   const edged = (img, lit) => {
     const q = lit ? 1 : 0.4;
     const E = GLASS_LOOK[grade], c0 = img && sized(img);
@@ -5036,7 +5038,7 @@ function createCockpit(o = {}) {
       shutMask = null;
     }
     setGrade();
-    DZ = damageScale(k);
+    DZ = own3(damageSize, k) ? COCKPIT_SIZES[damageSize[k]].damage : damageScale(k);
     T2 = null;
     paneList = viewIds.map(() => []);
     frameList = [];

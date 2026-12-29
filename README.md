@@ -422,7 +422,8 @@ you, so a bullet hole, a crack, a fallen wire, a spill or a fire there is smalle
 nearer, so what breaks on it is bigger than that. `COCKPIT_SIZES[size].damage` is `[far, near]`, and `damageScale(ship)`
 reads it for a ship: `[1, 1]` for `car` and `light`, `[0.9, 1]` for `medium`, `[0.8, 1]` for `heavy`, `[0.5, 0.75]` for
 `capital`. Only the drawing changes: a hit counts for as much as ever. A cockpit of your own takes it from `ship.size` (or
-`ship.len`) in its pack.
+`ship.len`) in its pack. If your game flies a cockpit as another kind of ship, a frigate's as a fighter's, say so:
+`createCockpit({ damageSize: { cockpit4: "light" } })`.
 
 ![The same bullet, beam and missile hits in a fighter, a DE-32 and a cruiser's bridge](docs/scale.png)
 
