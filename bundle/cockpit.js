@@ -3233,6 +3233,13 @@ var CockpitGen = (() => {
         X.ticks = X.ticks.filter((t) => !gone(t.x, t.y));
         return n - X.ticks.length;
       },
+      fresh() {
+        X.work = [];
+        X.brackets = false;
+        X.rig = null;
+        X.rigSeen = X.cut = false;
+      },
+      // nothing in hand, the rail not used yet
       clear() {
         X.ticks = [];
         X.muz = [0, 0];
@@ -3739,6 +3746,13 @@ var CockpitGen = (() => {
       clear() {
         list = [];
         puffs = [];
+      },
+      /** As when it was made: nothing burning, its own frame count from the start (the painted frames are kept). */
+      fresh() {
+        list = [];
+        puffs = [];
+        frame = 0;
+        lastPop = lastRing = -99;
       }
     };
   }
@@ -8413,6 +8427,29 @@ var CockpitGen = (() => {
       reset() {
         HB.clear();
         reset();
+      },
+      /** Start again from a seed: the ship undamaged, and everything the engine counts or rolls (its dice, its frame count, the
+       *  controls' travel) as if nothing had come before. Two cockpits of the same ship, width and fit that are given the same
+       *  seed and then the same calls and step()s are the same to the end, whatever they went through before: a flight can be
+       *  played again from a record of it. */
+      fresh(seed = 1) {
+        HB.fresh();
+        XT.fresh();
+        rs = seed | 0;
+        frame = 0;
+        flick = 0;
+        acc = 0;
+        hbLast = -99;
+        ext.energy = 1;
+        ext.power = true;
+        const own0 = SHIP_DATA[ck].live && SHIP_DATA[ck].live.defaults || {};
+        Object.assign(CT, CT_BASE, own0);
+        Object.assign(CA, CT_BASE, own0);
+        WIPE.t = WIPE.th = 0;
+        WIPE.lamps = false;
+        reset();
+        onA = 1;
+        wasOn = true;
       },
       /** The end of the ship. o.kind: "core", "chain", "shear", "impact" or "hulk" (otherwise one is picked from the seed); o.x, o.y: where it starts.
        *  o.outside false: a game with its own world behind the glass. Nothing of hers is drawn outside the cockpit (parts, blasts,

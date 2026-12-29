@@ -3,6 +3,12 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.8.0 (2026-12-29)
+
+- **`fresh(seed)`** starts a cockpit again as if nothing had come before: undamaged, its dice, its frame count and its controls
+  from the start. The same seed, then the same calls and `step()`s, give the same cockpit to the end, so a flight can be played
+  again from a record of it. Nothing else changes.
+
 ## 0.7.1 (2026-12-28)
 
 - **A game may say how big a ship's damage is drawn.** `createCockpit({ damageSize: { cockpit4: "light" } })` draws it as on

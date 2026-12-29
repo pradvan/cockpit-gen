@@ -203,5 +203,7 @@ export function createBlasts(K, onBlast) {
     /** Live blasts (tests and the host's own checks). */
     get list() { return list; },
     clear() { list = []; puffs = []; },
+    /** As when it was made: nothing burning, its own frame count from the start (the painted frames are kept). */
+    fresh() { list = []; puffs = []; frame = 0; lastPop = lastRing = -99; },
   };
 }

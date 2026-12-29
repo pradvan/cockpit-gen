@@ -366,6 +366,8 @@ export interface Cockpit {
   repairAll(): void;
   /** Clear all damage; after annihilate() it brings the cockpit back. */
   reset(): void;
+  /** Start again from a seed: undamaged, its dice, frame count and controls as if nothing had come before. The same seed, calls and step()s then give the same cockpit, so a flight can be played again from a record of it. */
+  fresh(seed?: number): void;
   /** The end of the ship: one of five deaths (picked from the seed unless kind is given), starting at (x, y). Plays by itself
    *  for 4.8 to 7 s, her own parts thrown out ahead, and ends at full black ("gone"). A second call while it runs does nothing.
    *  Returns the kind. Not kept by save(). With outside: false the engine draws nothing of hers outside the cockpit and
