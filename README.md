@@ -19,7 +19,7 @@ cockpit.hitFrom("missile", Math.PI / 4);  // and she takes it where it lands
 
 [![Watch the demo: four cockpits power up, take hits, burn, blow out and come apart](docs/video/launch.jpg)](https://youtu.be/noyu6SRlAts)
 
-One of my open-source pixel art kits: [avatar-gen](https://github.com/pradvan/avatar-gen) makes the people who fly these and [ship-gen](https://github.com/pradvan/ship-gen) draws the same ships from outside. All of them are on [radvangames.com/tools](https://radvangames.com/tools?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
+One of my open-source pixel art kits: [avatar-gen](https://github.com/pradvan/avatar-gen) makes the people who fly these and [ship-gen](https://github.com/pradvan/ship-gen) draws the same ships from outside. All of them are on [radvangames.com/tools](https://radvangames.com/tools?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme). Or [play the games made with it](#games-made-with-cockpit-gen).
 
 ## Five cockpits
 
@@ -117,7 +117,20 @@ She started as a pencil sketch on graph paper, and the code follows the same ste
 
 The whole run, from the blank page to the engine, is a [video](https://youtu.be/up4gjG9H3jw), and every one of its 60 steps is in [the news post](https://multipirates.com/news/pencil-to-pixels-retro-space-car?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
 
-## In my games
+## Games made with cockpit-gen
+
+These are my own games, and every one runs on this kit. Play one to see what it does in a real game.
+
+| Game | What cockpit-gen does in it | Play |
+|---|---|---|
+| **[MultiPirates](https://multipirates.com/canopy-down?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | The cockpit you fly the whole game from | Free, in the browser |
+| **[Hardstep](https://radvangames.com/hardstep?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | The walkers' cockpits, glass and damage | Open beta, in the browser |
+| **[Crush Depth: Unknown](https://radvangames.com/crush-depth?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | Its own copy of the engine, turned into the inside of a WW2 submarine | Out now, in the browser |
+| **[Long Haul](https://multipirates.com/long-haul?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | The cockpit you trade, mine and fight from | Coming |
+
+More games of mine: [Scrapship](https://multipirates.com/scrapship?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) (a multiplayer space battle), [Deckfire](https://multipirates.com/deckfire/about?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) (a top-down multiplayer shooter), [Tidewar](https://multipirates.com/tidewar/about?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) (a multiplayer strategy game: take the map) and [Landfall](https://multipirates.com/landfall?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) (a strategy game of squads and islands, coming). All of them are on [radvangames.com/games](https://radvangames.com/games?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme).
+
+### See it in the games
 
 This is the engine behind the cockpits in my [MultiPirates](https://multipirates.com/?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme) games. Here it is in [MultiPirates](https://multipirates.com/canopy-down?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme), the free game you travel the universe in, from the pilot's seat: the same glass, fires, blowouts and ship's end you get from this repo, with the game drawing its own world behind the glass.
 
