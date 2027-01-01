@@ -19,7 +19,7 @@ cockpit.hitFrom("missile", Math.PI / 4);  // and she takes it where it lands
 
 [![Watch the demo: four cockpits power up, take hits, burn, blow out and come apart](docs/video/launch.jpg)](https://youtu.be/noyu6SRlAts)
 
-One of my open-source pixel art kits: [avatar-gen](https://github.com/pradvan/avatar-gen) makes the people who fly these and [ship-gen](https://github.com/pradvan/ship-gen) draws the same ships from outside. All of them are on [radvangames.com/tools](https://radvangames.com/tools?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme). Or [play the games made with it](#games-made-with-cockpit-gen).
+One of my open-source pixel art kits: [avatar-gen](https://github.com/pradvan/avatar-gen) makes the people who fly these, [ship-gen](https://github.com/pradvan/ship-gen) draws the same ships from outside and [item-gen](https://github.com/pradvan/item-gen) the guns and gear the crew carry. All of them are on [radvangames.com/tools](https://radvangames.com/tools?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme). Or [play the games made with it](#games-made-with-cockpit-gen).
 
 ## Five cockpits
 
