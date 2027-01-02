@@ -47,10 +47,38 @@ export const MOUNTS = {};
 /** What each kind of hit does: hull lost when the cockpit owns its hull, weight against the pane, shake. */
 export const WEAPONS = { bullet: { dmg: 0.03, w: 1, shake: 2 }, laser: { dmg: 0.04, w: 1, shake: 2 }, missile: { dmg: 0.1, w: 3, shake: 7 }, collision: { dmg: 0.06, w: 2, shake: 5 },
   // light knocks (a crate, a glancing pass): a pit or a scratch, a small kick, never breaks an instrument; many still craze a pane
-  chip: { dmg: 0.006, w: 0.3, shake: 1 }, scrape: { dmg: 0.004, w: 0.25, shake: 1 } };
+  chip: { dmg: 0.006, w: 0.3, shake: 1 }, scrape: { dmg: 0.004, w: 0.25, shake: 1 },
+  // what the newer weapon systems leave: molten plasma, an arc branching over it, soot and fire, a peppering; an EMP marks nothing and puts the lights out
+  plasma: { dmg: 0.06, w: 1.6, shake: 3 }, arc: { dmg: 0.035, w: 0.6, shake: 2 }, flame: { dmg: 0.03, w: 0.5, shake: 1 }, flak: { dmg: 0.06, w: 1.5, shake: 4 }, emp: { dmg: 0, w: 0, shake: 1 } };
+/**
+ * The weapon systems a game can fit, by id: name, family, its light (heart, body, edge), label (what the weapons panel
+ * prints for it, four letters at most) and hit (which hit it is when it strikes this cockpit).
+ */
+const sys = (name, family, colours, label, hit) => ({ name, family, colours, label, hit });
+export const SYSTEMS = {
+  blaster: sys("Blaster", "energy", ["#fffbe0", "#ffb030", "#b8361a"], "BLST", "laser"),
+  scattergun: sys("Scattergun", "ballistic", ["#fff6d8", "#ffc85a", "#a8541e"], "SCAT", "flak"),
+  rotary: sys("Rotary Gun", "ballistic", ["#fffbe6", "#ffdc82", "#a8702a"], "ROT", "bullet"),
+  autocannon: sys("Autocannon", "ballistic", ["#fff8e0", "#ffc86e", "#a85a1e"], "AUTO", "bullet"),
+  flak: sys("Flak Gun", "ballistic", ["#fff4d0", "#ffbe64", "#8a4a22"], "FLAK", "flak"),
+  rail: sys("Rail Gun", "ballistic", ["#ffffff", "#bee1ff", "#4a7ac0"], "RAIL", "bullet"),
+  mortar: sys("Mortar", "ballistic", ["#fff0c8", "#ffb45a", "#96421a"], "MORT", "missile"),
+  laser: sys("Laser", "energy", ["#ffe6dc", "#ff503c", "#96201c"], "LAS", "laser"),
+  pulse: sys("Pulse Laser", "energy", ["#e6ffe6", "#6eff82", "#1e8a3c"], "PULS", "laser"),
+  heavylaser: sys("Heavy Laser", "energy", ["#fffad7", "#ffc846", "#b0681a"], "HLAS", "laser"),
+  arc: sys("Arc Cannon", "energy", ["#f0f8ff", "#78beff", "#2c5cc0"], "ARC", "arc"),
+  plasma: sys("Plasma Cannon", "energy", ["#ffe1ff", "#eb78ff", "#7a28b4"], "PLAS", "plasma"),
+  flamer: sys("Flamer", "energy", ["#fff2b0", "#ff9632", "#b03414"], "FLAM", "flame"),
+  swarm: sys("Swarm Rack", "missile", ["#fff2cc", "#ffaa5a", "#a04a20"], "SWRM", "missile"),
+  shortrack: sys("Short Rack", "missile", ["#fff2cc", "#ff8c50", "#9a3a20"], "SRM", "missile"),
+  longrack: sys("Long Rack", "missile", ["#fff2cc", "#ffc86e", "#9a5a20"], "LRM", "missile"),
+  rockets: sys("Rockets", "missile", ["#fff0c0", "#ffbe64", "#a84a1a"], "RKT", "missile"),
+  mine: sys("Mine", "charge", ["#f6ffd8", "#c8ff3d", "#5a7a1a"], "MINE", "missile"),
+  emp: sys("EMP", "charge", ["#f4ecff", "#b48bff", "#5a3aa8"], "EMP", "emp"),
+};
 
 /** Which share of a grade's `takes` each kind of hit is (GLASS_GRADES, the shared list): a round, a beam, a warhead, a collision, a light knock. */
-export const TAKES = { bullet: "shot", laser: "beam", missile: "blast", collision: "ram", chip: "knock", scrape: "knock" };
+export const TAKES = { bullet: "shot", laser: "beam", missile: "blast", collision: "ram", chip: "knock", scrape: "knock", plasma: "beam", arc: "beam", flame: "beam", flak: "blast", emp: "knock" };
 /**
  * How each grade of glass looks. edge: the lines of its thickness along the frame, outermost first ([r, g, b, a], a pixel
  * each); tint: over the whole pane; shard: how much of a blown pane is
@@ -75,12 +103,20 @@ export const MARK_VARIANTS = {
     laser: [["spot", 3], ["slash", 3], ["pulse", 2]],
     missile: [["web", 3], ["bullseye", 2], ["frost", 2]],
     collision: [["run", 3], ["gouge", 2], ["edge", 2], ["fork", 2]],
+    plasma: [["splash", 3], ["run", 2], ["trench", 2]],
+    arc: [["tree", 3], ["star", 2], ["crawl", 2]],
+    flame: [["plume", 3], ["licks", 2], ["wash", 2]],
+    flak: [["spray", 3], ["swath", 2], ["close", 2]],
   },
   frame: {
     bullet: [["gouge", 20], ["ricochet", 15], ["dimple", 10], ["hole", 20], ["burst", 15], ["wired", 20]],
     laser: [["scorch", 3], ["gash", 3], ["blister", 2]],
     missile: [["torn", 3], ["petals", 2], ["panel", 2]],
     collision: [["dent", 3], ["buckle", 2], ["crumple", 2]],
+    plasma: [["splash", 3], ["run", 2], ["trench", 2]],
+    arc: [["tree", 3], ["star", 2], ["crawl", 2]],
+    flame: [["plume", 3], ["licks", 2], ["wash", 2]],
+    flak: [["spray", 3], ["swath", 2], ["close", 2]],
   },
 };
 

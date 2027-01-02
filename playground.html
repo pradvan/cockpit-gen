@@ -36,7 +36,7 @@
   .cardx .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .cardx b { font-size: 13px; letter-spacing: 0.06em; color: #e6ebf3; } .cardx i { font-style: normal; font-size: 10.5px; color: var(--dim); line-height: 1.3; }
   .side[hidden] { display: none !important; }
-  .side { font-size: 11px; color: var(--dim); display: inline-flex; gap: 6px; align-items: center; margin-left: 10px; } .side select { background: var(--card); color: #e6ebf3; border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; font: inherit; }
+  .side { font-size: 11px; color: var(--dim); display: inline-flex; gap: 6px; align-items: center; margin-left: 10px; } .side select, #arms select { background: var(--card); color: #e6ebf3; border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; font: inherit; }
   .cardx.on { border-color: var(--hot); background: #201a10; box-shadow: 0 0 0 1px var(--hot) inset; }
 
   /* ---- the stage ---- */
@@ -115,7 +115,7 @@
       <button id="guns" title="Our guns fire a burst from their mounts (G)">Fire guns</button>
       <button class="primary" id="repair" title="Mend one stage of everything (R)">Repair</button>
     </div>
-    <div class="hint"><span id="hint"></span><span class="keys"> &nbsp; <kbd>1</kbd>-<kbd>6</kbd> weapon <kbd>R</kbd> repair <kbd>B</kbd> blow out <kbd>F</kbd> fire <kbd>G</kbd> guns <kbd>M</kbd> mend</span><br><span id="last">&nbsp;</span></div>
+    <div class="hint"><span id="hint"></span><span class="keys"> &nbsp; <kbd>1</kbd>-<kbd>0</kbd> <kbd>-</kbd> weapon <kbd>R</kbd> repair <kbd>B</kbd> blow out <kbd>F</kbd> fire <kbd>G</kbd> guns <kbd>M</kbd> mend</span><br><span id="last">&nbsp;</span></div>
   </div>
 </main>
 <aside id="bench">
@@ -147,6 +147,7 @@
   </div>
   <div class="pane scroll" data-pane="panel" hidden>
     <section><h3>Switches</h3><p class="help">What the game would set; a click on a switch in the cockpit throws it too.</p><div id="switches"></div></section>
+    <section><h3>What is fitted</h3><p class="help">The words beside the weapons selector. A game names its own guns there; the car's are painted on.</p><div id="arms"></div></section>
     <section><h3>Caution lamps</h3><p class="help">Off, amber, red. A lamp left off follows her own state.</p><div class="lamps" id="lamps"></div></section>
   </div>
 </aside>
@@ -156,7 +157,7 @@
 <script src="bundle/capitals.js"></script>
 <script>
 "use strict";
-const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, addShip, FACTIONS, cockpitSize, COCKPIT_SIZES, GLASS_GRADES } = window.CockpitGen;
+const { createCockpit, MODULES, MODULE_LABELS, SHIPS, CAUTIONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, addShip, FACTIONS, cockpitSize, COCKPIT_SIZES, GLASS_GRADES, SYSTEMS } = window.CockpitGen;
 const PACKS = Object.fromEntries((window.CockpitGenFleet || []).map((p) => [p.id, p])); // the ship types' cockpits: a pack each, added here in her maker's paint
 for (const p of Object.values(PACKS)) addShip(p);
 for (const p of window.CockpitGenCapitals || []) addShip(p); // the capital ships' bridges: each a pack that says what she is, one paint
@@ -167,7 +168,8 @@ let layout = "wrap"; try { layout = localStorage.getItem("cockpit-layout") === "
 let cp = createCockpit({ background: "space", ownHull: true, layout });
 // the screen's shape: the view's width at 300 tall (the 4:3 box stays in its middle)
 const ASPECTS = [[400, "4:3"], [480, "16:10"], [536, "16:9"], [704, "21:9"]];
-const WEAPONS = [["bullet", "Bullet"], ["laser", "Laser"], ["missile", "Missile"], ["collision", "Collision"], ["chip", "Chip"], ["scrape", "Scrape"]];
+const WEAPONS = [["bullet", "Bullet"], ["laser", "Laser"], ["missile", "Missile"], ["collision", "Collision"], ["chip", "Chip"], ["scrape", "Scrape"], ["plasma", "Plasma"], ["arc", "Arc"], ["flame", "Flame"], ["flak", "Flak"], ["emp", "EMP"]];
+const HIT_KEYS = "1234567890-"; // the key of each hit, in that order
 const DEATHS = [["", "Any"], ["core", "Core breach"], ["chain", "Chain reaction"], ["shear", "Hull shears"], ["impact", "One huge hit"], ["hulk", "Dead hulk"]];
 const BURSTS = [["engine", "Engine oil"], ["reactor", "Reactor coolant"], ["hydraulics", "Hydraulics"], ["leak", "Leak"]];
 const COND = [["new", "OK"], ["malfunctioning", "Faulty"], ["destroyed", "Dead"]];
@@ -176,7 +178,7 @@ let weapon = "bullet", look = "", gradeAs = "", fuel = "", death = "", mode = "s
 const burstLook = {}, cond = {};
 const ctl = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, wipe: 0, lamp: 0, visorL: 0, visorR: 0 };
 const CAR_ONLY = new Set(["wipe", "lamp", "visorL", "visorR"]); // the space car's own controls
-const SPAN = { selector: 4, throttle: 4, range: 2 }, caution = Object.fromEntries(CAUTIONS.map((k) => [k, 0]));
+const SPAN = { selector: 4, throttle: 4, range: 2 }, caution = Object.fromEntries(CAUTIONS.map((k) => [k, 0])), arms = [null, null, null];
 
 // ---------- small builders ----------
 /** A segmented control: items [[value, text]], the one on, what a click does. Rebuilt on every change. */
@@ -218,8 +220,8 @@ const fireGuns = () => { burst = 6; burstT = 0; };
 $("guns").onclick = fireGuns; $("guns2").onclick = fireGuns;
 $("repair").onclick = () => { cp.repair(); toast("Repaired one stage"); };
 function setMode(m) { mode = m; seg($("mode"), [["shoot", "Shoot"], ["mend", "Mend"]], (v) => v === mode, setMode); view.classList.toggle("mend", mode === "mend"); tog("mend", mode === "mend"); hint(); }
-function hint() { const w = WEAPONS.find(([v]) => v === weapon)[1].toLowerCase();
-  $("hint").textContent = mode === "mend" ? "Click a broken instrument to send the repair rig. Esc goes back to shooting." : `Click the glass or frame to fire a ${w} there; click a switch to throw it.`; }
+function hint() { let w = WEAPONS.find(([v]) => v === weapon)[1]; w = w === "EMP" ? w : w.toLowerCase();
+  $("hint").textContent = mode === "mend" ? "Click a broken instrument to send the repair rig. Esc goes back to shooting." : `Click the glass or frame to fire ${/^(plasma|flak)$/.test(w) ? "" : /^(EMP|arc)$/.test(w) ? "an " : "a "}${w} there; click a switch to throw it.`; }
 
 // ---------- damage ----------
 $("randhit").onclick = () => cp.hit(weapon, null, null, undefined, lookOpt());
@@ -281,6 +283,12 @@ const SW = [
 function setCtl(k, v) { ctl[k] = v; cp.setControls({ [k]: v }); if (k === "master") { cp.set({ power: !!v, quick: $("quick").classList.contains("on") }); tog("power", v); $("power").textContent = v ? "Power on" : "Power off"; } switches(); }
 function switches() { const box = $("switches"); box.innerHTML = "";
   for (const [k, t, vals] of SW) { if (CAR_ONLY.has(k) && cp.ship !== "car") continue; const r = el("div", "sw"), s = el("span", "seg"); seg(s, vals, (v) => ctl[k] === v, (v) => setCtl(k, v)); r.append(el("span", "", t), s); box.append(r); } }
+/** What the three places of the weapons selector say: a weapon system, or the panel's own word. */
+function armsBox() { const box = $("arms"); box.innerHTML = "";
+  ["GUN", "BEAM", "MSL"].forEach((d, i) => { const r = el("div", "sw"), s = el("select"); s.setAttribute("aria-label", "Place " + (i + 1));
+    s.innerHTML = `<option value="">${d} (as built)</option>` + Object.entries(SYSTEMS).map(([k, q]) => `<option value="${k}"${arms[i] === k ? " selected" : ""}>${q.label} (${q.name})</option>`).join("");
+    s.onchange = () => { arms[i] = s.value || null; cp.setReadings({ arms }); SW.find(([k]) => k === "selector")[2][i][1] = s.value ? SYSTEMS[s.value].label : d; switches(); };
+    r.append(el("span", "", "Place " + (i + 1)), s); box.append(r); }); }
 function lamps() { const box = $("lamps"); box.innerHTML = "";
   for (const k of CAUTIONS) { const b = el("button", "lamp l" + caution[k], k); b.title = ["off: follows her state", "amber", "red"][caution[k]];
     b.onclick = () => { caution[k] = (caution[k] + 1) % 3; cp.setReadings({ caution: { [k]: caution[k] } }); lamps(); }; box.append(b); } }
@@ -301,15 +309,15 @@ view.onclick = (e) => { const b = view.getBoundingClientRect(), x = (((e.clientX
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { document.querySelectorAll("#tabs button").forEach((o) => o.classList.toggle("on", o === b));
   document.querySelectorAll("[data-pane]").forEach((p) => (p.hidden = p.dataset.pane !== b.dataset.v)); }));
 addEventListener("keydown", (e) => { if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  const k = e.key.toLowerCase(), n = +k;
-  if (n >= 1 && n <= WEAPONS.length) { weapon = WEAPONS[n - 1][0]; look = ""; weapons(); looks(); hint(); }
+  const k = e.key.toLowerCase(), n = HIT_KEYS.indexOf(k);
+  if (n >= 0 && k) { weapon = WEAPONS[n][0]; look = ""; weapons(); looks(); hint(); }
   else if (k === "r") $("repair").click(); else if (k === "b") cp.blowout(); else if (k === "f") $("fire").click(); else if (k === "g") fireGuns();
   else if (k === "m") setMode(mode === "mend" ? "shoot" : "mend"); else if (k === "escape") setMode("shoot"); else return;
   e.preventDefault(); });
 
 // ---------- what she is doing: the status strip and the last thing that happened ----------
 const EVENT_TEXT = { crack: "a pane is giving way", blowout: "a pane blew out", instrument: "an instrument broke", wires: "wires came down", annihilate: "she is going", explosion: "an explosion",
-  blast: "a blast", eject: "a part flew off", burst: "a line burst", breach: "the glass is gone", glass: "a pane took damage", powerdown: "power down", breakup: "she breaks up", dark: "dark", gone: "gone" };
+  blast: "a blast", emp: "an EMP: lights out", eject: "a part flew off", burst: "a line burst", breach: "the glass is gone", glass: "a pane took damage", powerdown: "power down", breakup: "she breaks up", dark: "dark", gone: "gone" };
 let lastAt = 0;
 const listen = (c) => { for (const ev of Object.keys(EVENT_TEXT)) c.on(ev, (d) => { const what = d && d.module ? MODULE_LABELS[d.module] + " " + d.condition : ""; $("last").innerHTML = `Last: <b>${EVENT_TEXT[ev]}</b>${what ? " (" + what + ")" : ""}`; lastAt = performance.now(); }); };
 listen(cp);
@@ -320,7 +328,7 @@ async function setAspect(w) {
   const seq = ++aspectSeq, next = createCockpit({ background: "space", ownHull: true, width: w, layout }), as = layout;
   listen(next); await next.ready; if (seq !== aspectSeq) return;
   await next.load(cp.save()); if (seq !== aspectSeq) return; // saved as she is now, after the art came: nothing done meanwhile is lost
-  next.setControls(ctl); next.setReadings({ caution }); if (cutOn) next.emitter(true);
+  next.setControls(ctl); next.setReadings({ caution, arms }); if (cutOn) next.emitter(true);
   cp = next; made = as; window.cockpit = cp; view.width = cp.width; view.style.setProperty("--ar", cp.width / 300); aspects();
   try { localStorage.setItem("cockpit-aspect", String(w)); localStorage.setItem("cockpit-layout", layout); } catch (e) { /* a private window */ }
 }
@@ -348,7 +356,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 window.cockpit = cp; // for the console and headless checks
-title(); cards(); weapons(); looks(); grades(); bursts(); mods(); switches(); lamps(); hint(); aspects();
+title(); cards(); weapons(); looks(); grades(); bursts(); mods(); switches(); armsBox(); lamps(); hint(); aspects();
 cp.ready.then(async () => { const w = +(() => { try { return localStorage.getItem("cockpit-aspect"); } catch (e) { return 0; } })();
   if (ASPECTS.some(([v]) => v === w)) await setAspect(w); status(); requestAnimationFrame(frame); paintThumbs(); });
 </script>

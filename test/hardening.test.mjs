@@ -64,7 +64,7 @@ test("a save that cannot be read changes nothing; one with things it does not kn
   assert.deepEqual(c.save(), before, "a failed load leaves the damage as it was");
   c.update(0); assert.equal(hash(pixels(c)), was);
   // a save from a newer version of the kit: a mark it has no picture for, fields it does not know, some missing
-  const odd = { ...before, marks: [...before.marks, { type: "plasma", x: 100, y: 100, p: 0, seed: 1, onFrame: false }, { type: "bullet", x: NaN, y: 3 }], hull: NaN, air: "x", extra: 1 };
+  const odd = { ...before, marks: [...before.marks, { type: "acid", x: 100, y: 100, p: 0, seed: 1, onFrame: false }, { type: "bullet", x: NaN, y: 3 }], hull: NaN, air: "x", extra: 1 };
   delete odd.drops; delete odd.conFx; delete odd.inst;
   const d = await make();
   assert.doesNotThrow(() => d.load(odd));

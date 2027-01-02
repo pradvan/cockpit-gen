@@ -3,6 +3,19 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.9.0 (2027-01-02)
+
+- **The weapons panel says what is fitted.** `setReadings({ arms: ["plasma", "laser", "shortrack"] })` names the selector's first
+  three places: a weapon system's id, or a word of up to four letters; `null` is the panel's own word (GUN, BEAM, MSL). A screen of
+  the game's own gets them as `info.arms`. The space car's words are painted on her set and stay.
+- **Five new hits**, `hit("plasma")` and so on: **plasma** (molten and magenta, it splashes and runs), **arc** (electricity branches
+  over the glass or the plate and the lights stutter; not in reduced motion), **flame** (soot, with fire licking at it; it breaks no
+  instrument), **flak** (a peppering) and **emp** (no mark: lights and instruments go out for 1.4 seconds and she boots again, event
+  `emp`). The first four have three looks each on the glass and three on the frame (`MARK_VARIANTS`), and are saved like any mark.
+- **`SYSTEMS`** is new: nineteen weapon systems with a name, the colours of their light, the panel's word and the hit each one lands.
+- Nothing that was there changed: every cockpit, picture and roll is the same without the new options (`test/golden.json` holds all
+  of them). A save with one of the new marks loads in an older copy without that mark.
+
 ## 0.8.3 (2027-01-01)
 
 - The explosions (`src/blast.js`) now come from the effects kit all my games share, so one improvement reaches every game. Every

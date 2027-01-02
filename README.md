@@ -174,7 +174,7 @@ install. (`npm install` and `npm run bundle` are for changing `src/`: see [Contr
 frame to fire there; a click on a switch throws it. The tabs on the right do the rest: **Damage** (hit looks, blowouts,
 module bursts, fires, hull, her end), **Systems** (power, energy, what is fitted and how each module stands, save and
 load), **Crew** (guns, the cutter, the repair rig) and **Panel** (every switch and caution lamp). The strip over the view
-reads her state as it changes. Keys: `1`-`6` weapon, `R` repair, `B` blow out, `F` fire, `G` guns, `M` mend.
+reads her state as it changes. Keys: `1`-`9`, `0` and `-` weapon, `R` repair, `B` blow out, `F` fire, `G` guns, `M` mend.
 
 ![The cockpit-gen lab: the bridge of the carrier HSC-07 on the stage, a missile bursting on her glass, every cockpit of the fleet listed on the left](docs/lab.jpg)
 
@@ -199,6 +199,7 @@ ctx.drawImage(cockpit.canvas, 0, 0, 800, 600);
 // your game owns the numbers
 cockpit.set({ hull: 0.42, energy: 0.8, power: true });
 cockpit.setReadings({ engine: 0.6, weapon: 0.3, heading: 270 });
+cockpit.setReadings({ arms: ["plasma", "laser", "shortrack"] }); // what the weapons panel says is fitted
 cockpit.setModules({ weapon: "destroyed", cargo: null }); // null = not fitted
 cockpit.setDown([1, 0]); // which way is down in the cabin: wires, sparks, debris and drips follow it (nothing = upright)
 
@@ -206,6 +207,7 @@ cockpit.setDown([1, 0]); // which way is down in the cabin: wires, sparks, debri
 cockpit.hitFrom("missile", Math.atan2(dy, dx)); // or cockpit.hit("bullet", x, y)
 cockpit.hit("chip", x, y); cockpit.hit("scrape", x, y, angle); // light knocks: a pit, a scratch along angle
 cockpit.hit("bullet", x, y, angle, { variant: "glance" }); // every mark has several looks (MARK_VARIANTS); omit it and the seed picks
+cockpit.hit("plasma", x, y); // or "arc", "flame", "flak", "emp": what the newer weapons leave
 cockpit.moduleHit("engine", { variant: "gob" }); // oil, coolant and hydraulic bursts too (FLUID_VARIANTS)
 cockpit.fire({ module: "engine" }); // burns its module's fuel: oil (black smoke), electric (blue arcs), chemical (green)
 cockpit.hitInstrument("weapon");
@@ -530,6 +532,29 @@ raises `blast` {x, y, recipe, flavour, size, outside} for a sound. `hitBlasts: f
 A game can put its own: `cockpit.blast("burst", x, y, { R: 24, flav: "fuel", outside: true })`. For its own world, the
 kit itself is exported: `createBlasts`, `FLAVOURS`, `RECIPE_NAMES`, `RADII`. `node scripts/hit-sheet.mjs out.png` shows
 each heavy hit before and after.
+
+### More weapons
+
+![Plasma, an arc, a flame and flak on the glass and the frame, the lights out after an EMP, and the weapons panel with other names on it](docs/arms.png)
+
+Beside bullets, lasers and missiles a cockpit can take five newer hits:
+
+| Hit | What it leaves |
+| --- | --- |
+| `plasma` | a molten, magenta splash that runs down the glass and cools |
+| `arc` | electricity branching over the glass or the plate, in white veins that stay; the lights stutter (not in reduced motion) |
+| `flame` | soot, with fire licking at it for a while; on the console it blackens and breaks nothing |
+| `flak` | a peppering of small pits, and a small burst |
+| `emp` | no mark and no harm: lights and instruments go out for 1.4 seconds, then she boots again. Raises `emp` {x, y, seconds} |
+
+An EMP does not touch your own power switch (`set({ power })`), and a cockpit that is off already shows only its ring. The
+rest have three looks each on the glass and on the frame, by `variant` or from the seed.
+
+The weapons panel can say what is fitted: `setReadings({ arms: ["autocannon", "plasma", "longrack"] })` names the first three
+places of its selector, `null` gives a place its own word back. A place takes a system's id from `SYSTEMS` or a word of up to
+four letters. `SYSTEMS` lists nineteen of them: `{ name, family, colours, label, hit }`, so what strikes her is one
+line, `cockpit.hit(SYSTEMS.rail.hit, x, y)`. The space car's words are painted on, hers stay. `node scripts/arms-sheet.mjs out.png
+variants` shows every look.
 
 ### Pop-out monitors
 

@@ -5,7 +5,7 @@
 // a box x, so the box keeps its numbers; the wings are x < 0 and x >= 400. Pixel buffers cover the whole view and are
 // indexed through at() / xOf() / yOf(); the canvas carries a base translate of OX so drawing calls take box x as they are.
 import { W, H, mulberry, BAYER, clamp01, hyp, snapWidth, viewOf, MAX_W } from "./util.js";
-import { MODULES, CONDITIONS, SHIPS, WEAPONS, TAKES, GLASS_LOOK, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD, KIT_STYLE } from "./data.js";
+import { MODULES, CONDITIONS, SHIPS, WEAPONS, SYSTEMS, TAKES, GLASS_LOOK, OILC, STEEL, WIRE, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, COOLANT, HYD, KIT_STYLE } from "./data.js";
 import { SHIP_DATA } from "./assets.js";
 import { GLASS_GRADES } from "./universe.mjs";
 import { createKit } from "./kit.js";
@@ -13,13 +13,16 @@ import { wrapOf, dashFor, cabinOf } from "./wrap.js";
 import { damageScale, COCKPIT_SIZES } from "./sizes.js";
 import { createExtras } from "./extras.js";
 import { createAnnihilation } from "./annihilate.js";
+import { createArmMarks } from "./armmarks.js";
 import { createBlasts, snapR } from "./blast.js";
 
 const FRAME_MS = 1000 / 60, GLOW_FRAMES = 150; // laser glow lasts 2.5 s
 /** Heavy hits blast with the explosion kit: at most this many at once, one every HB_GAP frames (a burst of fire is not a hail). */
 const HB_MAX = 6, HB_GAP = 8;
 /** Which kit fireball a heavy hit makes: by what hit and where (glass = just outside it, "out"; frame or console = "in"). */
-const HIT_BLAST = { missile: { recipe: "burst", R: 24, out: ["burst", 32] }, collision: { recipe: "crackle", R: 16, out: ["pop", 16] } };
+const HIT_BLAST = { missile: { recipe: "burst", R: 24, out: ["burst", 32] }, collision: { recipe: "crackle", R: 16, out: ["pop", 16] }, flak: { recipe: "pop", R: 8, out: ["pop", 12], flav: "oil" } };
+/** An EMP: how many frames the lights are out (they come back through the quick boot), and how long its ring runs. */
+const EMP_FRAMES = 84, WAVE_FRAMES = 30;
 const MODULE_BLAST = { engine: "oil", reactor: "reactor", hydraulics: "chemical" };
 const MAX_DROPS = 6; // hanging wire bundles at once
 /** A destroyed instrument keeps the holes of this many later hits; past that a hit only sparks (its housing is full of them). */
@@ -121,6 +124,11 @@ export function createCockpit(o = {}) {
     if ((p.life + p.g) % 24 < 3) px(x0, y0, "#ffffff"); // it catches the light as it turns
   }
 
+  /** Many pixels [x, y, d] in a few colours: of(x, y, d) says which of cs (-1: none). One colour after the other, as a change of colour is what costs. */
+  function dots(list, cs, of) {
+    const by = cs.map(() => []); for (const [x, y, d] of list) { const k = of(x, y, d); if (k >= 0) by[k].push(Math.round(x), Math.round(y)); }
+    by.forEach((b, k) => { if (!b.length) return; vx.fillStyle = cs[k]; for (let i = 0; i < b.length; i += 2) vx.fillRect(b[i], b[i + 1], 1, 1); });
+  }
   function line(x0, y0, x1, y1, c) { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let k = 0; k <= n; k++) px(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, c); }
 
   // ---------- the cockpit: art, glass map, distance from each glass pixel to the frame ----------
@@ -161,7 +169,7 @@ export function createCockpit(o = {}) {
       for (const j of l) { const e = din[j] <= n ? E.edge[din[j] - 1] : E.tint; if (!e) continue; d[j * 4] = e[0] * q; d[j * 4 + 1] = e[1] * q; d[j * 4 + 2] = e[2] * q; d[j * 4 + 3] = e[3]; ink = true; } }
     if (!ink) return c0;
     x.putImageData(id, 0, 0); x.drawImage(c0, 0, 0); return c; }; // under the art: her glare streaks and what stands before the glass stay on top
-  let frame = 0, onA = 1, flick = 0, acc = 0;
+  let frame = 0, onA = 1, flick = 0, acc = 0, zap = 0, dark = 0, waves = []; // zap: frames an arc still has the lights stuttering; dark: frames an EMP still has them out; waves: its rings
   // a picture with each colour of a map changed for its other (a side's paint over her maker's), and the box cut from the middle of a wide one
   const repainted = (img, map) => { const c = env.createCanvas(img.width, img.height), x = c.getContext("2d"); x.drawImage(img, 0, 0);
     const id = x.getImageData(0, 0, img.width, img.height), d = id.data;
@@ -547,6 +555,8 @@ export function createCockpit(o = {}) {
       streak(m, r, 6 + r() * 6, M, STEEL[4], STEEL[4], STEEL[0], onFrame);
     },
   };
+  const ARMS = createArmMarks({ G, M, dots, line, BAYER, choose, markA, crack, heatChecks, hole, frameHole, onGlass, bare: (x, y) => onFrame(x, y) && !consoleAt(TX(x), TY(y)), CR, CS, CHIP, DARK }); // plasma, arc, flame, flak
+  Object.assign(MARKS, ARMS.glass); Object.assign(FRAME_MARKS, ARMS.frame);
   /** One mark, at the size things are where it is. */
   function drawMark(m) {
     const r = mulberry(m.seed), z = m.onFrame ? sizeAt(m.x, m.y) : DZ[0];
@@ -554,6 +564,7 @@ export function createCockpit(o = {}) {
     if (z === 1) return;
     if (m.glow) m.glow = m.glow.map(([x, y, d]) => [Math.round(m.x + (x - m.x) * z), Math.round(m.y + (y - m.y) * z), d]);
     if (m.wires) for (const w of m.wires) { w.len *= z; w.dx *= z; w.sway *= z; }
+    if (m.lick) for (const q of m.lick) { q[0] = m.x + (q[0] - m.x) * z; q[1] = m.y + (q[1] - m.y) * z; }
   }
   const artC = canvasOf(), holeC = canvasOf(), artX = artC.getContext("2d"), holeX = holeC.getContext("2d"); let holeImg = null;
   // ---------- how a pane wears: whole, cracked, crazed, gone (GLASS_STAGES) ----------
@@ -859,7 +870,7 @@ export function createCockpit(o = {}) {
     for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = Math.hypot(i, j) / r; if (d <= 1 && (BAYER[(j + 16) & 3][(i + 16) & 3] + 0.5) / 16 < 1 - d * 0.8) { x.fillStyle = d < 0.5 ? hi : lo; x.fillRect(i + r, j + r, 1, 1); } }
     return c; }));
   // spark kinds: hot (bullets, the default), melt (a beam: molten drops that fall heavy), grind (a collision: fast streaks one way), blue (an electrical arc)
-  const SPARK = { hot: ["#fff6c8", "#ffb33c", "#c0501c"], melt: ["#ffffff", "#ff8a40", "#a02010"], grind: ["#fffbe0", "#ffd060", "#e07020"], blue: ["#ffffff", "#a8d0ff", "#4a6ad8"] };
+  const SPARK = { hot: ["#fff6c8", "#ffb33c", "#c0501c"], melt: ["#ffffff", "#ff8a40", "#a02010"], grind: ["#fffbe0", "#ffd060", "#e07020"], blue: ["#ffffff", "#a8d0ff", "#4a6ad8"], plasma: SYSTEMS.plasma.colours, emp: SYSTEMS.emp.colours };
   function nearestFrame(x, y) { // nearest strut/frame pixel, for sparks
     let best = null, bd = 1e9;
     for (let k = 0; k < 600; k++) { const j = frameList[(rnd() * frameList.length) | 0], fx = xOf(j), fy = yOf(j), d = (fx - x) ** 2 + (fy - y) ** 2; if (d < bd) { bd = d; best = [fx, fy]; } }
@@ -869,7 +880,7 @@ export function createCockpit(o = {}) {
     const dir = rnd() * 6.28, z = sizeAt(x, y), far = z !== 1 && { z }; // z: thrown less far, and falling slower, in a bigger room
     for (let k = 0; k < n; k++) {
       if (kind === "grind") { const a = dir + (rnd() - 0.5) * 0.7, v = (1.6 + rnd() * 2.2) * z; P.push({ ...far, k: "spark", s: kind, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 14 + rnd() * 16 }); continue; }
-      const a = (up ? -Math.PI / 2 : 0) + (rnd() - 0.5) * (up ? 2.2 : 6.28), v = (kind === "melt" ? 0.3 + rnd() * 1 : 0.6 + rnd() * 1.8) * z;
+      const a = (up ? -Math.PI / 2 : 0) + (rnd() - 0.5) * (up ? 2.2 : 6.28), v = (kind === "melt" || kind === "plasma" ? 0.3 + rnd() * 1 : 0.6 + rnd() * 1.8) * z;
       P.push({ ...far, k: "spark", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: (kind === "blue" ? 10 : kind === "melt" ? 30 : 20) + rnd() * 25, ...(kind && kind !== "hot" && { s: kind }) });
     }
   }
@@ -908,11 +919,20 @@ export function createCockpit(o = {}) {
     const before = S.hull; S.hull = clamp01(+v);
     if (S.hull < before) for (const th of [0.5, 0.25]) if (before >= th && S.hull < th) { dropWires(); const l = liveInst(); breakInstrument(l[(rnd() * l.length) | 0], 1); }
   }
-  const SPARK_OF = { bullet: "hot", laser: "melt", missile: "hot", collision: "grind" };
+  const SPARK_OF = { bullet: "hot", laser: "melt", missile: "hot", collision: "grind", plasma: "plasma", arc: "blue", flame: "hot", flak: "hot" };
+  /** An EMP: no mark and nothing broken. Its ring runs over the cockpit, the live instruments spark, and the lights are out for a moment. */
+  function emp(x, y) {
+    const on = online(); waves.push({ x, y, t: 0 }); kickFrom(x, y, 1, 0);
+    if (on) for (const i of INST) if (rnd() < 0.5) { S.arcs.push({ x: i.cx, y: i.cy + 4, t: 4 + ((rnd() * 8) | 0) }); sparks(i.cx, i.cy, 4, true, "emp"); }
+    if (on || dark > 0) { dark = EMP_FRAMES; emit("emp", { x: Math.round(x), y: Math.round(y), seconds: EMP_FRAMES / 60 }); }
+  }
+  /** Soot over the console where a flame rolled across it. */
+  function soot(x, y) { const z = DZ[1]; for (let j = -16; j <= 5; j++) for (let i = -15; i <= 15; i++) { const X = Math.round(x) + i, Y = Math.round(y) + j, d = Math.hypot(i / 14, (j + 5) / 11) / z; if (d < 1 && consoleAt(X, Y) && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - d) * 1.2) S.conFx.push([X, Y, "#0c0909"]); } if (S.conFx.length > CONFX_PACK) S.conFx = packFx(S.conFx); }
   function hit(type = "bullet", x, y, angle, opts) {
     if (!own(WEAPONS, type)) type = "bullet";
     const aimed = num(x, NaN) === num(x, 0) && num(y, NaN) === num(y, 0); // a point needs both numbers; without them it comes from the angle
     if (aimed) { x = +x; y = +y; } else [x, y] = aimFromDirection(angle);
+    if (type === "emp") return emp(x, y);
     const w = WEAPONS[type], p = paneAt(x, y), light = type === "chip" || type === "scrape";
     if (ownHull) setHull(S.hull - w.dmg);
     if (light) { // a light knock: a nudge, a few sparks, a pit or a scratch; it never drops wires or breaks an instrument
@@ -924,15 +944,19 @@ export function createCockpit(o = {}) {
       if (p < 0 || S.blown.has(p)) return; // off the cockpit, or through an empty frame
       S.marks.push(m); return wear(p, type, x, y);
     }
-    if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3 }[type]) dropWires();
+    if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3, plasma: 0.05, arc: 0.2, flame: 0, flak: 0.15 }[type]) dropWires();
+    if (type === "arc" && !calm) zap = 42; // the lights stutter three times (not in reduced motion)
     hitBlast(type, x, y, angle); S.rings.push({ x, y, t: 0, big: type === "missile" }); kickFrom(x, y, w.shake * 1.6, type === "missile" ? 26 : type === "collision" ? 20 : 12);
     const sk = SPARK_OF[type];
+    if (type === "flame") { for (let k = 0; k < 14; k++) P.push({ k: "ember", x: x + (rnd() - 0.5) * 16, y: y - rnd() * 8, vx: (rnd() - 0.5) * 0.5, vy: -0.4 - rnd() * 0.8, life: 0, max: 30 + rnd() * 40 }); for (let k = 0; k < 3; k++) smokePuff(x + (rnd() - 0.5) * 12, y - 12, (rnd() - 0.5) * 0.3, -0.3, 130, 0);
+      if (consoleAt(x, y)) return soot(x, y); } // it licks at the instruments and breaks none
+    if (type === "flak" && consoleAt(x, y)) for (let k = 0; k < 5; k++) { const a = rnd() * 6.28, d = 4 + rnd() * 14; metalHoleFx(S.conFx, (x + Math.cos(a) * d) | 0, (y + Math.sin(a) * d * 0.7) | 0, false); }
     if (consoleAt(x, y)) { if (!breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 20 : 3)) { metalHoleFx(S.conFx, x | 0, y | 0, type === "missile"); if (S.conFx.length > CONFX_PACK) S.conFx = packFx(S.conFx); } sparks(x, y, 14, true, sk); return; }
     const m = { type, x, y, p, seed: (rnd() * 1e9) | 0, t0: frame };
     if (typeof angle === "number") m.a = angle; // the way it came in: a glancing round runs along it, a collision breaks from that side
     if (opts && opts.variant) m.v = opts.variant; // ask for one look (MARK_VARIANTS)
     if (frameAt(x, y)) { // the shot hit the ship's structure: damage inside the cabin
-      breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 30 : 8);
+      if (type !== "flame") breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 30 : 8);
       m.onFrame = true; S.marks.push(m); sparks(x, y, type === "missile" ? 30 : type === "laser" ? 9 : 14, false, sk);
       if (type === "missile") { for (let k = 0; k < 6; k++) smokePuff(x, y, (rnd() - 0.5) * 0.6, -0.2 - rnd() * 0.3, 120, 0);
         for (let k = 0; k < 7; k++) { const a = rnd() * 6.28, v = 0.6 + rnd() * 1.4, z = sizeAt(x, y); P.push({ k: "debris", x, y, vx: Math.cos(a) * v * z, vy: (Math.sin(a) * v - 0.6) * z, life: 0, max: 60 + rnd() * 30, c: ["#5a5a64", "#3a3a40", "#8a8f99", "#2a2622"][(rnd() * 4) | 0] }); } }
@@ -1047,7 +1071,7 @@ export function createCockpit(o = {}) {
   }
   const energy = () => clamp01(ext.energy);
   // the cockpit runs off the power core: no power, no energy, no core (or a destroyed one) = no power
-  const online = () => ext.power && energy() > 0.005 && FITTED.has("power_core") && !INST.some((i) => i.mod === "power_core" && i.dmg >= 2);
+  const online = () => ext.power && !dark && energy() > 0.005 && FITTED.has("power_core") && !INST.some((i) => i.mod === "power_core" && i.dmg >= 2);
   const ST = { ms: 0, step: 0, cabin: 0, instruments: 0, light: 0, effects: 0 }, clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   function tick() { if (!PF.stats) return tick1(); const t0 = clock(); ST.t = t0; tick1(); ST.ms = clock() - t0; ST.effects = clock() - ST.t; }
   const lap = (k) => { if (PF.stats) { const t = clock(); ST[k] = t - ST.t; ST.t = t; } };
@@ -1058,9 +1082,11 @@ export function createCockpit(o = {}) {
       if (AN.gone) { base(); vx.fillStyle = "#000"; vx.fillRect(X0, 0, VW, H); vx.setTransform(1, 0, 0, 1, 0, 0); return; }
       if (AN.broken) { base(); vx.clearRect(X0, 0, VW, H); if (background === "space") drawSpace(AN.roll); AN.drawBroken(); AN.drawTop(); vx.setTransform(1, 0, 0, 1, 0, 0); return; }
     }
+    if (dark > 0) { dark--; if (!dark && online()) QUICK2 = true; } // the EMP wears off: she boots again, the quick way
     stepControls();
     const hull = S.hull, venting = S.blown.size > 0, zeroG = !venting && hull <= 0.1;
     // lights: flicker from damage and low power
+    if (zap > 0 && --zap % 14 === 13) flick = 5;
     if (online()) {
       if (flick > 0) flick--;
       else if (hull < 0.9 && rnd() < (hull < 0.5 ? 0.012 : hull < 0.75 ? 0.006 : 0.003)) flick = 3;
@@ -1168,6 +1194,7 @@ export function createCockpit(o = {}) {
       const red = hull < 0.5, per = hull < 0.1 ? 12 : hull < 0.25 ? 40 : 110, amber = !red && energy() < 0.2;
       if (red || amber) { const a = (red ? (hull < 0.1 ? 0.16 : 0.09) : 0.08) * (0.5 + 0.5 * Math.sin((frame / (amber ? 30 : per)) * 6.28)); vx.fillStyle = red ? `rgba(255,30,20,${a})` : `rgba(255,170,20,${a})`; vx.fillRect(X0, 0, VW, H); }
     }
+    if (waves.length) { for (const q of waves) { const u = ++q.t / WAVE_FRAMES; for (const [s, c] of [[1, "#b48bff"], [0.985, "#b48bff"], [0.86, "#5a3aa8"], [0.55, "#b48bff"]]) hoop(q.x, q.y, (1 - (1 - u) ** 2) * 230 * s, u, c); } waves = waves.filter((q) => q.t < WAVE_FRAMES); }
     if (HB.count || HB.smoke) HB.draw(vx, "in"); // heavy hits on the frame and the console
     drawFlash();
     XT.drawTop(S);
@@ -1263,7 +1290,9 @@ export function createCockpit(o = {}) {
     if (fresh || !box) flashX.putImageData(flashImg, 0, 0); else flashX.putImageData(flashImg, 0, 0, box[0], box[1], box[2], box[3]); // the first frame of a flash wipes the last one
     flashBox = box; vx.drawImage(flashC, X0, 0); fl.t++;
   }
-  function glowMark(m) { const t = (frame - m.t0) / GLOW_FRAMES; for (const [x, y, d] of m.glow) if (d < 0.7 - t * 0.6) px(x, y, d < 0.25 - t * 0.2 ? "#fff3c0" : t < 0.5 ? "#ff8a2a" : "#b8361a"); }
+  /** An EMP's ring, breaking up as it goes (u 0 to 1). */
+  function hoop(x, y, R, u, c) { const n = Math.ceil(R * 4.5); vx.fillStyle = c; for (let k = 0; k < n; k++) { const a = (k / n) * 6.2832, X = Math.round(x + Math.cos(a) * R), Y = Math.round(y + Math.sin(a) * R * 0.8); if ((BAYER[Y & 3][X & 3] + 0.5) / 16 < 1.15 - u && X >= X0 && X < X1 && Y >= 0 && Y < H) vx.fillRect(X, Y, 1, 1); } }
+  function glowMark(m) { const t = (frame - m.t0) / GLOW_FRAMES; if (ARMS.glow(m, t, frame, frame - m.t0, m.onFrame ? sizeAt(m.x, m.y) : DZ[0])) return; for (const [x, y, d] of m.glow) if (d < 0.7 - t * 0.6) px(x, y, d < 0.25 - t * 0.2 ? "#fff3c0" : t < 0.5 ? "#ff8a2a" : "#b8361a"); }
 
   // ---------- the instruments for the modules the ship has fitted (no module, no instrument: a blank cover plate) ----------
   // A module's condition drives its instrument: new/refurbished work, malfunctioning flickers (dmg 1), destroyed is dead (dmg 2).
@@ -1393,9 +1422,10 @@ export function createCockpit(o = {}) {
   }
 
   // ---------- the kit: modules in slots, controls the host moves, a boot sequence ----------
+  const makeKit = (k = ck) => (wrapped ? kit.buildWrap(k, FITTED, glassAt, dashFor(wrapped, VW), VW, OX) : kit.build(k, FITTED, glassAt, SHIP_DATA[k]));
   function buildKit(k) {
     SOLID.fill(0);
-    KB = wrapped ? kit.buildWrap(k, FITTED, glassAt, dashFor(wrapped, VW), VW, OX) : kit.build(k, FITTED, glassAt, SHIP_DATA[k]);
+    KB = makeKit(k);
     if (KB.view) for (let j = 0; j < VW * H; j++) SOLID[j] = KB.sol[j] & 7;
     else for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { const s2 = KB.sol[j] & 7; if (s2) SOLID[at(x, y)] = s2; } // the kit is drawn in the box
     return KB.inst.map((i) => Object.assign(i, { dmg: 0, hist: null, v: 0, stuck: null, ph: rnd() * 6.28 })); // the kit's parts keep a hold of these very objects
@@ -1404,6 +1434,14 @@ export function createCockpit(o = {}) {
   const CT = { master: 1, masterGuard: 0, arm: 0, armGuard: 0, selector: 3, range: 0, throttle: 0, stick: 0, pause: 0, refit: 0, repair: 0, refitLamp: null, repairLamp: null,
     wipe: 0, lamp: 0, visorL: 0, visorR: 0 }; // the car's own: the wipers, the headlamps, the two sun visors
   const CA = { ...CT }, CT_BASE = { ...CT };
+  let ARMED = null; // what the weapons panel's three places say, where the game said so (setReadings({ arms }))
+  /** Name them: [a, b, c], each a weapon system (SYSTEMS) or a word of up to four letters; null or "" is the panel's own (GUN, BEAM, MSL). */
+  function setArms(list) {
+    const word = (v) => { if (v == null) return null; const t = own(SYSTEMS, String(v).toLowerCase()) ? SYSTEMS[String(v).toLowerCase()].label : String(v).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4); return t || null; };
+    const named = Array.isArray(list) ? [0, 1, 2].map((i) => word(list[i])) : null; ARMED = named && named.some(Boolean) ? named : null;
+    if (!kit.setArms(ARMED) || !KB) return;
+    const { on, off, col } = kit.repaint(makeKit); KB = { ...KB, on, off, col }; // other words on the same panel: every instrument, needle and screen stays the one it is
+  }
   const WIPE = { t: 0, th: 0, lamps: false }; // the car's wipers: t 0 parked .. 1 up .. 2 parked again; whether the headlamps are on
   /** The blades take the scuffs they pass over: between where they were and where they are. */
   function wipeScuffs() {
@@ -1424,7 +1462,7 @@ export function createCockpit(o = {}) {
     vx.drawImage(beams, 0, 0);
   }
   const toward = (a, b, sp) => (Math.abs(b - a) <= sp ? b : a + Math.sign(b - a) * sp);
-  let BOOT = null, SHUT = null, wasOn = true, QUICK = false;
+  let BOOT = null, SHUT = null, wasOn = true, QUICK = false, QUICK2 = false; // QUICK2: this once, after an EMP
   function stepControls() {
     for (const k of ["masterGuard", "armGuard"]) CA[k] = toward(CA[k], CT[k], 1 / 6); // a guard swings over six frames
     for (const k of ["master", "arm", "pause", "refit", "repair", "wipe", "lamp"]) CA[k] = toward(CA[k], CT[k], 1 / 3); // a toggle throws in three
@@ -1435,7 +1473,7 @@ export function createCockpit(o = {}) {
     { const d = CT.throttle - CA.throttle; CA.throttle = toward(CA.throttle, CT.throttle, Math.max(0.125, Math.abs(d) * 0.2)); } // the lever travels for about eight frames
     CA.stick += (CT.stick - CA.stick) * 0.2; if (Math.abs(CT.stick - CA.stick) < 0.01) CA.stick = CT.stick;
     const on = online(); // power on: the boot sequence; power off: everything goes dark in reverse, fast
-    if (on && !wasOn) { BOOT = { t: 0, len: QUICK ? 60 : 180 }; SHUT = null; }
+    if (on && !wasOn) { BOOT = { t: 0, len: QUICK || QUICK2 ? 60 : 180 }; SHUT = null; QUICK2 = false; }
     if (!on && wasOn) { SHUT = { t: 0, len: 24 }; BOOT = null; }
     wasOn = on;
     if (BOOT && ++BOOT.t >= BOOT.len) BOOT = null;
@@ -1447,10 +1485,10 @@ export function createCockpit(o = {}) {
     FIRE: () => (S.fires.length ? 2 : 0), BREACH: () => (S.blown.size ? 2 : S.crazed.size ? 1 : 0), HULL: () => (S.hull < 0.25 ? 2 : S.hull < 0.5 ? 1 : 0),
     AIR: () => (S.air < 0.5 ? 2 : S.air < 0.95 ? 1 : 0), ENGINE: () => kitLevel("engine"), WEAPONS: () => kitLevel("weapon"), POLICE: () => 0, LOCK: () => 0 };
   const KC = { // what the kit's frame loop reads
-    get f() { return frame; }, get keep() { return PF.cache; }, get dark() { return onA <= 0.5; }, get pw() { return online() || !!SHUT; }, get R() { return R; }, get A() { return CA; },
+    get f() { return frame; }, get keep() { return PF.cache; }, get dark() { return onA <= 0.5; }, get pw() { return online() || !!SHUT; }, get arms() { return ARMED; }, get R() { return R; }, get A() { return CA; },
     get boot() { return BOOT; }, get shut() { return SHUT; }, get screens() { return screens; }, rnd, st: (i) => modState(i),
     get PH() { return kit.style.PH; }, get PHc() { return kit.style.PHc; }, get art() { return carArt; }, get wipe() { return WIPE.t < 1 ? WIPE.t : 2 - WIPE.t; },
-    info: (id) => ({ ...screenInfo(), phosphor: kit.style.PHc, style: kit.style.name, id, range: CT.range, selector: CT.selector, booting: !!BOOT }),
+    info: (id) => ({ ...screenInfo(), phosphor: kit.style.PHc, style: kit.style.name, id, range: CT.range, selector: CT.selector, booting: !!BOOT, ...(ARMED && { arms: ["GUN", "BEAM", "MSL"].map((d, i) => ARMED[i] || d) }) }),
     value: (key) => key === "core" ? energy() : key === "fuel" ? clamp01(R.fuel ?? 0.7) : key === "rpm" ? (R.engine ?? clamp01(0.08 + CA.throttle * 0.29 + 0.02 * Math.sin(frame * 0.05))) : key === "cooling" ? modValue.cooling() : 0,
     lamp(key) {
       if (key === "core") return 1;
@@ -1503,7 +1541,7 @@ export function createCockpit(o = {}) {
 
   function reset() { // a fresh, undamaged cockpit for the current ship
     S = { fireSeq: 0, hull: 1, marks: [], hits: {}, crazed: new Set(), cracked: new Set(), blown: new Set(), failing: [], drips: [], fires: [], damaged: {}, smoke: 0, rings: [], arcs: [], shake: 0, vent: null, drops: [], air: 1, kick: null, flash: null, conFx: [] };
-    KEEP.clear(); P.length = 0; for (const l of Object.values(L)) { l.img.data.fill(0); l.dirty = true; } hazeAt = -1; redrawMarks(); INST = buildKit(ck); BOOT = SHUT = null; XT.reship(); XT.clear(); if (AN) { AN.clear(); ext.power = true; }
+    if (dark) { wasOn = ext.power; onA = +wasOn; } zap = dark = 0; waves = []; KEEP.clear(); P.length = 0; for (const l of Object.values(L)) { l.img.data.fill(0); l.dirty = true; } hazeAt = -1; redrawMarks(); INST = buildKit(ck); BOOT = SHUT = null; XT.reship(); XT.clear(); if (AN) { AN.clear(); ext.power = true; }
   }
 
   // ---------- save / load: the lasting damage as plain JSON (sparks, rings, shake and the flash are not kept) ----------
@@ -1608,6 +1646,7 @@ export function createCockpit(o = {}) {
     redrawMarks();
     KEEP.clear(); for (const [k, v] of Object.entries(d.inst)) KEEP.set(k, { ...v, fx: null });
     INST = buildKit(ck); applyKeep(false);
+    zap = dark = 0; waves = [];
     ext.energy = d.energy; ext.power = d.power; frame = d.frame; rs = d.rng | 0; onA = online() ? 1 : 0; hazeAt = -1; wasOn = online(); BOOT = SHUT = null;
     return p;
   }
@@ -1639,8 +1678,8 @@ export function createCockpit(o = {}) {
   function hitBlast(type, x, y, angle) {
     const h = HIT_BLAST[type]; if (!h) return; // bullets and lasers stay sparks and marks
     const dir = typeof angle === "number" ? angle + Math.PI : undefined; // it throws back the way the shot came
-    if (consoleAt(x, y) || frameAt(x, y)) heavyBlast(h.recipe, x, y, h.R, "fuel", "in", dir);
-    else heavyBlast(h.out[0], x, y, h.out[1], type === "collision" ? "electric" : "fuel", "out", dir);
+    if (consoleAt(x, y) || frameAt(x, y)) heavyBlast(h.recipe, x, y, h.R, h.flav || "fuel", "in", dir);
+    else heavyBlast(h.out[0], x, y, h.out[1], h.flav || (type === "collision" ? "electric" : "fuel"), "out", dir);
   }
   if (o.modules) { FITTED = new Set(); for (const [m, c] of Object.entries(o.modules)) if (c != null && c !== false && MODULES.includes(m)) FITTED.add(m); }
   loadShip(o.ship || "cockpit1");
@@ -1764,7 +1803,7 @@ export function createCockpit(o = {}) {
      *  pelts flying at us) and she does not roll (roll stays 0); the events still come so the game can make them happen.
      *  Plays out by itself over 4.8 to 7 s and ends at full black: events annihilate, explosion, pop, ring, eject, pelt, burst, breach, powerdown, breakup, dark, gone.
      *  The view stays black until reset(). Returns the kind. */
-    annihilate(o) { HB.clear(); return AN.start(typeof o === "string" ? { kind: o } : o || {}); },
+    annihilate(o) { HB.clear(); if (dark) { dark = 0; wasOn = online(); onA = 1; } zap = 0; waves = []; return AN.start(typeof o === "string" ? { kind: o } : o || {}); },
     /** A blast from the explosion kit, for the game: recipe (RECIPE_NAMES), at view (x, y); o: { R (8 to 64), flav (FLAVOURS), outside (true: just outside the glass, behind the frame), dir (radians), delay (frames) }. Not during a death. Returns false when it was not made. */
     blast(recipe, x, y, o = {}) { if (AN.active || HB.count >= HB_MAX + 4) return false; HB.add(recipe, x, y, { R: o.R, flav: o.flav, dir: o.dir, delay: o.delay, layer: o.outside ? "out" : "in", quiet: true }); return true; },
     /** How many kit blasts from hits (and blast()) are playing. */
@@ -1779,6 +1818,7 @@ export function createCockpit(o = {}) {
     /** Instrument readings from the game (0..1 unless noted): engine, weapon, cooling, beam, cargo (array per bay), heading (degrees), roll (radians), pitch (pixels). Missing ones run the demo motion. */
     setReadings(r) { if (!r) return; const c = R.caution, l = R.lamps; r = { ...r };
       for (const [k, v] of Object.entries(r)) { if (typeof v === "number" && !Number.isFinite(v)) delete r[k]; else if (Array.isArray(v)) r[k] = v.map((q) => (typeof q === "number" && !Number.isFinite(q) ? 0 : q)); } // a NaN would stick in the needle for good
+      if ("arms" in r) { const a = r.arms; delete r.arms; setArms(a); }
       R = { ...R, ...r }; if (r.caution) R.caution = { ...c, ...r.caution }; if (r.lamps) R.lamps = { ...l, ...r.lamps }; },
     /** Fit / unfit modules and set their conditions: { scanner: "new", weapon: "destroyed", cargo: null }. replace = the map is the whole fit. */
     setModules(map, replace = false) { setModules(map, replace); },

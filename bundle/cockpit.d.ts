@@ -70,7 +70,14 @@ export type ScreenId = "radar" | "target" | "ownship" | "weapons";
 export type CautionName = "FIRE" | "BREACH" | "HULL" | "AIR" | "ENGINE" | "WEAPONS" | "POLICE" | "LOCK";
 export type Condition = "new" | "refurbished" | "malfunctioning" | "destroyed";
 /** chip and scrape are light knocks: a pit or a scratch along the angle given to hit(), no instrument breaks. */
-export type HitType = "bullet" | "laser" | "missile" | "collision" | "chip" | "scrape";
+export type HitType = "bullet" | "laser" | "missile" | "collision" | "chip" | "scrape" | NewHitType;
+/** The newer hits. plasma: molten and magenta, it splashes and runs. arc: electricity branches over the glass or the plate and the
+ *  lights stutter. flame: soot, with fire licking at it; it breaks no instrument. flak: a peppering. emp: no mark at all, the
+ *  lights and instruments go out for about 1.4 s and she boots again (event "emp"); your own power switch is not touched. */
+export type NewHitType = "plasma" | "arc" | "flame" | "flak" | "emp";
+/** The weapon systems a game can fit (SYSTEMS). */
+export type SystemId = "blaster" | "scattergun" | "rotary" | "autocannon" | "flak" | "rail" | "mortar" | "laser" | "pulse" | "heavylaser" | "arc" | "plasma" | "flamer"
+  | "swarm" | "shortrack" | "longrack" | "rockets" | "mine" | "emp";
 export type FluidKind = "engine" | "reactor" | "hydraulics" | "leak";
 /** What a fire burns: its flame colours and smoke. A module fire burns its module's fuel (MODULE_FUEL). */
 export type Fuel = "plain" | "oil" | "electric" | "chemical";
@@ -79,7 +86,8 @@ export interface VariantOptions { variant?: string }
 
 export interface ScreenInfo { frame: number; phosphor: string[]; hull: number; energy: number; air: number; style: string;
   /** Which screen, the range knob (0 SHORT, 1 LONG), the selector (0 GUN, 1 BEAM, 2 MSL, 3 ALL), and whether it is booting. */
-  id?: ScreenId; range?: 0 | 1; selector?: 0 | 1 | 2 | 3; booting?: boolean }
+  id?: ScreenId; range?: 0 | 1; selector?: 0 | 1 | 2 | 3; booting?: boolean;
+  /** What the selector's first three places say, only where setReadings({ arms }) named them. */ arms?: [string, string, string] }
 /** Draws at the screen's own size (screenRects()), laid on 1:1. */
 export type ScreenPainter = (ctx: CanvasRenderingContext2D, w: number, h: number, info: ScreenInfo) => void;
 
@@ -113,7 +121,7 @@ export interface CockpitOptions {
   ownFires?: boolean;
   /** Default true. Heavy hits blast with the explosion kit: a missile (outside the glass on a pane, inside on the frame or
    *  console), a ram, a module blown, an instrument destroyed. At most 6 at once, one every 8 frames, none in a death.
-   *  Bullets, lasers, chips and scrapes stay sparks and marks. false: none (blast() still works). */
+   *  Flak pops small. Bullets, lasers, plasma, arcs, flames, chips and scrapes stay sparks and marks. false: none (blast() still works). */
   hitBlasts?: boolean;
   /** How strong her glass is. Default: the grade the shared list gives the ship shown (SHIPS[ship].grade). See GLASS_GRADES. */
   grade?: GlassGradeId;
@@ -145,6 +153,10 @@ export interface Readings {
   /** The car's FUEL gauge, 0..1 (default 0.7). */ fuel?: number;
   /** Fill of each cargo bay, 0..1. */
   cargo?: number[];
+  /** What is fitted: the weapons panel's first three places (GUN, BEAM, MSL), each a weapon system's id ("plasma" prints PLAS) or a word
+   *  of up to four letters and figures; null keeps that place's own word, and arms: null puts all three back. The fourth stays ALL,
+   *  the selector still counts 0 to 3 and the lamps are still gun, beam and msl. The space car's set is painted on: hers stays as it is. */
+  arms?: (SystemId | (string & {}) | null)[] | null;
   /** Degrees. */ heading?: number;
   /** Radians. */ roll?: number;
   /** Pixels the horizon sits off centre. */ pitch?: number;
@@ -222,6 +234,8 @@ export interface CockpitEvents {
   explosion: { x: number; y: number; size: number; outside: boolean; recipe?: BlastRecipe; flavour?: BlastFlavour };
   /** A secondary pop inside a blast (at most one every 5 frames, so a game can thud without a wall of noise). */
   pop: { x: number; y: number; size: number; flavour: BlastFlavour; outside: boolean };
+  /** An EMP put the lights out; they come back (the quick boot) after `seconds`. Not raised where she had no power to lose. */
+  emp: { x: number; y: number; seconds: number };
   /** A heavy hit blew up (hitBlasts): where, how, and whether just outside the glass. For a sound of the game's own. */
   blast: { x: number; y: number; recipe: BlastRecipe; flavour: BlastFlavour; size: number; outside: boolean };
   /** A shock ring starts from a blast. */
@@ -471,6 +485,8 @@ export function decksIn(place: string): string[];
 export function whereIs(place: string): string[];
 export function regionOf(place: string): string | null;
 export function upper(name: string): string;
+/** The weapon systems: name, family, the colours of its light (heart, body, edge), label (what the weapons panel prints) and hit (what it is when it strikes this cockpit: cockpit.hit(SYSTEMS.rail.hit)). */
+export const SYSTEMS: Record<SystemId, { name: string; family: "ballistic" | "energy" | "missile" | "charge"; colours: [string, string, string]; label: string; hit: HitType }>;
 export const WEAPONS: Record<HitType, { dmg: number; w: number; shake: number }>;
 /** The looks each mark can take on the glass and on the frame: [name, weight] lists per weapon. */
 export const MARK_VARIANTS: { glass: Record<string, [string, number][]>; frame: Record<string, [string, number][]> };
