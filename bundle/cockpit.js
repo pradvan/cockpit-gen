@@ -54,6 +54,7 @@ var CockpitGen = (() => {
     SHIP_IDS: () => SHIP_IDS,
     SHIP_PAINT: () => SHIP_PAINT,
     SHIP_TYPES: () => SHIP_TYPES,
+    SYSTEMS: () => SYSTEMS2,
     TYPE_COCKPITS: () => TYPE_COCKPITS,
     UNIVERSE: () => UNIVERSE,
     UNIVERSE_VERSION: () => VERSION,
@@ -409,8 +410,8 @@ var CockpitGen = (() => {
     return id ? PLACES[id].system : null;
   }
   function universeOf(key) {
-    const sys = own(SYSTEMS, key) ? key : own(GALAXIES, key) ? null : systemOf(key);
-    const gal = sys ? SYSTEMS[sys].galaxy : own(GALAXIES, key) ? key : null;
+    const sys2 = own(SYSTEMS, key) ? key : own(GALAXIES, key) ? null : systemOf(key);
+    const gal = sys2 ? SYSTEMS[sys2].galaxy : own(GALAXIES, key) ? key : null;
     return gal ? GALAXIES[gal].universe : null;
   }
   var VEHICLES = {
@@ -736,9 +737,37 @@ var CockpitGen = (() => {
     collision: { dmg: 0.06, w: 2, shake: 5 },
     // light knocks (a crate, a glancing pass): a pit or a scratch, a small kick, never breaks an instrument; many still craze a pane
     chip: { dmg: 6e-3, w: 0.3, shake: 1 },
-    scrape: { dmg: 4e-3, w: 0.25, shake: 1 }
+    scrape: { dmg: 4e-3, w: 0.25, shake: 1 },
+    // what the newer weapon systems leave: molten plasma, an arc branching over it, soot and fire, a peppering; an EMP marks nothing and puts the lights out
+    plasma: { dmg: 0.06, w: 1.6, shake: 3 },
+    arc: { dmg: 0.035, w: 0.6, shake: 2 },
+    flame: { dmg: 0.03, w: 0.5, shake: 1 },
+    flak: { dmg: 0.06, w: 1.5, shake: 4 },
+    emp: { dmg: 0, w: 0, shake: 1 }
   };
-  var TAKES = { bullet: "shot", laser: "beam", missile: "blast", collision: "ram", chip: "knock", scrape: "knock" };
+  var sys = (name, family, colours, label, hit) => ({ name, family, colours, label, hit });
+  var SYSTEMS2 = {
+    blaster: sys("Blaster", "energy", ["#fffbe0", "#ffb030", "#b8361a"], "BLST", "laser"),
+    scattergun: sys("Scattergun", "ballistic", ["#fff6d8", "#ffc85a", "#a8541e"], "SCAT", "flak"),
+    rotary: sys("Rotary Gun", "ballistic", ["#fffbe6", "#ffdc82", "#a8702a"], "ROT", "bullet"),
+    autocannon: sys("Autocannon", "ballistic", ["#fff8e0", "#ffc86e", "#a85a1e"], "AUTO", "bullet"),
+    flak: sys("Flak Gun", "ballistic", ["#fff4d0", "#ffbe64", "#8a4a22"], "FLAK", "flak"),
+    rail: sys("Rail Gun", "ballistic", ["#ffffff", "#bee1ff", "#4a7ac0"], "RAIL", "bullet"),
+    mortar: sys("Mortar", "ballistic", ["#fff0c8", "#ffb45a", "#96421a"], "MORT", "missile"),
+    laser: sys("Laser", "energy", ["#ffe6dc", "#ff503c", "#96201c"], "LAS", "laser"),
+    pulse: sys("Pulse Laser", "energy", ["#e6ffe6", "#6eff82", "#1e8a3c"], "PULS", "laser"),
+    heavylaser: sys("Heavy Laser", "energy", ["#fffad7", "#ffc846", "#b0681a"], "HLAS", "laser"),
+    arc: sys("Arc Cannon", "energy", ["#f0f8ff", "#78beff", "#2c5cc0"], "ARC", "arc"),
+    plasma: sys("Plasma Cannon", "energy", ["#ffe1ff", "#eb78ff", "#7a28b4"], "PLAS", "plasma"),
+    flamer: sys("Flamer", "energy", ["#fff2b0", "#ff9632", "#b03414"], "FLAM", "flame"),
+    swarm: sys("Swarm Rack", "missile", ["#fff2cc", "#ffaa5a", "#a04a20"], "SWRM", "missile"),
+    shortrack: sys("Short Rack", "missile", ["#fff2cc", "#ff8c50", "#9a3a20"], "SRM", "missile"),
+    longrack: sys("Long Rack", "missile", ["#fff2cc", "#ffc86e", "#9a5a20"], "LRM", "missile"),
+    rockets: sys("Rockets", "missile", ["#fff0c0", "#ffbe64", "#a84a1a"], "RKT", "missile"),
+    mine: sys("Mine", "charge", ["#f6ffd8", "#c8ff3d", "#5a7a1a"], "MINE", "missile"),
+    emp: sys("EMP", "charge", ["#f4ecff", "#b48bff", "#5a3aa8"], "EMP", "emp")
+  };
+  var TAKES = { bullet: "shot", laser: "beam", missile: "blast", collision: "ram", chip: "knock", scrape: "knock", plasma: "beam", arc: "beam", flame: "beam", flak: "blast", emp: "knock" };
   var GLASS_LOOK = {
     plain: { edge: [], tint: null, shard: 0.7, split: 3, craze: { film: 0, web: 0.5, len: [30, 50] } },
     laminated: { edge: [], tint: null, shard: 1, split: 2, craze: { film: 1, web: 1, len: [10, 25] } },
@@ -750,13 +779,21 @@ var CockpitGen = (() => {
       bullet: [["star", 3], ["punch", 2], ["glance", 2], ["burst", 1], ["spall", 2]],
       laser: [["spot", 3], ["slash", 3], ["pulse", 2]],
       missile: [["web", 3], ["bullseye", 2], ["frost", 2]],
-      collision: [["run", 3], ["gouge", 2], ["edge", 2], ["fork", 2]]
+      collision: [["run", 3], ["gouge", 2], ["edge", 2], ["fork", 2]],
+      plasma: [["splash", 3], ["run", 2], ["trench", 2]],
+      arc: [["tree", 3], ["star", 2], ["crawl", 2]],
+      flame: [["plume", 3], ["licks", 2], ["wash", 2]],
+      flak: [["spray", 3], ["swath", 2], ["close", 2]]
     },
     frame: {
       bullet: [["gouge", 20], ["ricochet", 15], ["dimple", 10], ["hole", 20], ["burst", 15], ["wired", 20]],
       laser: [["scorch", 3], ["gash", 3], ["blister", 2]],
       missile: [["torn", 3], ["petals", 2], ["panel", 2]],
-      collision: [["dent", 3], ["buckle", 2], ["crumple", 2]]
+      collision: [["dent", 3], ["buckle", 2], ["crumple", 2]],
+      plasma: [["splash", 3], ["run", 2], ["trench", 2]],
+      arc: [["tree", 3], ["star", 2], ["crawl", 2]],
+      flame: [["plume", 3], ["licks", 2], ["wash", 2]],
+      flak: [["spray", 3], ["swath", 2], ["close", 2]]
     }
   };
   var FLUID_VARIANTS = {
@@ -1257,6 +1294,13 @@ var CockpitGen = (() => {
   function createKit(env, labels = {}, opts = {}) {
     let st = styleOf("cockpit1");
     const L = (k, d) => labels[k] ? String(labels[k]).toUpperCase().slice(0, 6) : d;
+    let arms = null;
+    const armNames = () => ["GUN", "BEAM", "MSL", "ALL"].map((d, i) => arms && arms[i] || d);
+    function setArms(list) {
+      const was = armNames().join();
+      arms = list && list.some(Boolean) ? list.slice(0, 3) : null;
+      return armNames().join() !== was;
+    }
     const sprite2 = (w, h, fn, only) => {
       const P = painter(w, h, null);
       fn(P);
@@ -1999,7 +2043,7 @@ var CockpitGen = (() => {
       lampSocket(P, x + 7, y + 24, "r");
       const kx = v ? x + 22 : x + 23, ky = y + 20, lx = v ? x + 30 : x + 31;
       ring2(P, kx, ky, 4, 7.5, st.bez, { shadow: 1 });
-      const names = ["GUN", "BEAM", "MSL", "ALL"], ang = [];
+      const names = armNames(), ang = [];
       names.forEach((t, i) => {
         const ly = y + 5 + i * 8;
         label(P, t, lx, ly);
@@ -2010,11 +2054,11 @@ var CockpitGen = (() => {
       well(P, sd, gl[0], gl[1], gl[2], gl[3], R, deadGlass(...gl));
       glare(P, gl[0], gl[1], gl[2], gl[3], (a, b) => sd(a + 0.5, b + 0.5) <= 0);
       const lamps = [0, 1, 2].map((i) => [gl[0] + 3 + i * 12, v ? y + 64 : y + 32, ["gun", "beam", "msl"][i]]);
-      for (const [ax, ay, t] of lamps) {
+      for (const [i, [ax, ay]] of lamps.entries()) {
         lampSocket(P, ax, ay, "g");
-        label(P, t[0].toUpperCase(), ax + 6, ay - 1);
+        label(P, names[i][0], ax + 6, ay - 1);
       }
-      bolt(P, x + w - 5, y + 4);
+      if (names[0].length < 4) bolt(P, x + w - 5, y + 4);
       if (!v) bolt(P, x + 45, y + h - 5);
       o.ctl.push(
         { id: "armGuard", kind: "guard", x: gx, y: gy, w: 12, h: 6 },
@@ -2409,7 +2453,7 @@ var CockpitGen = (() => {
       const x2 = sc.ctx, w = sc.w, h = sc.h, P = C.PHc;
       x2.fillStyle = P[0];
       x2.fillRect(0, 0, w, h);
-      const sel = ["GUN", "BEAM", "MSL", "ALL"][Math.round(C.A.selector) & 3], armed = C.A.arm > 0.5;
+      const sel = armNames()[Math.round(C.A.selector) & 3], armed = C.A.arm > 0.5;
       txt(x2, sel, 2, 2, P[4]);
       txt(x2, armed ? "ARM" : "SAFE", w - (armed ? 13 : 17), 2, armed ? "#ff5a48" : P[2]);
       const v = C.R.weapon ?? C.f % 240 / 240;
@@ -2795,7 +2839,12 @@ var CockpitGen = (() => {
         if (v) vx.drawImage(litLamp(c), lx, ly);
       }
     }
-    return { build, buildWrap, draw, drawTop, drawOut, get built() {
+    function repaint(make) {
+      const was = built, kb = make();
+      if (was) built = { ...was, P: built.P, pics: built.pics };
+      return kb;
+    }
+    return { build, buildWrap, draw, drawTop, drawOut, setArms, repaint, get built() {
       return built;
     }, get style() {
       return st;
@@ -4920,12 +4969,260 @@ var CockpitGen = (() => {
     };
   }
 
+  // src/armmarks.js
+  var PLASMA = ["#ffe1ff", "#eb78ff", "#7a28b4"];
+  var ARC = ["#f0f8ff", "#78beff", "#2c5cc0"];
+  var FIRE = ["#fff2b0", "#ff9632", "#b03414"];
+  var SOOT = [14, 11, 11];
+  var TAU = Math.PI * 2;
+  var LICK_FRAMES = 110;
+  function createArmMarks({ G: G2, M, dots, line, BAYER: BAYER3, choose, markA, crack, heatChecks, hole, frameHole, onGlass, bare, CR, CS, CHIP, DARK }) {
+    const dith = (x, y, v) => (BAYER3[y & 3][x & 3] + 0.5) / 16 < v;
+    function pool(m, r, w, cx, cy, R, c) {
+      const e = Math.ceil(R * 1.8), s = m.seed % 97;
+      for (let j = -e; j <= e; j++) for (let i = -e; i <= e; i++) {
+        const a = Math.atan2(j, i), d = Math.hypot(i, j) / (R * (0.88 + 0.13 * Math.sin(a * 3 + s) + 0.08 * Math.sin(a * 7 - s))), X = Math.round(cx + i), Y = Math.round(cy + j);
+        if (d < 0.5) {
+          w(X, Y, r() < 0.16 ? c[2] : c[0]);
+          m.glow.push([X, Y, d * 0.5]);
+        } else if (d < 0.82) {
+          w(X, Y, r() < 0.15 ? c[2] : c[1]);
+          m.glow.push([X, Y, d * 0.7]);
+        } else if (d < 1.02) {
+          w(X, Y, i + j < 0 ? c[2] : c[0]);
+          m.glow.push([X, Y, 0.62]);
+        } else if (d < 1.75 && dith(X, Y, 0.75 * (1.75 - d))) w(X, Y, c[3]);
+      }
+    }
+    function run(m, r, w, x, y, L, c) {
+      let X = Math.round(x);
+      for (let k = 0; k < L; k++) {
+        const Y2 = Math.round(y) + k;
+        if (r() < 0.1) X += r() < 0.5 ? -1 : 1;
+        w(X, Y2, c[1]);
+        w(X + 1, Y2, c[0]);
+        if (r() < 0.3) w(X - 1, Y2, c[2]);
+        m.glow.push([X, Y2, 0.15 + 0.4 * (k / L)]);
+      }
+      const Y = Math.round(y) + Math.round(L);
+      for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [2, 0], [0, 2]]) {
+        w(X + i, Y + j, i + j < 1 ? c[2] : c[0]);
+        m.glow.push([X + i, Y + j, 0.3]);
+      }
+    }
+    function plasma(m, r, w, c, v) {
+      m.glow = [];
+      const a = markA(m);
+      if (v === "splash") {
+        const R = 6 + r() * 2.5, n = 8 + (r() * 5 | 0);
+        pool(m, r, w, m.x, m.y, R, c);
+        for (let k = 0; k < n; k++) {
+          const t = k / n * TAU + r() * 0.6, d = R + 4 + r() * 13, ct = Math.cos(t), st = Math.sin(t);
+          for (let q = R + 1; q < d; q += 1) if (r() < 0.55) {
+            const X = Math.round(m.x + ct * q), Y = Math.round(m.y + st * q);
+            w(X, Y, c[1]);
+            m.glow.push([X, Y, 0.5]);
+          }
+          pool(m, r, w, m.x + ct * d, m.y + st * d, 1.3 + r() * 1.5, c);
+        }
+        for (let k = 0; k < 2; k++) run(m, r, w, m.x + (r() - 0.5) * R * 1.4, m.y + R * 0.7, 5 + r() * 8, c);
+      } else if (v === "run") {
+        const R = 5 + r() * 2;
+        pool(m, r, w, m.x, m.y, R, c);
+        const n = 4 + (r() * 2 | 0);
+        for (let k = 0; k < n; k++) run(m, r, w, m.x - R + (k + 0.5) / n * R * 2, m.y + R * 0.6, 8 + r() * 26, c);
+      } else {
+        const L = 9 + r() * 9;
+        for (let k = -2; k <= 2; k++) pool(m, r, w, m.x + Math.cos(a) * L * k * 0.5, m.y + Math.sin(a) * L * k * 0.5, 5.2 - Math.abs(k) * 1.2 + r(), c);
+        for (let k = 0; k < 3; k++) run(m, r, w, m.x + (r() - 0.5) * L * 1.6, m.y + 3, 4 + r() * 12, c);
+      }
+    }
+    function tree(r, x, y, a, len, depth, ink, stop) {
+      for (let k = 0; k < len; k++) {
+        if (k % 3 === 0) a += (r() - 0.5) * 1.3;
+        x += Math.cos(a);
+        y += Math.sin(a);
+        if (!stop(Math.round(x), Math.round(y))) return;
+        ink(Math.round(x), Math.round(y), depth);
+        if (depth < 3 && k > 2 && r() < 0.13) tree(r, x, y, a + (r() < 0.5 ? -1 : 1) * (0.45 + r() * 0.6), len * (0.3 + r() * 0.35), depth + 1, ink, stop);
+      }
+    }
+    function arc(m, r, v, ink, stop) {
+      m.glow = [];
+      const a = markA(m), had = /* @__PURE__ */ new Set(), put2 = (x, y, d) => {
+        ink(x, y, d);
+        const k = y * 4096 + x;
+        if (!had.has(k)) {
+          had.add(k);
+          m.glow.push([x, y, 0.08 + d * 0.16]);
+        }
+      };
+      if (v === "star") {
+        const n = 6 + (r() * 3 | 0);
+        for (let k = 0; k < n; k++) tree(r, m.x, m.y, k / n * TAU + r() * 0.5, 14 + r() * 16, 1, put2, stop);
+      } else if (v === "tree") for (let k = 0; k < 4; k++) tree(r, m.x, m.y, a + (k - 1.5) * 0.45 + (r() - 0.5) * 0.3, 26 + r() * 24, 0, put2, stop);
+      else for (const s of [0, Math.PI]) {
+        tree(r, m.x, m.y, a + s, 34 + r() * 22, 0, put2, stop);
+        tree(r, m.x, m.y, a + s + (r() - 0.5) * 1.6, 12 + r() * 12, 1, put2, stop);
+      }
+    }
+    function plume(m, r, pen, x, y, w, h, f = 1) {
+      const s = r() * 6, lean = (r() - 0.5) * 0.3;
+      x = Math.round(x);
+      y = Math.round(y);
+      for (let j = -Math.ceil(h); j <= w * 0.4; j++) {
+        const u = j < 0 ? -j / h : 0, half = j < 0 ? w * (1 - u ** 2.2) * (0.85 + 0.25 * Math.sin(j * 0.32 + s)) : w * Math.sqrt(Math.max(0, 1 - (j / (w * 0.4)) ** 2));
+        for (let i = -Math.ceil(half); i <= half; i++) {
+          const X = x + i + Math.round(lean * -j), Y = y + j, dn = (1 - Math.abs(i) / (half + 0.5)) * 1.5, v = Math.min(1, dn) * (1 - u * 0.85) * 1.1 * f;
+          if (dith(X, Y, v)) pen(X, Y, v > 0.42 ? [...SOOT, v > 0.75 ? 232 : 190] : [78, 70, 66, 120]);
+        }
+      }
+      m.lick.push(...Array.from({ length: Math.max(1, Math.round(w / 3.5)) }, (_, k, n = Math.max(1, Math.round(w / 3.5))) => [x - w * 0.75 + (k + 0.5) / n * w * 1.5, y + 1 + r() * 2, h * (0.3 + r() * 0.3), 1.6 + r() * 1.6, r() * 6]));
+    }
+    function flame(m, r, pen, v) {
+      m.glow = [];
+      m.lick = [];
+      if (v === "plume") plume(m, r, pen, m.x, m.y, 8 + r() * 4, 30 + r() * 14);
+      else if (v === "licks") {
+        const n = 3 + (r() * 2 | 0);
+        for (let k = 0; k < n; k++) plume(m, r, pen, m.x + (k - (n - 1) / 2) * (8 + r() * 3), m.y + r() * 5, 3.5 + r() * 2, 16 + r() * 24);
+      } else {
+        plume(m, r, pen, m.x, m.y, 19 + r() * 7, 13 + r() * 6);
+        plume(m, r, pen, m.x + (r() - 0.5) * 14, m.y, 7, 24 + r() * 8, 0.8);
+      }
+    }
+    const spread = (m, r, v, n, R) => Array.from({ length: n }, () => {
+      const t = r() * TAU, d = Math.sqrt(r()) * R, a = markA(m);
+      let x = Math.cos(t) * d, y = Math.sin(t) * d;
+      if (v === "swath") {
+        x *= 1.6;
+        y *= 0.42;
+      } else if (v === "close") {
+        x *= 0.55;
+        y *= 0.55;
+      }
+      return v === "swath" ? [m.x + x * Math.cos(a) - y * Math.sin(a), m.y + x * Math.sin(a) + y * Math.cos(a)] : [m.x + x, m.y + y];
+    });
+    const GP = [[72, 26, 84, 238], [186, 112, 204, 222], [248, 214, 255, 235], [150, 50, 178, 120]], MP = [[22, 10, 26, 255], [112, 62, 126, 255], [206, 160, 214, 255], [104, 44, 122, 190]];
+    const pick3 = (r, where, type, m) => choose(r, MARK_VARIANTS[where][type], m.v);
+    const glass = {
+      plasma(m, r) {
+        const v = pick3(r, "glass", "plasma", m);
+        plasma(m, r, G2, GP, v);
+        heatChecks(m.x, m.y, 8, 6, r);
+      },
+      arc(m, r) {
+        const v = pick3(r, "glass", "arc", m);
+        arc(m, r, v, (x, y, d) => {
+          G2(x, y, [[255, 255, 255, 250], [226, 240, 255, 225], [170, 206, 250, 180], [140, 180, 236, 130]][d]);
+          if (d < 2) G2(x + 1, y + 1, [70, 110, 190, 90]);
+        }, onGlass);
+        for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
+          const d = Math.hypot(i, j), X = m.x + i | 0, Y = m.y + j | 0;
+          if (d < 1.5) G2(X, Y, [18, 20, 34, 235]);
+          else if (d < 2.6) G2(X, Y, CHIP);
+          else if (d < 4.4 && dith(X, Y, 0.5)) G2(X, Y, [200, 220, 250, 150]);
+        }
+      },
+      flame(m, r) {
+        flame(m, r, G2, pick3(r, "glass", "flame", m));
+        heatChecks(m.x, m.y, 4, 4, r);
+      },
+      flak(m, r) {
+        const v = pick3(r, "glass", "flak", m), pts = spread(m, r, v, 26 + (r() * 11 | 0), 24 + r() * 8);
+        pts.forEach(([x, y], k) => {
+          x = Math.round(x);
+          y = Math.round(y);
+          const big = k % 9 === 0;
+          for (let q = 0; q < (big ? 3 : 0); q++) crack(x, y, r() * TAU, 3 + r() * 5, false, r);
+          if (big) hole(x, y, 0.6, r);
+          else {
+            G2(x, y, [10, 10, 16, 235]);
+            G2(x + 1, y, r() < 0.5 ? CHIP : CR);
+            G2(x, y - 1, CHIP);
+            G2(x - 1, y, CR);
+            G2(x + 1, y + 1, [24, 24, 32, 170]);
+            if (r() < 0.5) G2(x, y + 1, CS);
+          }
+          if (r() < 0.5) G2(x + (r() - 0.5) * 8, y + (r() - 0.5) * 8, [...SOOT, 150]);
+        });
+      }
+    };
+    const keep = (m) => {
+      m.glow = m.glow.filter(([x, y]) => bare(x, y));
+    };
+    const frame = {
+      plasma(m, r) {
+        plasma(m, r, M, MP, pick3(r, "frame", "plasma", m));
+        keep(m);
+      },
+      arc(m, r) {
+        arc(m, r, pick3(r, "frame", "arc", m), (x, y, d) => {
+          M(x, y, d < 2 ? [12, 12, 20, 255] : [30, 32, 48, 230]);
+          if (d < 3) {
+            M(x - 1, y - 1, [86, 116, 186, 200]);
+            M(x + 1, y + 1, [48, 62, 112, 170]);
+          }
+        }, () => true);
+        keep(m);
+        frameHole(m.x, m.y, 0.6, r);
+      },
+      flame(m, r) {
+        const v = pick3(r, "frame", "flame", m);
+        flame(m, r, M, v);
+        for (let k = 0; k < 9; k++) {
+          const x = m.x + (r() - 0.5) * 16, y = m.y - r() * 10;
+          M(x, y, STEEL[3]);
+          M(x + 1, y + 1, STEEL[0]);
+        }
+      },
+      // the paint blistered under it
+      flak(m, r) {
+        spread(m, r, pick3(r, "frame", "flak", m), 10 + (r() * 6 | 0), 19 + r() * 6).forEach(([x, y], k) => {
+          if (k % 3 === 0) frameHole(x, y, 0.55, r);
+          else {
+            M(x, y, [10, 10, 14, 255]);
+            M(x + 1, y, STEEL[0]);
+            M(x - 1, y - 1, STEEL[4]);
+            M(x, y - 1, STEEL[4]);
+            M(x + 1, y + 1, STEEL[3]);
+          }
+        });
+      }
+    };
+    function glow(m, t, f, age, z = 1) {
+      if (m.type === "plasma") dots(m.glow, PLASMA, (x, y, d) => d >= 0.75 - t * 0.7 ? -1 : d < 0.3 - t * 0.35 ? 0 : t < 0.6 && d < 0.6 - t * 0.4 ? 1 : 2);
+      else if (m.type === "arc") {
+        const u = t * 2.2;
+        if (u < 1) dots(m.glow, ARC, (x, y, d) => {
+          const n = x * 31 + y * 57 + (f >> 2) * 101 & 15;
+          return n >= 15 * (1.15 - u) ? -1 : u < 0.25 && d < 0.5 || n < 5 ? 0 : d < 0.3 || u < 0.5 ? 1 : 2;
+        });
+      } else if (m.type === "flame") {
+        if (age > LICK_FRAMES) return;
+        const k = 1 - age / LICK_FRAMES;
+        for (const [x, y, h0, w0, ph] of m.lick) {
+          const h = h0 * Math.min(1, k * 1.6) * (0.75 + 0.25 * Math.sin(f * 0.31 + ph * 3)) * z, w = w0 * (0.6 + 0.4 * k) * z;
+          for (let q = 0; q < h; q++) {
+            const u = q / h, hw = w * Math.sqrt(1 - u) * (1 - u * 0.35), cx = x + Math.sin(f * 0.19 + ph + q * 0.3) * u * 3.2 * z;
+            line(cx - hw, y - q, cx + hw, y - q, u > 0.72 ? FIRE[2] : FIRE[1]);
+            if (u < 0.55 && hw > 0.8) line(cx - hw * 0.45, y - q, cx + hw * 0.45, y - q, FIRE[0]);
+          }
+        }
+      } else return false;
+      return true;
+    }
+    return { glass, frame, glow };
+  }
+
   // src/engine.js
   var FRAME_MS = 1e3 / 60;
   var GLOW_FRAMES = 150;
   var HB_MAX = 6;
   var HB_GAP = 8;
-  var HIT_BLAST = { missile: { recipe: "burst", R: 24, out: ["burst", 32] }, collision: { recipe: "crackle", R: 16, out: ["pop", 16] } };
+  var HIT_BLAST = { missile: { recipe: "burst", R: 24, out: ["burst", 32] }, collision: { recipe: "crackle", R: 16, out: ["pop", 16] }, flak: { recipe: "pop", R: 8, out: ["pop", 12], flav: "oil" } };
+  var EMP_FRAMES = 84;
+  var WAVE_FRAMES = 30;
   var MODULE_BLAST = { engine: "oil", reactor: "reactor", hydraulics: "chemical" };
   var MAX_DROPS = 6;
   var MAX_AGAIN = 48;
@@ -5055,6 +5352,18 @@ var CockpitGen = (() => {
       pass(2, "#eef4ff");
       if ((p.life + p.g) % 24 < 3) px(x0, y0, "#ffffff");
     }
+    function dots(list, cs, of) {
+      const by = cs.map(() => []);
+      for (const [x, y, d] of list) {
+        const k = of(x, y, d);
+        if (k >= 0) by[k].push(Math.round(x), Math.round(y));
+      }
+      by.forEach((b, k) => {
+        if (!b.length) return;
+        vx.fillStyle = cs[k];
+        for (let i = 0; i < b.length; i += 2) vx.fillRect(b[i], b[i + 1], 1, 1);
+      });
+    }
     function line(x0, y0, x1, y1, c) {
       x0 = Math.round(x0);
       y0 = Math.round(y0);
@@ -5154,7 +5463,7 @@ var CockpitGen = (() => {
       x.drawImage(c0, 0, 0);
       return c;
     };
-    let frame = 0, onA = 1, flick = 0, acc = 0;
+    let frame = 0, onA = 1, flick = 0, acc = 0, zap = 0, dark2 = 0, waves = [];
     const repainted = (img, map) => {
       const c = env.createCanvas(img.width, img.height), x = c.getContext("2d");
       x.drawImage(img, 0, 0);
@@ -5417,7 +5726,7 @@ var CockpitGen = (() => {
       }
     }
     const markA = (m) => m.a ?? m.seed % 6283 / 1e3;
-    function streak(m, r, len, w, lit, hot, dark2, stop) {
+    function streak(m, r, len, w, lit, hot, dark3, stop) {
       const a = markA(m), ux = Math.cos(a), uy = Math.sin(a);
       let nx = -uy, ny = ux;
       if (ny < 0 || ny === 0 && nx < 0) {
@@ -5432,8 +5741,8 @@ var CockpitGen = (() => {
           const x = Math.round(m.x + ux * s * dir + nx * j), y = Math.round(m.y + uy * s * dir + ny * j);
           if (!stop(x, y)) break;
           if (s > 1 && r() < 0.1) continue;
-          w(x, y, s >= half - 1 ? dark2 : r() < 0.2 ? hot : lit);
-          w(x + ox, y + oy, dark2);
+          w(x, y, s >= half - 1 ? dark3 : r() < 0.2 ? hot : lit);
+          w(x + ox, y + oy, dark3);
         }
       }
     }
@@ -5962,6 +6271,9 @@ var CockpitGen = (() => {
         streak(m, r, 6 + r() * 6, M, STEEL[4], STEEL[4], STEEL[0], onFrame);
       }
     };
+    const ARMS = createArmMarks({ G: G2, M, dots, line, BAYER, choose, markA, crack, heatChecks, hole, frameHole, onGlass, bare: (x, y) => onFrame(x, y) && !consoleAt(TX(x), TY(y)), CR, CS, CHIP, DARK });
+    Object.assign(MARKS, ARMS.glass);
+    Object.assign(FRAME_MARKS, ARMS.frame);
     function drawMark(m) {
       const r = mulberry(m.seed), z = m.onFrame ? sizeAt(m.x, m.y) : DZ[0];
       drawnAt(m.x, m.y, z, () => (m.onFrame ? FRAME_MARKS : MARKS)[m.type](m, r));
@@ -5971,6 +6283,10 @@ var CockpitGen = (() => {
         w.len *= z;
         w.dx *= z;
         w.sway *= z;
+      }
+      if (m.lick) for (const q of m.lick) {
+        q[0] = m.x + (q[0] - m.x) * z;
+        q[1] = m.y + (q[1] - m.y) * z;
       }
     }
     const artC = canvasOf(), holeC = canvasOf(), artX = artC.getContext("2d"), holeX = holeC.getContext("2d");
@@ -6541,7 +6857,7 @@ var CockpitGen = (() => {
       }
       return c;
     }));
-    const SPARK = { hot: ["#fff6c8", "#ffb33c", "#c0501c"], melt: ["#ffffff", "#ff8a40", "#a02010"], grind: ["#fffbe0", "#ffd060", "#e07020"], blue: ["#ffffff", "#a8d0ff", "#4a6ad8"] };
+    const SPARK = { hot: ["#fff6c8", "#ffb33c", "#c0501c"], melt: ["#ffffff", "#ff8a40", "#a02010"], grind: ["#fffbe0", "#ffd060", "#e07020"], blue: ["#ffffff", "#a8d0ff", "#4a6ad8"], plasma: SYSTEMS2.plasma.colours, emp: SYSTEMS2.emp.colours };
     function nearestFrame(x, y) {
       let best = null, bd = 1e9;
       for (let k = 0; k < 600; k++) {
@@ -6561,7 +6877,7 @@ var CockpitGen = (() => {
           P.push({ ...far, k: "spark", s: kind, x, y, vx: Math.cos(a2) * v2, vy: Math.sin(a2) * v2, life: 0, max: 14 + rnd() * 16 });
           continue;
         }
-        const a = (up ? -Math.PI / 2 : 0) + (rnd() - 0.5) * (up ? 2.2 : 6.28), v = (kind === "melt" ? 0.3 + rnd() * 1 : 0.6 + rnd() * 1.8) * z;
+        const a = (up ? -Math.PI / 2 : 0) + (rnd() - 0.5) * (up ? 2.2 : 6.28), v = (kind === "melt" || kind === "plasma" ? 0.3 + rnd() * 1 : 0.6 + rnd() * 1.8) * z;
         P.push({ ...far, k: "spark", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: (kind === "blue" ? 10 : kind === "melt" ? 30 : 20) + rnd() * 25, ...kind && kind !== "hot" && { s: kind } });
       }
     }
@@ -6615,7 +6931,30 @@ var CockpitGen = (() => {
         }
       }
     }
-    const SPARK_OF = { bullet: "hot", laser: "melt", missile: "hot", collision: "grind" };
+    const SPARK_OF = { bullet: "hot", laser: "melt", missile: "hot", collision: "grind", plasma: "plasma", arc: "blue", flame: "hot", flak: "hot" };
+    function emp(x, y) {
+      const on = online();
+      waves.push({ x, y, t: 0 });
+      kickFrom(x, y, 1, 0);
+      if (on) {
+        for (const i of INST) if (rnd() < 0.5) {
+          S.arcs.push({ x: i.cx, y: i.cy + 4, t: 4 + (rnd() * 8 | 0) });
+          sparks2(i.cx, i.cy, 4, true, "emp");
+        }
+      }
+      if (on || dark2 > 0) {
+        dark2 = EMP_FRAMES;
+        emit("emp", { x: Math.round(x), y: Math.round(y), seconds: EMP_FRAMES / 60 });
+      }
+    }
+    function soot(x, y) {
+      const z = DZ[1];
+      for (let j = -16; j <= 5; j++) for (let i = -15; i <= 15; i++) {
+        const X = Math.round(x) + i, Y = Math.round(y) + j, d = Math.hypot(i / 14, (j + 5) / 11) / z;
+        if (d < 1 && consoleAt(X, Y) && (BAYER[Y & 3][X & 3] + 0.5) / 16 < (1 - d) * 1.2) S.conFx.push([X, Y, "#0c0909"]);
+      }
+      if (S.conFx.length > CONFX_PACK) S.conFx = packFx(S.conFx);
+    }
     function hit(type = "bullet", x, y, angle, opts) {
       if (!own3(WEAPONS, type)) type = "bullet";
       const aimed = num(x, NaN) === num(x, 0) && num(y, NaN) === num(y, 0);
@@ -6623,6 +6962,7 @@ var CockpitGen = (() => {
         x = +x;
         y = +y;
       } else [x, y] = aimFromDirection(angle);
+      if (type === "emp") return emp(x, y);
       const w = WEAPONS[type], p = paneAt(x, y), light = type === "chip" || type === "scrape";
       if (ownHull) setHull(S.hull - w.dmg);
       if (light) {
@@ -6640,11 +6980,21 @@ var CockpitGen = (() => {
         S.marks.push(m2);
         return wear(p, type, x, y);
       }
-      if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3 }[type]) dropWires();
+      if (rnd() < { bullet: 0.05, laser: 0.05, missile: 0.4, collision: 0.3, plasma: 0.05, arc: 0.2, flame: 0, flak: 0.15 }[type]) dropWires();
+      if (type === "arc" && !calm) zap = 42;
       hitBlast(type, x, y, angle);
       S.rings.push({ x, y, t: 0, big: type === "missile" });
       kickFrom(x, y, w.shake * 1.6, type === "missile" ? 26 : type === "collision" ? 20 : 12);
       const sk = SPARK_OF[type];
+      if (type === "flame") {
+        for (let k = 0; k < 14; k++) P.push({ k: "ember", x: x + (rnd() - 0.5) * 16, y: y - rnd() * 8, vx: (rnd() - 0.5) * 0.5, vy: -0.4 - rnd() * 0.8, life: 0, max: 30 + rnd() * 40 });
+        for (let k = 0; k < 3; k++) smokePuff(x + (rnd() - 0.5) * 12, y - 12, (rnd() - 0.5) * 0.3, -0.3, 130, 0);
+        if (consoleAt(x, y)) return soot(x, y);
+      }
+      if (type === "flak" && consoleAt(x, y)) for (let k = 0; k < 5; k++) {
+        const a = rnd() * 6.28, d = 4 + rnd() * 14;
+        metalHoleFx(S.conFx, x + Math.cos(a) * d | 0, y + Math.sin(a) * d * 0.7 | 0, false);
+      }
       if (consoleAt(x, y)) {
         if (!breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 20 : 3)) {
           metalHoleFx(S.conFx, x | 0, y | 0, type === "missile");
@@ -6657,7 +7007,7 @@ var CockpitGen = (() => {
       if (typeof angle === "number") m.a = angle;
       if (opts && opts.variant) m.v = opts.variant;
       if (frameAt(x, y)) {
-        breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 30 : 8);
+        if (type !== "flame") breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 30 : 8);
         m.onFrame = true;
         S.marks.push(m);
         sparks2(x, y, type === "missile" ? 30 : type === "laser" ? 9 : 14, false, sk);
@@ -6928,7 +7278,7 @@ var CockpitGen = (() => {
       hazeX.putImageData(img, 0, 0);
     }
     const energy = () => clamp01(ext.energy);
-    const online = () => ext.power && energy() > 5e-3 && FITTED.has("power_core") && !INST.some((i) => i.mod === "power_core" && i.dmg >= 2);
+    const online = () => ext.power && !dark2 && energy() > 5e-3 && FITTED.has("power_core") && !INST.some((i) => i.mod === "power_core" && i.dmg >= 2);
     const ST = { ms: 0, step: 0, cabin: 0, instruments: 0, light: 0, effects: 0 }, clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
     function tick() {
       if (!PF.stats) return tick1();
@@ -6967,8 +7317,13 @@ var CockpitGen = (() => {
           return;
         }
       }
+      if (dark2 > 0) {
+        dark2--;
+        if (!dark2 && online()) QUICK2 = true;
+      }
       stepControls();
       const hull = S.hull, venting = S.blown.size > 0, zeroG = !venting && hull <= 0.1;
+      if (zap > 0 && --zap % 14 === 13) flick = 5;
       if (online()) {
         if (flick > 0) flick--;
         else if (hull < 0.9 && rnd() < (hull < 0.5 ? 0.012 : hull < 0.75 ? 6e-3 : 3e-3)) flick = 3;
@@ -7222,6 +7577,13 @@ var CockpitGen = (() => {
           vx.fillRect(X0, 0, VW, H);
         }
       }
+      if (waves.length) {
+        for (const q of waves) {
+          const u = ++q.t / WAVE_FRAMES;
+          for (const [s, c] of [[1, "#b48bff"], [0.985, "#b48bff"], [0.86, "#5a3aa8"], [0.55, "#b48bff"]]) hoop(q.x, q.y, (1 - (1 - u) ** 2) * 230 * s, u, c);
+        }
+        waves = waves.filter((q) => q.t < WAVE_FRAMES);
+      }
       if (HB.count || HB.smoke) HB.draw(vx, "in");
       drawFlash();
       XT.drawTop(S);
@@ -7248,7 +7610,7 @@ var CockpitGen = (() => {
         kindOf[j] = SOLID[j] === 2 && dim || glass && (clear || !open[pane[j]]) ? 0 : col && (KB.view ? col[j] >= 0 : bx >= 0 && bx < W && col[yOf(j) * W + bx] >= 0) ? 1 : 2;
       }
     }
-    function lighting(dark2) {
+    function lighting(dark3) {
       warmL.fill(0);
       coolL.fill(0);
       for (const f of S.fires) {
@@ -7260,10 +7622,10 @@ var CockpitGen = (() => {
       for (const a of S.arcs) addLight(coolL, a.x, a.y - 8, 60, 1);
       for (const r of S.rings) addLight(warmL, r.x, r.y, r.big ? 110 : 30, (r.big ? 1.4 : 0.6) * (1 - r.t / 6));
       for (const m of S.marks) if (m.glow && frame - m.t0 < GLOW_FRAMES) addLight(warmL, m.x, m.y, 26, 0.6 * (1 - (frame - m.t0) / GLOW_FRAMES));
-      kitLights(1 - dark2);
+      kitLights(1 - dark3);
       XT.lights(addLight, warmL, coolL);
       if (!PF.lighting) return;
-      const shadeA = Math.round(110 * dark2), lit = 0.2 + 0.45 * dark2, dim = dark2 < 0.5;
+      const shadeA = Math.round(110 * dark3), lit = 0.2 + 0.45 * dark3, dim = dark3 < 0.5;
       for (let q = 1; q <= 4; q++) litA[q] = Math.round(255 * Math.min(0.85, q / 4 * lit));
       const key = (dim ? "d" : "l") + (S.blown.size ? [...S.blown].join() : ""), lits = litA[1] | litA[2] << 8 | litA[3] << 16 | litA[4] << 24;
       let all = !PF.cache || shadeA !== lightShade || lits !== lightLit;
@@ -7391,8 +7753,17 @@ var CockpitGen = (() => {
       vx.drawImage(flashC, X0, 0);
       fl.t++;
     }
+    function hoop(x, y, R2, u, c) {
+      const n = Math.ceil(R2 * 4.5);
+      vx.fillStyle = c;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * 6.2832, X = Math.round(x + Math.cos(a) * R2), Y = Math.round(y + Math.sin(a) * R2 * 0.8);
+        if ((BAYER[Y & 3][X & 3] + 0.5) / 16 < 1.15 - u && X >= X0 && X < X1 && Y >= 0 && Y < H) vx.fillRect(X, Y, 1, 1);
+      }
+    }
     function glowMark(m) {
       const t = (frame - m.t0) / GLOW_FRAMES;
+      if (ARMS.glow(m, t, frame, frame - m.t0, m.onFrame ? sizeAt(m.x, m.y) : DZ[0])) return;
       for (const [x, y, d] of m.glow) if (d < 0.7 - t * 0.6) px(x, y, d < 0.25 - t * 0.2 ? "#fff3c0" : t < 0.5 ? "#ff8a2a" : "#b8361a");
     }
     let AN = null;
@@ -7637,9 +8008,10 @@ var CockpitGen = (() => {
       }
       for (const [m, lvl] of Object.entries(levels)) for (const i of INST) if (i.mod === m) setLevel(i, lvl);
     }
+    const makeKit = (k = ck) => wrapped ? kit.buildWrap(k, FITTED, glassAt, dashFor(wrapped, VW), VW, OX) : kit.build(k, FITTED, glassAt, SHIP_DATA[k]);
     function buildKit(k) {
       SOLID.fill(0);
-      KB = wrapped ? kit.buildWrap(k, FITTED, glassAt, dashFor(wrapped, VW), VW, OX) : kit.build(k, FITTED, glassAt, SHIP_DATA[k]);
+      KB = makeKit(k);
       if (KB.view) for (let j = 0; j < VW * H; j++) SOLID[j] = KB.sol[j] & 7;
       else for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) {
         const s2 = KB.sol[j] & 7;
@@ -7667,6 +8039,19 @@ var CockpitGen = (() => {
       visorR: 0
     };
     const CA = { ...CT }, CT_BASE = { ...CT };
+    let ARMED = null;
+    function setArms(list) {
+      const word = (v) => {
+        if (v == null) return null;
+        const t = own3(SYSTEMS2, String(v).toLowerCase()) ? SYSTEMS2[String(v).toLowerCase()].label : String(v).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+        return t || null;
+      };
+      const named = Array.isArray(list) ? [0, 1, 2].map((i) => word(list[i])) : null;
+      ARMED = named && named.some(Boolean) ? named : null;
+      if (!kit.setArms(ARMED) || !KB) return;
+      const { on, off, col } = kit.repaint(makeKit);
+      KB = { ...KB, on, off, col };
+    }
     const WIPE = { t: 0, th: 0, lamps: false };
     function wipeScuffs() {
       const g = SHIP_DATA[ck].live && SHIP_DATA[ck].live.wipers;
@@ -7708,7 +8093,7 @@ var CockpitGen = (() => {
       vx.drawImage(beams, 0, 0);
     }
     const toward = (a, b, sp) => Math.abs(b - a) <= sp ? b : a + Math.sign(b - a) * sp;
-    let BOOT = null, SHUT = null, wasOn = true, QUICK = false;
+    let BOOT = null, SHUT = null, wasOn = true, QUICK = false, QUICK2 = false;
     function stepControls() {
       for (const k of ["masterGuard", "armGuard"]) CA[k] = toward(CA[k], CT[k], 1 / 6);
       for (const k of ["master", "arm", "pause", "refit", "repair", "wipe", "lamp"]) CA[k] = toward(CA[k], CT[k], 1 / 3);
@@ -7734,8 +8119,9 @@ var CockpitGen = (() => {
       if (Math.abs(CT.stick - CA.stick) < 0.01) CA.stick = CT.stick;
       const on = online();
       if (on && !wasOn) {
-        BOOT = { t: 0, len: QUICK ? 60 : 180 };
+        BOOT = { t: 0, len: QUICK || QUICK2 ? 60 : 180 };
         SHUT = null;
+        QUICK2 = false;
       }
       if (!on && wasOn) {
         SHUT = { t: 0, len: 24 };
@@ -7775,6 +8161,9 @@ var CockpitGen = (() => {
       get pw() {
         return online() || !!SHUT;
       },
+      get arms() {
+        return ARMED;
+      },
       get R() {
         return R;
       },
@@ -7804,7 +8193,7 @@ var CockpitGen = (() => {
       get wipe() {
         return WIPE.t < 1 ? WIPE.t : 2 - WIPE.t;
       },
-      info: (id) => ({ ...screenInfo(), phosphor: kit.style.PHc, style: kit.style.name, id, range: CT.range, selector: CT.selector, booting: !!BOOT }),
+      info: (id) => ({ ...screenInfo(), phosphor: kit.style.PHc, style: kit.style.name, id, range: CT.range, selector: CT.selector, booting: !!BOOT, ...ARMED && { arms: ["GUN", "BEAM", "MSL"].map((d, i) => ARMED[i] || d) } }),
       value: (key) => key === "core" ? energy() : key === "fuel" ? clamp01(R.fuel ?? 0.7) : key === "rpm" ? R.engine ?? clamp01(0.08 + CA.throttle * 0.29 + 0.02 * Math.sin(frame * 0.05)) : key === "cooling" ? modValue.cooling() : 0,
       lamp(key) {
         if (key === "core") return 1;
@@ -7838,7 +8227,7 @@ var CockpitGen = (() => {
       fxSeen.length = INST.length;
       fxCon = S.conFx;
       fxConN = S.conFx.length;
-      const dots = (list) => {
+      const dots2 = (list) => {
         for (const d of list) {
           fxX.fillStyle = d[2];
           fxX.fillRect(Math.round(d[0]) - FX0, Math.round(d[1]), 1, 1);
@@ -7848,9 +8237,9 @@ var CockpitGen = (() => {
       for (let k = 0; k < INST.length; k++) {
         const fx = INST[k].dmg && INST[k].fx || null;
         fxSeen[k] = fx;
-        if (fx) dots(fx);
+        if (fx) dots2(fx);
       }
-      dots(S.conFx);
+      dots2(S.conFx);
       return fxInk;
     }
     function drawKit() {
@@ -7908,6 +8297,12 @@ var CockpitGen = (() => {
     }
     function reset() {
       S = { fireSeq: 0, hull: 1, marks: [], hits: {}, crazed: /* @__PURE__ */ new Set(), cracked: /* @__PURE__ */ new Set(), blown: /* @__PURE__ */ new Set(), failing: [], drips: [], fires: [], damaged: {}, smoke: 0, rings: [], arcs: [], shake: 0, vent: null, drops: [], air: 1, kick: null, flash: null, conFx: [] };
+      if (dark2) {
+        wasOn = ext.power;
+        onA = +wasOn;
+      }
+      zap = dark2 = 0;
+      waves = [];
       KEEP.clear();
       P.length = 0;
       for (const l of Object.values(L)) {
@@ -8199,6 +8594,8 @@ var CockpitGen = (() => {
       for (const [k, v] of Object.entries(d.inst)) KEEP.set(k, { ...v, fx: null });
       INST = buildKit(ck);
       applyKeep(false);
+      zap = dark2 = 0;
+      waves = [];
       ext.energy = d.energy;
       ext.power = d.power;
       frame = d.frame;
@@ -8292,8 +8689,8 @@ var CockpitGen = (() => {
       const h = HIT_BLAST[type];
       if (!h) return;
       const dir = typeof angle === "number" ? angle + Math.PI : void 0;
-      if (consoleAt(x, y) || frameAt(x, y)) heavyBlast(h.recipe, x, y, h.R, "fuel", "in", dir);
-      else heavyBlast(h.out[0], x, y, h.out[1], type === "collision" ? "electric" : "fuel", "out", dir);
+      if (consoleAt(x, y) || frameAt(x, y)) heavyBlast(h.recipe, x, y, h.R, h.flav || "fuel", "in", dir);
+      else heavyBlast(h.out[0], x, y, h.out[1], h.flav || (type === "collision" ? "electric" : "fuel"), "out", dir);
     }
     if (o.modules) {
       FITTED = /* @__PURE__ */ new Set();
@@ -8541,6 +8938,13 @@ var CockpitGen = (() => {
        *  The view stays black until reset(). Returns the kind. */
       annihilate(o2) {
         HB.clear();
+        if (dark2) {
+          dark2 = 0;
+          wasOn = online();
+          onA = 1;
+        }
+        zap = 0;
+        waves = [];
         return AN.start(typeof o2 === "string" ? { kind: o2 } : o2 || {});
       },
       /** A blast from the explosion kit, for the game: recipe (RECIPE_NAMES), at view (x, y); o: { R (8 to 64), flav (FLAVOURS), outside (true: just outside the glass, behind the frame), dir (radians), delay (frames) }. Not during a death. Returns false when it was not made. */
@@ -8580,6 +8984,11 @@ var CockpitGen = (() => {
         for (const [k, v] of Object.entries(r)) {
           if (typeof v === "number" && !Number.isFinite(v)) delete r[k];
           else if (Array.isArray(v)) r[k] = v.map((q) => typeof q === "number" && !Number.isFinite(q) ? 0 : q);
+        }
+        if ("arms" in r) {
+          const a = r.arms;
+          delete r.arms;
+          setArms(a);
         }
         R = { ...R, ...r };
         if (r.caution) R.caution = { ...c, ...r.caution };

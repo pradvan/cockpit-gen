@@ -4,7 +4,7 @@ export { addShip, FLEET_IDS } from "./fleet.js";
 export { COCKPIT_SIZES, cockpitSize, damageScale } from "./sizes.js";
 export { viewWidth, MAX_W } from "./util.js";
 export { createPopout } from "./popout.js";
-export { MODULES, MODULE_LABELS, CONDITIONS, SHIPS, WEAPONS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, KIT, CAUTIONS, FLEET, DASH } from "./data.js";
+export { MODULES, MODULE_LABELS, CONDITIONS, SHIPS, WEAPONS, SYSTEMS, MARK_VARIANTS, FLUID_VARIANTS, FUELS, MODULE_FUEL, KIT, CAUTIONS, FLEET, DASH } from "./data.js";
 export { ANNIHILATIONS } from "./annihilate.js";
 export { createBlasts, FLAVOURS, RECIPE_NAMES, RADII } from "./blast.js";
 // The shared list this kit is held to (factions, cockpit ships, ship types, rooms, places), as every kit of the family exports it.

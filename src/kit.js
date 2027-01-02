@@ -79,6 +79,10 @@ function styleOf(k) {
 export function createKit(env, labels = {}, opts = {}) {
   let st = styleOf("cockpit1");
   const L = (k, d) => (labels[k] ? String(labels[k]).toUpperCase().slice(0, 6) : d); // a game may rename the printed labels
+  let arms = null; // what the weapons panel's first three places are called, where a game said so
+  const armNames = () => ["GUN", "BEAM", "MSL", "ALL"].map((d, i) => (arms && arms[i]) || d);
+  /** Name the three places of the weapons panel ([a, b, c], null for its own word). True when that changed anything: then the kit is to be painted again. */
+  function setArms(list) { const was = armNames().join(); arms = list && list.some(Boolean) ? list.slice(0, 3) : null; return armNames().join() !== was; }
   const sprite = (w, h, fn, only) => { const P = painter(w, h, null); fn(P); return toCanvases(env, P, only); };
 
   // ---------- recipe pieces ----------
@@ -592,15 +596,15 @@ export function createKit(env, labels = {}, opts = {}) {
     lampSocket(P, x + 7, y + 24, "r");
     const kx = v ? x + 22 : x + 23, ky = y + 20, lx = v ? x + 30 : x + 31;
     ring(P, kx, ky, 4, 7.5, st.bez, { shadow: 1 });
-    const names = ["GUN", "BEAM", "MSL", "ALL"], ang = [];
+    const names = armNames(), ang = [];
     names.forEach((t, i) => { const ly = y + 5 + i * 8; label(P, t, lx, ly); ang.push(Math.atan2(ly + 2 - ky, lx - 1 - kx) * 180 / Math.PI); });
     const gl = v ? [x + 6, y + 38, 36, 22] : [x + 50, y + 6, 36, 22];
     const sd = sdBox(gl[0], gl[1], gl[2], gl[3], 2);
     well(P, sd, gl[0], gl[1], gl[2], gl[3], R, deadGlass(...gl));
     glare(P, gl[0], gl[1], gl[2], gl[3], (a, b) => sd(a + 0.5, b + 0.5) <= 0);
     const lamps = [0, 1, 2].map((i) => [gl[0] + 3 + i * 12, v ? y + 64 : y + 32, ["gun", "beam", "msl"][i]]);
-    for (const [ax, ay, t] of lamps) { lampSocket(P, ax, ay, "g"); label(P, t[0].toUpperCase(), ax + 6, ay - 1); }
-    bolt(P, x + w - 5, y + 4); if (!v) bolt(P, x + 45, y + h - 5);
+    for (const [i, [ax, ay]] of lamps.entries()) { lampSocket(P, ax, ay, "g"); label(P, names[i][0], ax + 6, ay - 1); }
+    if (names[0].length < 4) bolt(P, x + w - 5, y + 4); if (!v) bolt(P, x + 45, y + h - 5); // a long first word runs to where the bolt is
     o.ctl.push({ id: "armGuard", kind: "guard", x: gx, y: gy, w: 12, h: 6 }, { id: "arm", kind: "toggle", x: gx, y: gy + 6, w: 12, h: 9 },
       { id: "selector", kind: "knob", n: 4, x: kx - 7, y: y + 3, w: lx + 16 - (kx - 7), h: 31 });
     o.parts.push({ k: "toggle", key: "arm", x: nx, y: ny, spr: "tog" }, { k: "guard", key: "armGuard", x: gx, y: gy, spr: "guardArm" },
@@ -787,7 +791,7 @@ export function createKit(env, labels = {}, opts = {}) {
   }
   function weaponsPic(sc, C) {
     const x2 = sc.ctx, w = sc.w, h = sc.h, P = C.PHc; x2.fillStyle = P[0]; x2.fillRect(0, 0, w, h);
-    const sel = ["GUN", "BEAM", "MSL", "ALL"][Math.round(C.A.selector) & 3], armed = C.A.arm > 0.5;
+    const sel = armNames()[Math.round(C.A.selector) & 3], armed = C.A.arm > 0.5;
     txt(x2, sel, 2, 2, P[4]); txt(x2, armed ? "ARM" : "SAFE", w - (armed ? 13 : 17), 2, armed ? "#ff5a48" : P[2]);
     const v = C.R.weapon ?? ((C.f % 240) / 240); for (let b = 0; b < 8; b++) { x2.fillStyle = b / 8 < v ? P[3] : P[1]; x2.fillRect(2 + b * 4, 10, 3, 5); }
     txt(x2, "RDY", 2, 16, v > 0.95 ? P[4] : P[1]);
@@ -993,5 +997,7 @@ export function createKit(env, labels = {}, opts = {}) {
     for (const [lx, ly, c] of p.lamps) { const v = gate(C, p, c === "g" ? 1 : (s === 1 ? 1 : 0)); if (v) vx.drawImage(litLamp(c), lx, ly); }
   }
 
-  return { build, buildWrap, draw, drawTop, drawOut, get built() { return built; }, get style() { return st; } };
+  /** Paint the housings again (make builds them) and keep every moving part and screen of the kit that is up. */
+  function repaint(make) { const was = built, kb = make(); if (was) built = { ...was, P: built.P, pics: built.pics }; return kb; }
+  return { build, buildWrap, draw, drawTop, drawOut, setArms, repaint, get built() { return built; }, get style() { return st; } };
 }
