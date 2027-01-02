@@ -3,6 +3,11 @@
 What changed in cockpit-gen, newest first. A game takes a copy of `bundle/` (never a dependency): read the entry for
 the version you copy before you swap it in.
 
+## 0.8.3 (2027-01-01)
+
+- The explosions (`src/blast.js`) now come from the effects kit all my games share, so one improvement reaches every game. Every
+  picture, event and call is as it was.
+
 ## 0.8.2 (2026-12-29)
 
 - How far a crack has run is worked out with `Math.pow` and not with `**`, so a host that puts its own maths in place (to play

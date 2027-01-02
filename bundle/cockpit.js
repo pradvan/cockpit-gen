@@ -32,7 +32,7 @@ var CockpitGen = (() => {
     DASH: () => DASH,
     FACTIONS: () => FACTIONS,
     FACTION_ALIAS: () => FACTION_ALIAS,
-    FLAVOURS: () => FLAVOURS,
+    FLAVOURS: () => FLAVOURS2,
     FLEET: () => FLEET,
     FLEET_IDS: () => FLEET_IDS,
     FLUID_VARIANTS: () => FLUID_VARIANTS,
@@ -243,8 +243,8 @@ var CockpitGen = (() => {
   function cabinPaint(type, side) {
     const id = paintId(type, side);
     if (!id) return null;
-    const rgb2 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-    const mix = (a, b, t) => "#" + rgb2(a).map((v, i) => Math.round(v + (rgb2(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+    const rgb3 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const mix = (a, b, t) => "#" + rgb3(a).map((v, i) => Math.round(v + (rgb3(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
     const p = SHIP_PAINT[id], tint = TYPE_COCKPITS[type].tint, walls = SHIP_PAINT[LIVERIES[id] ? LIVERIES[id].base : id].plating;
     const d = walls.map((c) => tint ? mix(c, mix(tint[0], "#000000", 0.6), tint[1] * 0.4) : c);
     return {
@@ -1166,14 +1166,14 @@ var CockpitGen = (() => {
   for (let i = 0; i < GLYPHS.length; i += 16) FONT[GLYPHS[i]] = GLYPHS.slice(i + 1, i + 16);
   var skew = null;
   var textWidth = (s) => s.length ? s.length * 4 - 1 : 0;
-  function glyphs(s, x, y, put, sc = 1) {
+  function glyphs(s, x, y, put2, sc = 1) {
     for (let k = 0; k < s.length; k++) {
       const g = FONT[s[k].toUpperCase()];
       if (!g) continue;
       const x0 = x + k * 4 * sc, down = skew ? skew(x0) : 0;
       for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (g[j * 3 + i] === "1") for (let b = 0; b < sc; b++) for (let a = 0; a < sc; a++) {
         const X = x0 + i * sc + a;
-        put(X, y + j * sc + b + (skew ? down - skew(X) : 0));
+        put2(X, y + j * sc + b + (skew ? down - skew(X) : 0));
       }
     }
   }
@@ -1299,21 +1299,21 @@ var CockpitGen = (() => {
       }
     }
     function well(P, sd, x0, y0, w, h, R, glass, o = {}) {
-      const ring2 = o.ring ?? 3;
-      for (let y = y0 - ring2; y < y0 + h + ring2; y++) for (let x = x0 - ring2; x < x0 + w + ring2; x++) {
+      const ring3 = o.ring ?? 3;
+      for (let y = y0 - ring3; y < y0 + h + ring3; y++) for (let x = x0 - ring3; x < x0 + w + ring3; x++) {
         const cx = x + 0.5, cy = y + 0.5, s = sd(cx, cy);
         if (s <= 0) {
           P.set(x, y, glass(x, y, -s), 2);
           continue;
         }
         if (s < 1) P.set(x, y, R[0]);
-        else if (s < ring2) {
+        else if (s < ring3) {
           const g = grad(sd, cx, cy), k = step3(-(g[0] * LV[0] + g[1] * LV[1]));
           P.set(x, y, [R[1], R[3], R[5]][k], 1, k);
         }
       }
     }
-    function ring(P, cx, cy, r0, r1, R, o = {}) {
+    function ring2(P, cx, cy, r0, r1, R, o = {}) {
       const sh = o.shadow ?? 2;
       for (let y = Math.floor(cy - r1 - 1); y <= cy + r1 + sh + 1; y++) for (let x = Math.floor(cx - r1 - 1); x <= cx + r1 + sh + 1; x++) {
         const px = x + 0.5 - cx, py = y + 0.5 - cy, d = Math.hypot(px, py);
@@ -1734,12 +1734,12 @@ var CockpitGen = (() => {
     B.radar = (P, s, o) => {
       const R = st.body, { x, y, w, h } = s, r = (Math.min(w, h) >> 1) - 8, cx = x + (w >> 1), cy = y + (h >> 1);
       if (s.look === "port") {
-        ring(P, cx, cy, r, r + 7.5, st.FR);
+        ring2(P, cx, cy, r, r + 7.5, st.FR);
         for (let q = 0; q < 8; q++) bolt(P, Math.round(cx + Math.cos(q * Math.PI / 4 + 0.39) * (r + 4)), Math.round(cy + Math.sin(q * Math.PI / 4 + 0.39) * (r + 4)));
       } else {
         slab2(P, x, y, w, h, R, { r: 7 });
         for (const [bx, by] of [[x + 5, y + 5], [x + w - 6, y + 5], [x + 5, y + h - 6], [x + w - 6, y + h - 6]]) bolt(P, bx, by);
-        ring(P, cx, cy, r, r + 5.5, st.bez);
+        ring2(P, cx, cy, r, r + 5.5, st.bez);
       }
       const sd = sdCircle(cx, cy, r);
       for (let j = -r; j < r; j++) for (let i = -r; i < r; i++) {
@@ -1765,7 +1765,7 @@ var CockpitGen = (() => {
       slab2(P, x, y, w, h, R, { r: 3 });
       labelC(P, L("long", "LONG"), kx, y + 3);
       labelC(P, L("short", "SHORT"), kx, y + 27);
-      ring(P, kx, ky, 4, 7.5, st.bez, { shadow: 1 });
+      ring2(P, kx, ky, 4, 7.5, st.bez, { shadow: 1 });
       P.set(kx, ky - 9, st.paintC);
       P.set(kx, ky + 8, st.paintC);
       o.ctl.push({ id: "range", kind: "knob", n: 2, x: x + 2, y: y + 2, w: w - 4, h: h - 4 });
@@ -1823,7 +1823,7 @@ var CockpitGen = (() => {
         P.set(cx + Math.cos(a) * (r - 1.2), cy + Math.sin(a) * (r - 1.2), c, 2);
         if (k % 4 === 0) P.set(cx + Math.cos(a) * (r - 2.4), cy + Math.sin(a) * (r - 2.4), c, 2);
       }
-      ring(P, cx, cy, r + 0.3, r + 2.6, st.bez, { shadow: 1 });
+      ring2(P, cx, cy, r + 0.3, r + 2.6, st.bez, { shadow: 1 });
       return { cx, cy, r };
     }
     B.power = (P, s, o) => {
@@ -1849,7 +1849,7 @@ var CockpitGen = (() => {
     B.nav = (P, s, o) => {
       const R = st.body, { x, y, w, h } = s, v = s.v, br = v ? 9 : 10, bx = v ? x + 15 : x + 14, by = v ? y + 14 : y + 14;
       slab2(P, x, y, w, h, R, { r: 3 });
-      ring(P, bx, by, br, br + 2.6, st.bez, { shadow: 1 });
+      ring2(P, bx, by, br, br + 2.6, st.bez, { shadow: 1 });
       for (let j = -br; j < br; j++) for (let i = -br; i < br; i++) if (Math.hypot(i + 0.5, j + 0.5) <= br) P.set(bx + i, by + j, 658448, 2);
       const tp = v ? [x + 5, y + 28, 20, 6] : [x + 28, y + 6, w - 32, 7];
       const tsd = sdBox(tp[0], tp[1], tp[2], tp[3], 1);
@@ -1895,7 +1895,7 @@ var CockpitGen = (() => {
     B.comms = (P, s, o) => {
       const R = st.body, K = st.knobR, { x, y, w, h } = s, cx = x + 13, cy = y + 15;
       slab2(P, x, y, w, h, R, { r: 3 });
-      ring(P, cx, cy, 7, 9.5, st.bez, { shadow: 1 });
+      ring2(P, cx, cy, 7, 9.5, st.bez, { shadow: 1 });
       for (let j = -7; j < 7; j++) for (let i = -7; i < 7; i++) if (Math.hypot(i + 0.5, j + 0.5) <= 7) P.set(cx + i, cy + j, i + j & 1 || j % 2 ? 526603 : R[2], 2);
       const hx = x + 27, hy = y + 5;
       for (let j = 0; j < 9; j++) for (let i = 0; i < 23; i++) {
@@ -1944,7 +1944,7 @@ var CockpitGen = (() => {
           const a = ang[q] * Math.PI / 180;
           glyphs(t, Math.round(cx + Math.cos(a) * 10 - 1.5), Math.round(cy + Math.sin(a) * 10 - 2.5), (a2, b2) => P.set(a2, b2, ink, 2));
         });
-        ring(P, cx, cy, 17.3, 20, st.bez, { shadow: 1 });
+        ring2(P, cx, cy, 17.3, 20, st.bez, { shadow: 1 });
         const d2 = dial(P, cx, y + h - 11, 6, -200, 20), notchY2 = ang.map((q) => Math.round(cy + Math.sin(q * Math.PI / 180) * 12));
         if (board) {
           const bx = x + 45, by = y + 5, bh = h - 20, sdb = sdBox(bx, by, 13, bh, 1);
@@ -1998,7 +1998,7 @@ var CockpitGen = (() => {
       for (let j = -1; j <= 1; j++) for (let k = -2; k <= 2; k++) P.set(nx + k, ny + j, j < 0 ? st.S[5] : j > 0 ? st.S[1] : st.S[3]);
       lampSocket(P, x + 7, y + 24, "r");
       const kx = v ? x + 22 : x + 23, ky = y + 20, lx = v ? x + 30 : x + 31;
-      ring(P, kx, ky, 4, 7.5, st.bez, { shadow: 1 });
+      ring2(P, kx, ky, 4, 7.5, st.bez, { shadow: 1 });
       const names = ["GUN", "BEAM", "MSL", "ALL"], ang = [];
       names.forEach((t, i) => {
         const ly = y + 5 + i * 8;
@@ -2299,7 +2299,7 @@ var CockpitGen = (() => {
           if (x >= 0 && y >= 0 && x < w && y < h) pers[y * w + x] = 4;
         }
       }
-      const put = (x, y, c) => {
+      const put2 = (x, y, c) => {
         x = Math.round(x);
         y = Math.round(y);
         if (x < 0 || y < 0 || x >= w || y >= h) return;
@@ -2311,13 +2311,13 @@ var CockpitGen = (() => {
       };
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const p = pers[y * w + x];
-        put(x, y, PH[p]);
+        put2(x, y, PH[p]);
       }
       const rings = longR ? [0.33, 0.66, 0.98] : [0.5, 0.98];
-      for (const q of rings) for (let t = 0; t < 6.28; t += 0.9 / (R * q)) put(cx - 0.5 + Math.cos(t) * R * q, cy - 0.5 + Math.sin(t) * R * q, PH[1]);
+      for (const q of rings) for (let t = 0; t < 6.28; t += 0.9 / (R * q)) put2(cx - 0.5 + Math.cos(t) * R * q, cy - 0.5 + Math.sin(t) * R * q, PH[1]);
       for (let s = -R; s <= R; s += 2) {
-        put(cx - 0.5 + s, cy - 0.5, PH[1]);
-        put(cx - 0.5, cy - 0.5 + s, PH[1]);
+        put2(cx - 0.5 + s, cy - 0.5, PH[1]);
+        put2(cx - 0.5, cy - 0.5 + s, PH[1]);
       }
       for (const b of sc.blips) {
         const a = b.a + f * 15e-4 * (b.foe ? 3 : 1), dist = b.d * (longR ? 0.5 : 1) * R, x = cx - 0.5 + Math.cos(a) * dist, y = cy - 0.5 + Math.sin(a) * dist;
@@ -2326,16 +2326,16 @@ var CockpitGen = (() => {
         else if (b.v) b.v--;
         if (b.v) {
           const c = b.foe ? b.v > 30 ? 16734792 : 10103326 : b.v > 30 ? PH[4] : PH[3];
-          put(x, y, c);
-          put(x + 1, y, c);
-          put(x, y + 1, c);
-          put(x + 1, y + 1, c);
+          put2(x, y, c);
+          put2(x + 1, y, c);
+          put2(x, y + 1, c);
+          put2(x + 1, y + 1, c);
         }
       }
-      put(cx - 1, cy - 2, PH[4]);
-      put(cx - 2, cy, PH[4]);
-      put(cx, cy, PH[4]);
-      put(cx - 1, cy - 1, PH[4]);
+      put2(cx - 1, cy - 2, PH[4]);
+      put2(cx - 2, cy, PH[4]);
+      put2(cx, cy, PH[4]);
+      put2(cx - 1, cy - 1, PH[4]);
       sc.ctx.putImageData(sc.img, 0, 0);
     }
     const words = /* @__PURE__ */ new Map();
@@ -3306,456 +3306,539 @@ var CockpitGen = (() => {
   }
 
   // src/blast.js
+  var BAYER2 = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5]
+  ];
   var FLAVOURS = {
-    fuel: { pal: [[255, 255, 238], [255, 238, 160], [255, 196, 74], [244, 134, 38], [204, 74, 28], [138, 40, 24]], smoke: [[46, 42, 44], [26, 24, 26], [12, 11, 12]] },
-    oil: { pal: [[255, 232, 170], [252, 184, 70], [232, 112, 26], [196, 62, 14], [140, 32, 10], [84, 18, 8]], smoke: [[34, 28, 26], [18, 14, 13], [7, 5, 5]] },
-    reactor: { pal: [[255, 255, 255], [224, 250, 255], [150, 222, 255], [86, 156, 255], [240, 150, 70], [170, 72, 36]], smoke: [[238, 242, 248], [198, 206, 216], [150, 158, 172]] },
-    electric: { pal: [[255, 255, 255], [226, 238, 255], [164, 198, 255], [108, 138, 250], [68, 86, 208], [38, 46, 140]], smoke: [[152, 154, 162], [112, 114, 124], [76, 78, 88]] },
-    chemical: { pal: [[255, 255, 228], [238, 250, 146], [186, 218, 66], [126, 176, 38], [78, 126, 30], [42, 78, 22]], smoke: [[112, 126, 102], [80, 92, 74], [50, 60, 46]] }
+    fuel: {
+      pal: [16777198, 16772768, 16761930, 16025126, 13388316, 9054232],
+      smoke: [3025452, 1710106, 789260]
+    },
+    oil: {
+      pal: [16771242, 16562246, 15233050, 12860942, 9183242, 5509640],
+      smoke: [2235418, 1183245, 460037]
+    },
+    reactor: {
+      pal: [16777215, 14744319, 9887487, 5676287, 15767110, 11159588],
+      smoke: [15659768, 13029080, 9871020]
+    },
+    electric: {
+      pal: [16777215, 14872319, 10798847, 7113466, 4478672, 2502284],
+      smoke: [10001058, 7369340, 5000792]
+    },
+    chemical: {
+      pal: [16777188, 15661714, 12245570, 8302630, 5144094, 2772502],
+      smoke: [7372390, 5266506, 3292206]
+    }
   };
+  var FLAVOUR_NAMES = Object.keys(FLAVOURS);
+  var FLASH = 16776428;
+  function bayerAt(x, y) {
+    return (BAYER2[y & 3][x & 3] + 0.5) / 16;
+  }
+  var nextSprite = 1;
+  function newSprite(w, h) {
+    return { w, h, data: new Uint8ClampedArray(w * h * 4), id: nextSprite++ };
+  }
+  function put(s, x, y, c) {
+    let o = (y * s.w + x) * 4;
+    s.data[o] = c >> 16 & 255, s.data[o + 1] = c >> 8 & 255, s.data[o + 2] = c & 255, s.data[o + 3] = 255;
+  }
+  function mulberry2(a) {
+    return () => {
+      a |= 0, a = a + 1831565813 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      return t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t, ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var hyp2 = (x, y) => Math.sqrt(x * x + y * y);
+  var PLAIN = /* @__PURE__ */ new Map();
+  function plainPuff(flav, r, density) {
+    let k = flav + ":" + r + ":" + density, s = PLAIN.get(k);
+    if (s) return s;
+    s = newSprite(2 * r + 1, 2 * r + 1);
+    let [lit, body, shadow] = FLAVOURS[flav].smoke;
+    for (let j = 0; j < s.h; j++)
+      for (let i = 0; i < s.w; i++) {
+        let dx = i - r, dy = j - r, e = hyp2(dx, dy) / (r + 0.5);
+        e > 1 || BAYER2[j & 3][i & 3] >= density * 4 - (e > 0.7 ? 3 : 0) || put(s, i, j, dx + dy < -r * 0.5 ? lit : dx + dy > r * 0.6 ? shadow : body);
+      }
+    return PLAIN.set(k, s), s;
+  }
   var RADII = [8, 12, 16, 24, 32, 48, 64];
-  var snapR = (r) => RADII.reduce((b, v) => Math.abs(v - r) < Math.abs(b - r) ? v : b, RADII[0]);
-  var RECIPE_NAMES = ["pop", "burst", "fuel", "string", "reactor", "crackle", "rupture"];
+  function snapR(r) {
+    return RADII.reduce((b, v) => Math.abs(v - r) < Math.abs(b - r) ? v : b, RADII[0]);
+  }
   var variants = (R) => R >= 48 ? 2 : 3;
-  var shapeOf = (R, v) => (R >= 48 ? ["billow", "lopsided"] : R >= 24 ? ["round", "lopsided", "billow"] : ["burst", "round", "lopsided"])[v];
   var framesOf = (R) => R >= 48 ? 16 : R >= 24 ? 14 : 10;
-  var dz3 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
-  var css2 = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
-  function painter2(K, flav, R, v, f) {
-    const F = FLAVOURS[flav], shape = shapeOf(R, v), N = framesOf(R), seed = R * 7919 + v * 104729 + flav.length * 31 + flav.charCodeAt(0) * 977 | 0;
-    const r = mulberry(seed), n = shape === "billow" ? 48 : shape === "burst" ? 14 : 24;
-    const rag = Array.from({ length: n }, (_, k) => shape === "burst" ? k % 2 ? 0.42 + r() * 0.2 : 0.86 + r() * 0.14 : 0.72 + r() * 0.28);
-    const lumps = shape === "billow" ? Array.from({ length: 9 }, () => [r() * 6.28, 0.3 + r() * 0.45, 0.18 + r() * 0.16]) : [];
-    const th = r() * 6.28, ct = Math.cos(th), st = Math.sin(th), lop = shape === "lopsided";
-    const t = f / (N - 1), rad = R * (0.35 + 0.65 * Math.sqrt(t)) * (lop ? 0.74 : 1), heat = 1 - t;
-    const reach = (rad * (lop ? 1.4 : 1.25)) ** 2, S = 2 * R + 1, nl = lumps.length, lx = new Float64Array(nl), ly = new Float64Array(nl), lw = new Float64Array(nl);
+  var shapeOf = (R, v) => (R >= 48 ? ["billow", "lopsided"] : R >= 24 ? ["round", "lopsided", "billow"] : ["burst", "round", "lopsided"])[v];
+  function fireballPainter(flav, R, v, f) {
+    let F = FLAVOURS[flav], shape = shapeOf(R, v), N = framesOf(R), seed = R * 7919 + v * 104729 + flav.length * 31 + flav.charCodeAt(0) * 977 | 0, r = mulberry2(seed), n = shape === "billow" ? 48 : shape === "burst" ? 14 : 24, rag = Array.from({ length: n }, (_, k) => shape === "burst" ? k % 2 ? 0.42 + r() * 0.2 : 0.86 + r() * 0.14 : 0.72 + r() * 0.28), lumps = shape === "billow" ? Array.from({ length: 9 }, () => [r() * 6.28, 0.3 + r() * 0.45, 0.18 + r() * 0.16]) : [], th = r() * 6.28, ct = Math.cos(th), st = Math.sin(th), lop = shape === "lopsided", t = f / (N - 1), rad = R * (0.35 + 0.65 * Math.sqrt(t)) * (lop ? 0.74 : 1), heat = 1 - t, reach = (rad * (lop ? 1.4 : 1.25)) ** 2, S = 2 * R + 1, nl = lumps.length, lx = new Float64Array(nl), ly = new Float64Array(nl), lw = new Float64Array(nl);
     lumps.forEach(([la, lr, ls], k) => {
-      lx[k] = Math.cos(la) * lr * rad;
-      ly[k] = Math.sin(la) * lr * rad;
-      lw[k] = ls * rad * 1.6;
+      lx[k] = Math.cos(la) * lr * rad, ly[k] = Math.sin(la) * lr * rad, lw[k] = ls * rad * 1.6;
     });
-    const ramp3 = [...F.pal, ...F.smoke], last = ramp3.length - 1, burnt = (t - 0.55) * 1.8;
-    const canvas = K.canvasOf(S, S), cx = canvas.getContext("2d"), im = cx.createImageData(S, S), px = im.data;
-    let y = 0;
-    return { canvas, rows(count) {
-      for (const y1 = Math.min(S, y + count); y < y1; y++) for (let x = 0; x < S; x++) {
-        let dx = x - R, dy = y - R;
-        if (dx * dx + dy * dy > reach) continue;
-        if (lop) {
-          const u = dx * ct + dy * st, w = -dx * st + dy * ct;
-          dx = u / 1.35 + rad * 0.12;
-          dy = w / 0.78;
-        }
-        const a = Math.atan2(dy, dx), k = (a + Math.PI) / 6.2832 * n, k0 = Math.floor(k), uu = k - k0, e0 = rag[k0 % n], e1 = rag[(k0 + 1) % n];
-        let d = hyp(dx, dy) / (rad * (e0 + (e1 - e0) * uu));
-        for (let q = 0; q < nl; q++) {
-          const ld = hyp(dx - lx[q], dy - ly[q]) / lw[q];
-          d = Math.min(d, 0.55 + ld * 0.5);
-        }
-        if (d > 1) continue;
-        const z = dz3(x, y);
-        if (t > 0.55 && d < burnt && z < 0.9) continue;
-        if (t > 0.6 && z > 1.4 - t) continue;
-        const val = d * 0.7 + (1 - heat) * 0.9 + (z - 0.5) * 0.3, c = ramp3[Math.max(0, Math.min(last, Math.floor(val * ramp3.length * 0.6)))], o = (y * S + x) * 4;
-        px[o] = c[0];
-        px[o + 1] = c[1];
-        px[o + 2] = c[2];
-        px[o + 3] = 255;
-      }
-      if (y >= S && count > 0) cx.putImageData(im, 0, 0);
-      return y >= S;
-    } };
-  }
-  function puffSprite(K, flav, r, lv) {
-    const S = 2 * r + 1, c = K.canvasOf(S, S), x = c.getContext("2d"), im = x.createImageData(S, S), d = im.data, sm = FLAVOURS[flav].smoke;
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const dx = i - r, dy = j - r, e = hyp(dx, dy) / (r + 0.5);
-      if (e > 1) continue;
-      if (BAYER[j & 3][i & 3] >= lv * 4 - (e > 0.7 ? 3 : 0)) continue;
-      const col = dx + dy < -r * 0.5 ? sm[0] : dx + dy > r * 0.6 ? sm[2] : sm[1], o = (j * S + i) * 4;
-      d[o] = col[0];
-      d[o + 1] = col[1];
-      d[o + 2] = col[2];
-      d[o + 3] = 255;
-    }
-    x.putImageData(im, 0, 0);
-    return c;
-  }
-  function flashSprite(K, R, lv) {
-    const S = 2 * R + 1, c = K.canvasOf(S, S), x = c.getContext("2d"), im = x.createImageData(S, S), d = im.data;
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const e = hyp(i - R, j - R) / (R + 0.5);
-      if (e > 1 || BAYER[j & 3][i & 3] >= [16, 9, 4][lv] - (e > 0.6 ? 2 : 0)) continue;
-      const o = (j * S + i) * 4;
-      d[o] = 255;
-      d[o + 1] = 252;
-      d[o + 2] = 236;
-      d[o + 3] = 255;
-    }
-    x.putImageData(im, 0, 0);
-    return c;
-  }
-  var PUFF_R = [2, 3, 4, 6, 8, 11];
-  var CACHE = /* @__PURE__ */ new WeakMap();
-  function createBlasts(K, onBlast) {
-    const C = K.envKey && CACHE.get(K.envKey) || { sets: /* @__PURE__ */ new Map(), puffs: /* @__PURE__ */ new Map(), flashes: /* @__PURE__ */ new Map(), queue: [], job: null };
-    if (K.envKey) CACHE.set(K.envKey, C);
-    let list = [], puffs = [], frame = 0, lastPop = -99, lastRing = -99;
-    const setOf = (flav, R, v) => {
-      const k = flav + ":" + R + ":" + v;
-      let s = C.sets.get(k);
-      if (!s) C.sets.set(k, s = { flav, R, v, N: framesOf(R), frames: [] });
-      return s;
-    };
-    const frameOf = (s, f) => {
-      if (!s.frames[f]) {
-        const p = painter2(K, s.flav, s.R, s.v, f);
-        p.rows(2 * s.R + 1);
-        s.frames[f] = p.canvas;
-      }
-      return s.frames[f];
-    };
-    const puffOf = (flav, si, lv) => {
-      const k = flav + si + ":" + lv;
-      let c = C.puffs.get(k);
-      if (!c) C.puffs.set(k, c = puffSprite(K, flav, PUFF_R[si], lv));
-      return c;
-    };
-    const flashOf = (R, lv) => {
-      const k = R + ":" + lv;
-      let c = C.flashes.get(k);
-      if (!c) C.flashes.set(k, c = flashSprite(K, R, lv));
-      return c;
-    };
-    function want(flav, R) {
-      for (let v = 0; v < variants(R); v++) {
-        const s = setOf(flav, R, v);
-        if (!s.queued) {
-          s.queued = true;
-          C.queue.push(s);
-        }
-      }
-    }
-    function warm(budget) {
-      while (budget > 0) {
-        if (!C.job) {
-          let q = null, f = -1;
-          while (C.queue.length) {
-            q = C.queue[0];
-            f = -1;
-            for (let i = 0; i < q.N; i++) if (!q.frames[i]) {
-              f = i;
-              break;
+    let ramp3 = [...F.pal, ...F.smoke], last = ramp3.length - 1, burnt = (t - 0.55) * 1.8, sprite2 = newSprite(S, S), y = 0;
+    return {
+      sprite: sprite2,
+      rows(count) {
+        for (let y1 = Math.min(S, y + count); y < y1; y++)
+          for (let x = 0; x < S; x++) {
+            let dx = x - R, dy = y - R;
+            if (dx * dx + dy * dy > reach) continue;
+            if (lop) {
+              let u = dx * ct + dy * st, w = -dx * st + dy * ct;
+              dx = u / 1.35 + rad * 0.12, dy = w / 0.78;
             }
-            if (f >= 0) break;
-            C.queue.shift();
-            q = null;
+            let k = (Math.atan2(dy, dx) + Math.PI) / 6.2832 * n, k0 = Math.floor(k), uu = k - k0, e0 = rag[k0 % n], e1 = rag[(k0 + 1) % n], d = hyp2(dx, dy) / (rad * (e0 + (e1 - e0) * uu));
+            for (let q = 0; q < nl; q++) {
+              let ld = hyp2(dx - lx[q], dy - ly[q]) / lw[q];
+              d = Math.min(d, 0.55 + ld * 0.5);
+            }
+            if (d > 1) continue;
+            let z = bayerAt(x, y);
+            if (t > 0.55 && d < burnt && z < 0.9 || t > 0.6 && z > 1.4 - t) continue;
+            let val = d * 0.7 + (1 - heat) * 0.9 + (z - 0.5) * 0.3;
+            put(sprite2, x, y, ramp3[Math.max(0, Math.min(last, Math.floor(val * ramp3.length * 0.6)))]);
           }
-          if (!q) return;
-          C.job = { q, f, p: painter2(K, q.flav, q.R, q.v, f) };
-        }
-        const j = C.job, S = 2 * j.q.R + 1, n = Math.max(1, Math.min(S, Math.ceil(budget / S)));
-        budget -= n * S;
-        if (j.p.rows(n)) {
-          if (!j.q.frames[j.f]) j.q.frames[j.f] = j.p.canvas;
-          C.job = null;
-        }
-      }
-    }
-    function ball(B, R, dx, dy, delay, rate, flav) {
-      const v = B.r() * variants(R) | 0;
-      B.balls.push({ s: setOf(flav || B.flav, R, v), dx: Math.round(dx), dy: Math.round(dy), delay: delay | 0, rate: rate || (R >= 48 ? 3 : 2), fl: B.r() < 0.5, tn: B.r() * 4 | 0, main: !B.balls.length });
-    }
-    function ring(B, kind, delay, sp, life) {
-      const r = B.r();
-      B.rings.push({ kind, delay: delay | 0, sp, life, ratio: kind === "ellipse" ? 0.35 + r * 0.25 : 1, rot: B.r() * 3.14, size: kind === "dust" ? 3 : B.R >= 32 ? 2 : 1 });
-    }
-    function tongues(B, n, delay, len) {
-      for (let k = 0; k < n; k++) {
-        const a = B.dir != null ? B.dir + (B.r() - 0.5) * 1.6 : B.r() * 6.28, v = len * (0.12 + B.r() * 0.1);
-        B.tongues.push({ delay: delay + B.r() * 4 | 0, a, v, x: 0, y: 0, life: 0, max: 14 + (B.r() * 12 | 0), trail: [] });
-      }
-    }
-    function sparks(B, n, sp) {
-      for (let k = 0; k < n; k++) {
-        const a = B.r() * 6.28, v = sp * (0.4 + B.r());
-        B.sparks.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 12 + B.r() * 24 });
-      }
-    }
-    const R_ = (B, f, lo = 8) => snapR(Math.max(lo, B.R * f));
-    const RECIPES = {
-      pop(B) {
-        ball(B, B.R, 0, 0, 0);
-        if (B.r() < 0.5) ball(B, R_(B, 0.6), (B.r() - 0.5) * B.R, (B.r() - 0.5) * B.R, 3 + B.r() * 6);
-        if (B.r() < 0.2) ring(B, "thin", 1, 3 + B.R * 0.1, 10);
-        sparks(B, 6, 2);
-        B.smoke = 1 + (B.r() * 2 | 0);
-        B.flash = B.R >= 16 ? 1 : 0;
-      },
-      burst(B) {
-        ball(B, B.R, 0, 0, 0);
-        const n = 2 + (B.r() * 2 | 0);
-        for (let k = 0; k < n; k++) {
-          const a = B.r() * 6.28, d = B.R * (0.5 + B.r() * 0.7);
-          ball(B, R_(B, 0.4 + B.r() * 0.3), Math.cos(a) * d, Math.sin(a) * d, 3 + B.r() * 18);
-        }
-        tongues(B, B.r() * 4 | 0, 0, B.R * 2);
-        if (B.r() < 0.7) ring(B, "thin", 1, 3 + B.R * 0.12, 14);
-        sparks(B, 12, 2.6);
-        B.smoke = 3 + (B.r() * 3 | 0);
-        B.flash = 2;
-      },
-      fuel(B) {
-        ball(B, B.R, 0, 0, 0, 0, B.r() < 0.5 ? "oil" : "fuel");
-        const n = 3 + (B.r() * 3 | 0);
-        for (let k = 0; k < n; k++) {
-          const a = B.r() * 6.28, d = B.R * (0.4 + B.r() * 0.9);
-          ball(B, R_(B, 0.35 + B.r() * 0.35), Math.cos(a) * d, Math.sin(a) * d, 4 + B.r() * 26, 0, B.r() < 0.4 ? "oil" : "fuel");
-        }
-        tongues(B, 3 + (B.r() * 4 | 0), 0, B.R * 2.2);
-        if (B.r() < 0.5) ring(B, B.r() < 0.5 ? "dust" : "thin", 2, 2 + B.R * 0.08, 24);
-        sparks(B, 16, 3);
-        B.smoke = 6 + (B.r() * 5 | 0);
-        B.flash = 2;
-        B.patch = 30 + (B.r() * 30 | 0);
-      },
-      string(B) {
-        const n = 4 + (B.r() * 5 | 0), a = B.dir != null ? B.dir : B.r() * 6.28, step2 = B.R * 0.8;
-        for (let k = 0; k < n; k++) ball(B, R_(B, k === 0 ? 1 : 0.5 + B.r() * 0.4), Math.cos(a) * step2 * k + (B.r() - 0.5) * 6, Math.sin(a) * step2 * k + (B.r() - 0.5) * 6, k * (3 + B.r() * 3));
-        sparks(B, 10, 2.4);
-        B.smoke = n;
-        B.flash = 1;
-      },
-      reactor(B) {
-        ball(B, B.R, 0, 0, 0, 0, "reactor");
-        for (let k = 0; k < 2; k++) {
-          const a = B.r() * 6.28, d = B.R * 0.7;
-          ball(B, R_(B, 0.35), Math.cos(a) * d, Math.sin(a) * d, 6 + B.r() * 14, 0, "electric");
-        }
-        ring(B, "double", 0, 5 + B.R * 0.14, 18);
-        tongues(B, 6 + (B.r() * 5 | 0), 0, B.R * 2.4);
-        sparks(B, 20, 3.4);
-        B.smoke = 6 + (B.r() * 3 | 0);
-        B.smokeFlav = "reactor";
-        B.flash = 3;
-      },
-      crackle(B) {
-        const n = 2 + (B.r() * 3 | 0);
-        for (let k = 0; k < n; k++) ball(B, B.r() < 0.6 ? 8 : 12, (B.r() - 0.5) * B.R * 1.6, (B.r() - 0.5) * B.R * 1.6, k * (2 + B.r() * 8), 2, "electric");
-        sparks(B, 18, 2.2);
-        B.smoke = 2;
-        B.smokeFlav = "electric";
-      },
-      rupture(B) {
-        tongues(B, 5 + (B.r() * 5 | 0), 0, B.R * 2.6);
-        ball(B, B.R, 0, 0, 4);
-        for (let k = 0; k < 2; k++) {
-          const a = (B.dir ?? B.r() * 6.28) + (B.r() - 0.5) * 1.2, d = B.R * (0.6 + B.r() * 0.6);
-          ball(B, R_(B, 0.45), Math.cos(a) * d, Math.sin(a) * d, 8 + B.r() * 12);
-        }
-        ring(B, "ellipse", 4, 4 + B.R * 0.12, 18);
-        sparks(B, 14, 3);
-        B.smoke = 4 + (B.r() * 3 | 0);
-        B.flash = 2;
+        return y >= S;
       }
     };
-    const STRENGTH = { pop: 0.5, burst: 1, fuel: 1.6, string: 1.1, reactor: 2, crackle: 0.35, rupture: 1.4 };
+  }
+  var FLASHES = /* @__PURE__ */ new Map();
+  function flashSprite(R, lv, c) {
+    let k = R + ":" + lv + ":" + c, s = FLASHES.get(k);
+    if (s) return s;
+    let S = 2 * R + 1;
+    s = newSprite(S, S);
+    for (let j = 0; j < S; j++)
+      for (let i = 0; i < S; i++) {
+        let e = hyp2(i - R, j - R) / (R + 0.5);
+        e > 1 || BAYER2[j & 3][i & 3] >= [16, 9, 4][lv] - (e > 0.6 ? 2 : 0) || put(s, i, j, c);
+      }
+    return FLASHES.set(k, s), s;
+  }
+  var RECIPE_NAMES = ["pop", "burst", "fuel", "string", "reactor", "crackle", "rupture"];
+  var STRENGTH = {
+    pop: 0.5,
+    burst: 1,
+    fuel: 1.6,
+    string: 1.1,
+    reactor: 2,
+    crackle: 0.35,
+    rupture: 1.4
+  };
+  var PUFF_R = [2, 3, 4, 6, 8, 11];
+  var SETS = /* @__PURE__ */ new Map();
+  function setOf(flav, R, v) {
+    let k = flav + ":" + R + ":" + v, s = SETS.get(k);
+    return s || SETS.set(k, s = { flav, R, v, N: framesOf(R), frames: [] }), s;
+  }
+  function frameOf(s, f) {
+    let fr = s.frames[f];
+    if (!fr) {
+      let p = fireballPainter(s.flav, s.R, s.v, f);
+      p.rows(2 * s.R + 1), fr = s.frames[f] = p.sprite;
+    }
+    return fr;
+  }
+  var PaintAhead = class {
+    constructor(keep) {
+      this.keep = keep;
+      this.queue = [];
+      this.queued = /* @__PURE__ */ new Set();
+      this.job = null;
+    }
+    /** Queue every variant of these fireballs. */
+    want(flav, R) {
+      for (let v = 0; v < variants(R); v++) {
+        let s = setOf(flav, R, v);
+        this.queued.has(s) || (this.queued.add(s), this.queue.push(s));
+      }
+    }
+    /** Paint what is queued, `budget` pixels of it. */
+    warm(budget) {
+      for (; budget > 0; ) {
+        if (!this.job) {
+          let q = this.queue[0];
+          if (!q) return;
+          let f = 0;
+          for (; f < q.N && q.frames[f] && (!this.keep || this.keep.has(q.frames[f])); ) f++;
+          if (f >= q.N) {
+            this.queue.shift();
+            continue;
+          }
+          let S2 = 2 * q.R + 1;
+          if (q.frames[f]) {
+            this.keep.of(q.frames[f]), budget -= S2 * S2;
+            continue;
+          }
+          this.job = { q, f, p: fireballPainter(q.flav, q.R, q.v, f) };
+        }
+        let j = this.job, S = 2 * j.q.R + 1, n = Math.max(1, Math.min(S, Math.ceil(budget / S)));
+        if (budget -= n * S, !j.p.rows(n)) continue;
+        let s = j.q.frames[j.f] || (j.q.frames[j.f] = j.p.sprite);
+        this.keep && !this.keep.has(s) && this.keep.of(s), this.job = null;
+      }
+    }
+  };
+  var AHEAD = new PaintAhead();
+  function ball(B, R, dx, dy, delay, rate = 0, flav) {
+    let v = B.r() * variants(R) | 0;
+    B.balls.push({
+      s: setOf(flav || B.flav, R, v),
+      dx: Math.round(dx),
+      dy: Math.round(dy),
+      delay: delay | 0,
+      rate: rate || (R >= 48 ? 3 : 2),
+      fl: B.r() < 0.5,
+      tn: B.r() * 4 | 0,
+      main: !B.balls.length
+    });
+  }
+  function ring(B, kind, delay, sp, life) {
+    let r = B.r();
+    B.rings.push({
+      kind,
+      delay: delay | 0,
+      sp,
+      life,
+      ratio: kind === "ellipse" ? 0.35 + r * 0.25 : 1,
+      rot: B.r() * 3.14,
+      size: kind === "dust" ? 3 : B.R >= 32 ? 2 : 1
+    });
+  }
+  function tongues(B, n, delay, len) {
+    for (let k = 0; k < n; k++) {
+      let a = B.dir != null ? B.dir + (B.r() - 0.5) * 1.6 : B.r() * 6.28, v = len * (0.12 + B.r() * 0.1);
+      B.tongues.push({
+        delay: delay + B.r() * 4 | 0,
+        a,
+        v,
+        x: 0,
+        y: 0,
+        life: 0,
+        max: 14 + (B.r() * 12 | 0),
+        trail: []
+      });
+    }
+  }
+  function sparks(B, n, sp) {
+    for (let k = 0; k < n; k++) {
+      let a = B.r() * 6.28, v = sp * (0.4 + B.r());
+      B.sparks.push({
+        x: 0,
+        y: 0,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: 0,
+        max: 12 + B.r() * 24
+      });
+    }
+  }
+  var R_ = (B, f, lo = 8) => snapR(Math.max(lo, B.R * f));
+  var RECIPES = {
+    pop(B) {
+      ball(B, B.R, 0, 0, 0), B.r() < 0.5 && ball(B, R_(B, 0.6), (B.r() - 0.5) * B.R, (B.r() - 0.5) * B.R, 3 + B.r() * 6), B.r() < 0.2 && ring(B, "thin", 1, 3 + B.R * 0.1, 10), sparks(B, 6, 2), B.smoke = 1 + (B.r() * 2 | 0), B.flash = B.R >= 16 ? 1 : 0;
+    },
+    burst(B) {
+      ball(B, B.R, 0, 0, 0);
+      let n = 2 + (B.r() * 2 | 0);
+      for (let k = 0; k < n; k++) {
+        let a = B.r() * 6.28, d = B.R * (0.5 + B.r() * 0.7);
+        ball(B, R_(B, 0.4 + B.r() * 0.3), Math.cos(a) * d, Math.sin(a) * d, 3 + B.r() * 18);
+      }
+      tongues(B, B.r() * 4 | 0, 0, B.R * 2), B.r() < 0.7 && ring(B, "thin", 1, 3 + B.R * 0.12, 14), sparks(B, 12, 2.6), B.smoke = 3 + (B.r() * 3 | 0), B.flash = 2;
+    },
+    fuel(B) {
+      ball(B, B.R, 0, 0, 0, 0, B.r() < 0.5 ? "oil" : "fuel");
+      let n = 3 + (B.r() * 3 | 0);
+      for (let k = 0; k < n; k++) {
+        let a = B.r() * 6.28, d = B.R * (0.4 + B.r() * 0.9);
+        ball(B, R_(B, 0.35 + B.r() * 0.35), Math.cos(a) * d, Math.sin(a) * d, 4 + B.r() * 26, 0, B.r() < 0.4 ? "oil" : "fuel");
+      }
+      tongues(B, 3 + (B.r() * 4 | 0), 0, B.R * 2.2), B.r() < 0.5 && ring(B, B.r() < 0.5 ? "dust" : "thin", 2, 2 + B.R * 0.08, 24), sparks(B, 16, 3), B.smoke = 6 + (B.r() * 5 | 0), B.flash = 2, B.patch = 30 + (B.r() * 30 | 0);
+    },
+    string(B) {
+      let n = 4 + (B.r() * 5 | 0), a = B.dir != null ? B.dir : B.r() * 6.28, step = B.R * 0.8;
+      for (let k = 0; k < n; k++)
+        ball(
+          B,
+          R_(B, k === 0 ? 1 : 0.5 + B.r() * 0.4),
+          Math.cos(a) * step * k + (B.r() - 0.5) * 6,
+          Math.sin(a) * step * k + (B.r() - 0.5) * 6,
+          k * (3 + B.r() * 3)
+        );
+      sparks(B, 10, 2.4), B.smoke = n, B.flash = 1;
+    },
+    reactor(B) {
+      ball(B, B.R, 0, 0, 0, 0, "reactor");
+      for (let k = 0; k < 2; k++) {
+        let a = B.r() * 6.28, d = B.R * 0.7;
+        ball(B, R_(B, 0.35), Math.cos(a) * d, Math.sin(a) * d, 6 + B.r() * 14, 0, "electric");
+      }
+      ring(B, "double", 0, 5 + B.R * 0.14, 18), tongues(B, 6 + (B.r() * 5 | 0), 0, B.R * 2.4), sparks(B, 20, 3.4), B.smoke = 6 + (B.r() * 3 | 0), B.smokeFlav = "reactor", B.flash = 3;
+    },
+    crackle(B) {
+      let n = 2 + (B.r() * 3 | 0);
+      for (let k = 0; k < n; k++)
+        ball(B, B.r() < 0.6 ? 8 : 12, (B.r() - 0.5) * B.R * 1.6, (B.r() - 0.5) * B.R * 1.6, k * (2 + B.r() * 8), 2, "electric");
+      sparks(B, 18, 2.2), B.smoke = 2, B.smokeFlav = "electric";
+    },
+    rupture(B) {
+      tongues(B, 5 + (B.r() * 5 | 0), 0, B.R * 2.6), ball(B, B.R, 0, 0, 4);
+      for (let k = 0; k < 2; k++) {
+        let a = (B.dir ?? B.r() * 6.28) + (B.r() - 0.5) * 1.2, d = B.R * (0.6 + B.r() * 0.6);
+        ball(B, R_(B, 0.45), Math.cos(a) * d, Math.sin(a) * d, 8 + B.r() * 12);
+      }
+      ring(B, "ellipse", 4, 4 + B.R * 0.12, 18), sparks(B, 14, 3), B.smoke = 4 + (B.r() * 3 | 0), B.flash = 2;
+    }
+  };
+  function makeBlast(recipe, wx, wy, u, frame, o = {}) {
+    let R = snapR(o.R || 24), r = mulberry2(o.seed ?? Math.round(wx * 16) * 73856093 ^ Math.round(wy * 16) * 19349663 ^ frame * 83492791), flav = o.flav && FLAVOURS[o.flav] ? o.flav : "fuel", B = {
+      recipe,
+      wx,
+      wy,
+      u: Math.max(0.25, u),
+      R,
+      flav,
+      smokeFlav: null,
+      r,
+      t: -((o.delay ?? 0) | 0),
+      dir: o.dir,
+      balls: [],
+      rings: [],
+      tongues: [],
+      sparks: [],
+      smoke: 0,
+      flash: 0,
+      patch: 0,
+      fired: false,
+      strength: 1,
+      end: 40
+    };
+    return (RECIPES[recipe] || RECIPES.burst)(B), B.smokeFlav = B.smokeFlav || flav, B.strength = (STRENGTH[recipe] || 1) * (R / 24), B.end = Math.max(
+      ...B.balls.map((b) => b.delay + b.rate * b.s.N),
+      ...B.rings.map((g) => g.delay + g.life),
+      ...B.tongues.map((g) => g.delay + g.max),
+      40,
+      B.patch
+    ), B;
+  }
+  function stepParts(B, puff) {
+    B.fired = true;
+    for (let tg of B.tongues)
+      B.t < tg.delay || (tg.life++, tg.x += Math.cos(tg.a) * tg.v, tg.y += Math.sin(tg.a) * tg.v, tg.v *= 0.9, tg.trail.unshift([tg.x, tg.y]), tg.trail.length > 8 && tg.trail.pop(), tg.life === tg.max && puff(tg.x, tg.y, Math.cos(tg.a) * 0.3, Math.sin(tg.a) * 0.3 - 0.1, 1, 36 + B.r() * 24));
+    for (let s of B.sparks)
+      s.life++, s.x += s.vx, s.y += s.vy, s.vx *= 0.95, s.vy *= 0.95;
+    for (let b of B.balls) {
+      let age = B.t - b.delay, at2 = Math.round(b.rate * b.s.N * 0.55);
+      if (age !== at2) continue;
+      let n = Math.max(2, Math.round(B.smoke * 1.6 * b.s.R / (B.R * (B.balls.length > 1 ? 1.4 : 1))));
+      for (let k = 0; k < n; k++) {
+        let a = B.r() * 6.28, d = b.s.R * (0.2 + B.r() * 0.5), si = Math.min(5, Math.max(1, Math.round(Math.log2(b.s.R / 4)) + (B.r() * 2 | 0)));
+        puff(
+          b.dx + Math.cos(a) * d,
+          b.dy + Math.sin(a) * d,
+          Math.cos(a) * (0.2 + B.r() * 0.5),
+          Math.sin(a) * (0.2 + B.r() * 0.5) - 0.12,
+          si,
+          36 + B.r() * 36
+        );
+      }
+    }
+  }
+  function paintAhead(list, budget = 2, ready) {
+    for (let B of list)
+      if (!(B.t < -8))
+        for (let b of B.balls) {
+          let age = B.t + 2 - b.delay;
+          if (age < 0) continue;
+          let f = age / b.rate | 0;
+          if (f >= b.s.N) continue;
+          let had = b.s.frames[f];
+          if (had) {
+            if (!ready || !ready(had)) continue;
+          } else {
+            let s = frameOf(b.s, f);
+            ready && ready(s);
+          }
+          if (--budget <= 0) return;
+        }
+  }
+  function drawRing(vx, B, g, cx, cy, ps, gx, gy) {
+    let t = B.t - g.delay;
+    if (t < 0 || t >= g.life) return;
+    let pal = FLAVOURS[B.flav].pal, sm = FLAVOURS[B.smokeFlav || B.flav].smoke, u = t / g.life, parts = g.kind === "double" ? [
+      [g.sp * 1.6, pal[0], 1, 0],
+      [g.sp, pal[2], 2, 3]
+    ] : [[g.sp, null, g.size, 0]];
+    for (let [sp, col0, size, lag] of parts) {
+      let tt = t - lag;
+      if (tt < 0) continue;
+      let R = 4 + tt * sp;
+      if (R > 260) continue;
+      let c = col0 ?? (g.kind === "dust" ? sm[(tt >> 2) % 2] : u < 0.25 ? pal[0] : u < 0.55 ? pal[2] : pal[4]), keep = (g.kind === "dust" ? 0.55 : 1) - u, ca = Math.cos(g.rot), sa = Math.sin(g.rot), stp = Math.max(0.012, 1.6 / R), lx = 1e9, ly = 1e9;
+      for (let a = 0; a < 6.283; a += stp) {
+        let ex = Math.cos(a) * R, ey = Math.sin(a) * R * g.ratio, x = Math.round(ex * ca - ey * sa), y = Math.round(ex * sa + ey * ca);
+        x === lx && y === ly || (lx = x, ly = y, bayerAt(x + gx, y + gy) < keep && vx.rect(cx + x * ps, cy + y * ps, size * ps, size * ps, c));
+      }
+    }
+  }
+  function drawBlast(vx, B, cx, cy, ps, calm, gx = 0, gy = 0, flash = !calm) {
+    if (B.t < 1) return;
+    let pal = FLAVOURS[B.flav].pal, blit = (s, ax, ay, fl, tn) => vx.sprite(s, cx + (ax - (s.w >> 1)) * ps, cy + (ay - (s.h >> 1)) * ps, ps, fl, tn);
+    if (!calm) for (let g of B.rings) drawRing(vx, B, g, cx, cy, ps, gx, gy);
+    for (let b of B.balls) {
+      let age = B.t - b.delay;
+      if (age < 0) continue;
+      let f = age / b.rate | 0;
+      f >= b.s.N || blit(frameOf(b.s, f), b.dx, b.dy, b.fl, b.tn);
+    }
+    if (B.patch && B.t > 10 && B.t < B.patch)
+      for (let k = 0; k < 3; k++) {
+        let s = setOf("fuel", 8, k % 3), f = 2 + (B.t + k * 3 >> 2) % 5, a = k * 2.1 + B.t * 0.05;
+        blit(frameOf(s, f), Math.round(Math.cos(a) * B.R * 0.4), Math.round(Math.sin(a) * B.R * 0.3 - (B.t & 3)), (k & 1) === 1, 0);
+      }
+    for (let tg of B.tongues) {
+      if (B.t < tg.delay || tg.life >= tg.max) continue;
+      let u = tg.life / tg.max;
+      for (let k = 0; k < tg.trail.length - 1; k++) {
+        let [x0, y0] = tg.trail[k], [x1, y1] = tg.trail[k + 1], n = Math.max(1, Math.ceil(hyp2(x1 - x0, y1 - y0))), ci = Math.min(pal.length - 1, k + (u * 3 | 0)), w = k < 2 && u < 0.6 ? 2 : 1;
+        for (let q = 0; q < n; q++) {
+          let px = Math.round(x0 + (x1 - x0) * q / n), py = Math.round(y0 + (y1 - y0) * q / n);
+          u > 0.5 && bayerAt(px + gx, py + gy) > 1.5 - u || vx.rect(cx + px * ps, cy + py * ps, w * ps, w * ps, pal[ci]);
+        }
+      }
+    }
+    for (let s of B.sparks) {
+      if (s.life >= s.max) continue;
+      let u = s.life / s.max, c = u < 0.3 ? pal[0] : u < 0.6 ? pal[2] : pal[4], x = Math.round(s.x), y = Math.round(s.y);
+      if (vx.rect(cx + x * ps, cy + y * ps, ps, ps, c), u < 0.5) {
+        let sp = hyp2(s.vx, s.vy) || 1;
+        vx.rect(cx + Math.round(x - s.vx / sp * 2) * ps, cy + Math.round(y - s.vy / sp * 2) * ps, ps, ps, c);
+      }
+    }
+    if (flash && B.flash && B.t <= B.flash + 2) {
+      let s = flashSprite(snapR(B.R * (0.45 + 0.1 * B.flash)), Math.max(0, Math.min(2, B.t - B.flash)), FLASH);
+      blit(s, 0, 0, false, 0);
+    }
+  }
+  var makeCanvas = (w, h) => {
+    if (typeof document > "u") return new OffscreenCanvas(w, h);
+    let c = document.createElement("canvas");
+    return c.width = w, c.height = h, c;
+  };
+  var SpriteCanvases = class {
+    constructor(make = makeCanvas) {
+      this.make = make;
+      this.kept = /* @__PURE__ */ new Map();
+    }
+    has(s) {
+      return this.kept.has(s.id);
+    }
+    of(s) {
+      let c = this.kept.get(s.id);
+      if (!c) {
+        c = this.make(s.w, s.h);
+        let x = c.getContext("2d"), im = x.createImageData(s.w, s.h);
+        im.data.set(s.data), x.putImageData(im, 0, 0), this.kept.set(s.id, c);
+      }
+      return c;
+    }
+  };
+  var MAX_PUFFS = 160;
+  var KEPT = /* @__PURE__ */ new WeakMap();
+  var css2 = (c) => "#" + c.toString(16).padStart(6, "0");
+  function createBlasts(K, onBlast) {
+    let shared = K.envKey && KEPT.get(K.envKey);
+    if (!shared) {
+      let kept = new SpriteCanvases((w, h) => K.canvasOf(w, h));
+      shared = { pics: kept, ahead: new PaintAhead(kept) }, K.envKey && KEPT.set(K.envKey, shared);
+    }
+    let { pics, ahead } = shared, ready = (s) => !pics.has(s) && !!pics.of(s), list = [], puffs = [], frame = 0, lastPop = -99, lastRing = -99, emit = (what, e) => K.emit && K.emit(what, e);
     function add(recipe, x, y, o = {}) {
-      const R = snapR(o.R || 24), r = mulberry(o.seed ?? x * 73856093 ^ y * 19349663 ^ frame * 83492791 ^ list.length), flav = FLAVOURS[o.flav] ? o.flav : "fuel";
-      const B = { recipe, x: Math.round(x), y: Math.round(y), R, flav, smokeFlav: null, r, t: -(o.delay | 0), layer: o.layer || "in", dir: o.dir, balls: [], rings: [], tongues: [], sparks: [], smoke: 0, flash: 0, patch: 0, fired: false, quiet: !!o.quiet };
-      (RECIPES[recipe] || RECIPES.burst)(B);
-      B.smokeFlav = B.smokeFlav || flav;
-      B.strength = (STRENGTH[recipe] || 1) * (R / 24);
-      B.end = Math.max(...B.balls.map((b) => b.delay + b.rate * b.s.N), ...B.rings.map((g) => g.delay + g.life), ...B.tongues.map((g) => g.delay + g.max), 40, B.patch);
-      list.push(B);
-      return B;
+      let seed = o.seed ?? x * 73856093 ^ y * 19349663 ^ frame * 83492791 ^ list.length, B = makeBlast(recipe, x, y, 1, frame, { ...o, seed });
+      return B.x = Math.round(x), B.y = Math.round(y), B.layer = o.layer || "in", B.quiet = !!o.quiet, list.push(B), B;
     }
     function puff(x, y, flav, vx = 0, vy = 0, si = 1, max = 50, layer = "in") {
-      if (puffs.length > 160) return;
-      puffs.push({ x, y, vx, vy, flav: FLAVOURS[flav] ? flav : "fuel", si, s0: si, life: 0, max, layer });
+      puffs.length > MAX_PUFFS || puffs.push({ x, y, vx, vy, flav: FLAVOURS[flav] ? flav : "fuel", si, s0: si, life: 0, max, layer });
     }
     function step() {
       frame++;
-      for (const B of list) {
-        B.t++;
-        if (B.t < 1) continue;
-        if (!B.fired) {
-          B.fired = true;
-          if (onBlast) onBlast(B.x, B.y, B.strength, B.R * 3.2, B.flav, B.layer, B);
+      for (let B of list) {
+        if (B.t++, B.t < 1) continue;
+        let outside = B.layer === "out";
+        if (B.fired || (B.fired = true, onBlast && onBlast(B.x, B.y, B.strength, B.R * 3.2, B.flav, B.layer, B)), !B.quiet) {
+          for (let b of B.balls)
+            !b.main && B.t === Math.max(1, b.delay) && frame - lastPop >= 5 && (lastPop = frame, emit("pop", { x: B.x + b.dx, y: B.y + b.dy, size: +(b.s.R / 24).toFixed(2), flavour: b.s.flav, outside }));
+          for (let g of B.rings)
+            B.t === Math.max(1, g.delay) && frame - lastRing >= 6 && (lastRing = frame, emit("ring", { x: B.x, y: B.y, outside }));
         }
-        for (const b of B.balls) if (!b.main && B.t === Math.max(1, b.delay) && !B.quiet && frame - lastPop >= 5) {
-          lastPop = frame;
-          K.emit("pop", { x: B.x + b.dx, y: B.y + b.dy, size: +(b.s.R / 24).toFixed(2), flavour: b.s.flav, outside: B.layer === "out" });
-        }
-        for (const g of B.rings) if (B.t === Math.max(1, g.delay) && !B.quiet && frame - lastRing >= 6) {
-          lastRing = frame;
-          K.emit("ring", { x: B.x, y: B.y, outside: B.layer === "out" });
-        }
-        for (const tg of B.tongues) {
-          if (B.t < tg.delay) continue;
-          tg.life++;
-          tg.x += Math.cos(tg.a) * tg.v;
-          tg.y += Math.sin(tg.a) * tg.v;
-          tg.v *= 0.9;
-          tg.trail.unshift([tg.x, tg.y]);
-          if (tg.trail.length > 8) tg.trail.pop();
-          if (tg.life === tg.max) puff(B.x + tg.x, B.y + tg.y, B.smokeFlav, Math.cos(tg.a) * 0.3, Math.sin(tg.a) * 0.3 - 0.1, 1, 36 + B.r() * 24, B.layer);
-        }
-        for (const s of B.sparks) {
-          s.life++;
-          s.x += s.vx;
-          s.y += s.vy;
-          s.vx *= 0.95;
-          s.vy *= 0.95;
-        }
-        for (const b of B.balls) {
-          const age = B.t - b.delay, at2 = Math.round(b.rate * b.s.N * 0.55);
-          if (age !== at2) continue;
-          const n = Math.max(2, Math.round(B.smoke * 1.6 * b.s.R / (B.R * (B.balls.length > 1 ? 1.4 : 1))));
-          for (let k = 0; k < n; k++) {
-            const a = B.r() * 6.28, d = b.s.R * (0.2 + B.r() * 0.5), si = Math.min(5, Math.max(1, Math.round(Math.log2(b.s.R / 4)) + (B.r() * 2 | 0)));
-            puff(B.x + b.dx + Math.cos(a) * d, B.y + b.dy + Math.sin(a) * d, B.smokeFlav, Math.cos(a) * (0.2 + B.r() * 0.5), Math.sin(a) * (0.2 + B.r() * 0.5) - 0.12, si, 36 + B.r() * 36, B.layer);
-          }
-        }
+        stepParts(B, (ax, ay, vx, vy, si, max) => puff(B.x + ax, B.y + ay, B.smokeFlav || B.flav, vx, vy, si, max, B.layer));
       }
-      list = list.filter((B) => B.t < B.end);
-      let ahead = 2;
-      for (const B of list) {
-        if (B.t < -8) continue;
-        for (const b of B.balls) {
-          const age = B.t + 2 - b.delay;
-          if (age < 0) continue;
-          const f = age / b.rate | 0;
-          if (f >= b.s.N || b.s.frames[f]) continue;
-          frameOf(b.s, f);
-          if (--ahead <= 0) break;
-        }
-        if (ahead <= 0) break;
-      }
-      for (const p of puffs) {
-        p.life++;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.985;
-        p.vy *= 0.985;
-        p.si = Math.min(5, p.s0 + (p.life / p.max * 2.2 | 0));
-      }
+      list = list.filter((B) => B.t < B.end), paintAhead(list, 2, ready);
+      for (let p of puffs)
+        p.life++, p.x += p.vx, p.y += p.vy, p.vx *= 0.985, p.vy *= 0.985, p.si = Math.min(5, p.s0 + (p.life / p.max * 2.2 | 0));
       puffs = puffs.filter((p) => p.life < p.max);
     }
-    function blit(vx, c, x, y, fl, tn) {
-      const h = c.width >> 1;
-      if (!fl && !tn) {
-        vx.drawImage(c, x - h, y - h);
-        return;
-      }
-      vx.save();
-      vx.translate(x, y);
-      if (tn) vx.rotate(tn * 1.5707963267948966);
-      if (fl) vx.scale(-1, 1);
-      vx.drawImage(c, -h, -h);
-      vx.restore();
-    }
-    function drawRing(vx, B, g) {
-      const t = B.t - g.delay;
-      if (t < 0 || t >= g.life) return;
-      const pal = FLAVOURS[B.flav].pal, sm = FLAVOURS[B.smokeFlav].smoke, u = t / g.life;
-      const parts = g.kind === "double" ? [[g.sp * 1.6, pal[0], 1, 0], [g.sp, pal[2], 2, 3]] : [[g.sp, null, g.size, 0]];
-      for (const [sp, col0, size, lag] of parts) {
-        const tt = t - lag;
-        if (tt < 0) continue;
-        const R = 4 + tt * sp;
-        if (R > 260) continue;
-        const c = col0 || (g.kind === "dust" ? sm[(tt >> 2) % 2] : u < 0.25 ? pal[0] : u < 0.55 ? pal[2] : pal[4]), keep = (g.kind === "dust" ? 0.55 : 1) - u;
-        vx.fillStyle = css2(c);
-        const ca = Math.cos(g.rot), sa = Math.sin(g.rot), stp = Math.max(0.012, 1.6 / R);
-        for (let a = 0; a < 6.283; a += stp) {
-          const ex = Math.cos(a) * R, ey = Math.sin(a) * R * g.ratio, x = Math.round(B.x + ex * ca - ey * sa), y = Math.round(B.y + ex * sa + ey * ca);
-          if (dz3(x, y) < keep) vx.fillRect(x, y, size, size);
-        }
-      }
-    }
-    function draw(vx, layer, which = "all") {
-      const calm = K.calm && K.calm();
-      if (which !== "young") for (const p of puffs) {
-        if (p.layer !== layer) continue;
-        const lv = 4 - Math.floor(p.life / p.max * 4);
-        if (lv < 1) continue;
-        blit(vx, puffOf(p.flav, p.si, lv), Math.round(p.x), Math.round(p.y), false, 0);
-      }
-      for (const B of list) {
-        if (B.layer !== layer || B.t < 1) continue;
-        if (which === "young" && B.t >= 30) continue;
-        if (which === "old" && B.t < 30) continue;
-        const pal = FLAVOURS[B.flav].pal;
-        if (!calm) for (const g of B.rings) drawRing(vx, B, g);
-        for (const b of B.balls) {
-          const age = B.t - b.delay;
-          if (age < 0) continue;
-          const f = age / b.rate | 0;
-          if (f >= b.s.N) continue;
-          blit(vx, frameOf(b.s, f), B.x + b.dx, B.y + b.dy, b.fl, b.tn);
-        }
-        if (B.patch && B.t > 10 && B.t < B.patch) for (let k = 0; k < 3; k++) {
-          const s = setOf("fuel", 8, k % 3), f = 2 + (B.t + k * 3 >> 2) % 5, a = k * 2.1 + B.t * 0.05;
-          blit(vx, frameOf(s, f), Math.round(B.x + Math.cos(a) * B.R * 0.4), Math.round(B.y + Math.sin(a) * B.R * 0.3 - (B.t & 3)), k & 1, 0);
-        }
-        for (const tg of B.tongues) {
-          if (B.t < tg.delay || tg.life >= tg.max) continue;
-          const u = tg.life / tg.max;
-          for (let k = 0; k < tg.trail.length - 1; k++) {
-            const [x0, y0] = tg.trail[k], [x1, y1] = tg.trail[k + 1], n = Math.max(1, Math.ceil(hyp(x1 - x0, y1 - y0))), ci = Math.min(pal.length - 1, k + (u * 3 | 0)), w = k < 2 && u < 0.6 ? 2 : 1;
-            vx.fillStyle = css2(pal[ci]);
-            for (let q = 0; q < n; q++) {
-              const px = Math.round(B.x + x0 + (x1 - x0) * q / n), py = Math.round(B.y + y0 + (y1 - y0) * q / n);
-              if (u > 0.5 && dz3(px, py) > 1.5 - u) continue;
-              vx.fillRect(px, py, w, w);
-            }
+    function draw(ctx, layer, which = "all") {
+      let calm = !!(K.calm && K.calm()), surface = {
+        rect(x, y, w, h, c) {
+          ctx.fillStyle = css2(c), ctx.fillRect(x, y, w, h);
+        },
+        sprite(s, x, y, ps, flip = false, turn = 0) {
+          let c = pics.of(s);
+          if (!flip && !turn) {
+            ctx.drawImage(c, x, y);
+            return;
           }
+          let h = s.w >> 1;
+          ctx.save(), ctx.translate(x + h, y + h), turn && ctx.rotate(turn * 1.5707963267948966), flip && ctx.scale(-1, 1), ctx.drawImage(c, -h, -h), ctx.restore();
         }
-        for (const s of B.sparks) {
-          if (s.life >= s.max) continue;
-          const u = s.life / s.max;
-          vx.fillStyle = css2(u < 0.3 ? pal[0] : u < 0.6 ? pal[2] : pal[4]);
-          const x = Math.round(B.x + s.x), y = Math.round(B.y + s.y);
-          vx.fillRect(x, y, 1, 1);
-          if (u < 0.5) {
-            const sp = hyp(s.vx, s.vy) || 1;
-            vx.fillRect(Math.round(x - s.vx / sp * 2), Math.round(y - s.vy / sp * 2), 1, 1);
-          }
+      };
+      if (which !== "young")
+        for (let p of puffs) {
+          if (p.layer !== layer) continue;
+          let density = 4 - Math.floor(p.life / p.max * 4);
+          if (density < 1) continue;
+          let r = PUFF_R[p.si];
+          surface.sprite(plainPuff(p.flav, r, density), Math.round(p.x) - r, Math.round(p.y) - r, 1);
         }
-        if (B.flash && B.t <= B.flash + 2) blit(vx, flashOf(snapR(B.R * (0.45 + 0.1 * B.flash)), Math.max(0, Math.min(2, B.t - B.flash))), B.x, B.y, false, 0);
-      }
+      for (let B of list)
+        B.layer !== layer || B.t < 1 || (which === "young" ? B.t >= 30 : which === "old" && B.t < 30) || drawBlast(surface, B, B.x, B.y, 1, calm, B.x, B.y, true);
     }
     return {
       add,
       puff,
-      want,
-      warm,
       step,
       draw,
+      /** Queue these fireballs to be painted ahead; warm(budget) then paints that many pixels of them. */
+      want: (flav, R) => ahead.want(flav, R),
+      warm: (budget) => ahead.warm(budget),
       get count() {
         return list.length;
       },
       get smoke() {
         return puffs.length;
       },
-      /** Live blasts (tests and the host's own checks). */
+      /** The blasts going off now. */
       get list() {
         return list;
       },
       clear() {
-        list = [];
-        puffs = [];
+        list = [], puffs = [];
       },
-      /** As when it was made: nothing burning, its own frame count from the start (the painted frames are kept). */
+      /** As when it was made: nothing burning, and its own count of frames from the start. */
       fresh() {
-        list = [];
-        puffs = [];
-        frame = 0;
-        lastPop = lastRing = -99;
+        list = [], puffs = [], frame = 0, lastPop = lastRing = -99;
       }
     };
   }
+  var rgb2 = (c) => [c >> 16, c >> 8 & 255, c & 255];
+  var FLAVOURS2 = Object.fromEntries(Object.entries(FLAVOURS).map(([k, v]) => [k, { pal: v.pal.map(rgb2), smoke: v.smoke.map(rgb2) }]));
 
   // src/annihilate.js
   var GRAVITY = 0.3;
@@ -3780,11 +3863,11 @@ var CockpitGen = (() => {
     hulk: [["electric", 8], ["electric", 12], ["fuel", 16], ["oil", 16], ["fuel", 24], ["fuel", 8]]
   };
   var WARM_BUDGET = 12e3;
-  var dz4 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+  var dz3 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
   var ramp2 = (r, t, x, y) => {
     t = Math.max(0, Math.min(1, t)) * (r.length - 1);
     const b = Math.floor(t);
-    return r[Math.min(r.length - 1, b + (dz4(x, y) < t - b ? 1 : 0))];
+    return r[Math.min(r.length - 1, b + (dz3(x, y) < t - b ? 1 : 0))];
   };
   var HOT = [255, 176, 64];
   var WHITE = [255, 250, 230];
@@ -3985,11 +4068,11 @@ var CockpitGen = (() => {
   function fadeTiles(K) {
     return Array.from({ length: 17 }, (_, lv) => sprite(K, 4, 4, (x, y) => BAYER[y][x] < lv ? [0, 0, 0] : null));
   }
-  var CACHE2 = /* @__PURE__ */ new WeakMap();
+  var CACHE = /* @__PURE__ */ new WeakMap();
   function createAnnihilation(K) {
     let A = null;
-    const C = CACHE2.get(K.envKey) || { tiles: null };
-    if (K.envKey) CACHE2.set(K.envKey, C);
+    const C = CACHE.get(K.envKey) || { tiles: null };
+    if (K.envKey) CACHE.set(K.envKey, C);
     let tiles = C.tiles;
     const rnd = K.rnd, vx = K.vx;
     const { VW, X0, X1 } = K.view || { VW: W, X0: 0, X1: W }, base = K.base || ((x = 0, y = 0) => vx.setTransform(1, 0, 0, 1, x, y));
@@ -4644,8 +4727,8 @@ var CockpitGen = (() => {
       K.emit("explosion", { x: A.x, y: A.y, size: 3, outside: false, recipe: A.kind === "core" ? "reactor" : A.kind === "impact" ? "rupture" : "burst", flavour: main.flav });
     }
     function stepPieces() {
-      let put = A.white > 1 ? Math.ceil(A.pieces.length / Math.max(1, A.white - 1)) : A.pieces.length;
-      for (const p of A.pieces) if (p.pend && put-- > 0) {
+      let put2 = A.white > 1 ? Math.ceil(A.pieces.length / Math.max(1, A.white - 1)) : A.pieces.length;
+      for (const p of A.pieces) if (p.pend && put2-- > 0) {
         p.pend.cx.putImageData(p.pend.im, 0, 0);
         p.pend.gx.putImageData(p.pend.gm, 0, 0);
         p.pend = null;
@@ -5219,7 +5302,7 @@ var CockpitGen = (() => {
     };
     const L = { glass: layer(), fluid: layer(), frame: layer(), burn: layer(), screen: layer() };
     const px32 = (l) => l.u32 || (l.u32 = new Uint32Array(l.img.data.buffer, l.img.data.byteOffset, VW * H));
-    function put(lay, x, y, c) {
+    function put2(lay, x, y, c) {
       x |= 0;
       y |= 0;
       if (x < X0 || y < 0 || x >= X1 || y >= H) return;
@@ -5266,21 +5349,21 @@ var CockpitGen = (() => {
       x = TX(x);
       y = TY(y);
       const p = paneAt(x, y);
-      if (p >= 0 && !S.blown.has(p)) put(L.glass, x, y, c);
+      if (p >= 0 && !S.blown.has(p)) put2(L.glass, x, y, c);
     };
     const F = (x, y, c) => {
       x = TX(x);
       y = TY(y);
       const p = paneAt(x, y);
-      if (p >= 0 && !S.blown.has(p)) put(L.fluid, x, y, c);
+      if (p >= 0 && !S.blown.has(p)) put2(L.fluid, x, y, c);
     };
     const M = (x, y, c) => {
       x = TX(x);
       y = TY(y);
-      if (frameAt(x, y)) put(L.frame, x, y, c);
+      if (frameAt(x, y)) put2(L.frame, x, y, c);
     };
     const SC = (x, y, c) => {
-      if (!S.blown.has(paneAt(x, y))) put(L.screen, x, y, c);
+      if (!S.blown.has(paneAt(x, y))) put2(L.screen, x, y, c);
     };
     const CR = [236, 242, 255, 230], CS = [190, 206, 232, 110], CHIP = [255, 255, 255, 255], DARK = [24, 24, 32, 170], HOLE = [8, 8, 12, 235];
     const SLAG = [118, 100, 86, 230], MELT = [214, 200, 172, 210], BUBBLE = [236, 222, 196, 235], HAZE = [180, 188, 204, 80];
@@ -5312,9 +5395,9 @@ var CockpitGen = (() => {
     }
     function hole(x, y, s, r) {
       G2(x, y, HOLE);
-      ring(x, y, 1.3 * s, DARK, 1, r);
-      ring(x, y, 2.3 * s, [235, 240, 250, 230], 0.9, r);
-      ring(x, y, 3.3 * s, CS, 0.6, r);
+      ring2(x, y, 1.3 * s, DARK, 1, r);
+      ring2(x, y, 2.3 * s, [235, 240, 250, 230], 0.9, r);
+      ring2(x, y, 3.3 * s, CS, 0.6, r);
     }
     function heatChecks(cx, cy, Rr, n, r) {
       for (let k = 0; k < n; k++) {
@@ -5354,7 +5437,7 @@ var CockpitGen = (() => {
         }
       }
     }
-    const ring = (x, y, rad, c, keep, r, w = G2) => {
+    const ring2 = (x, y, rad, c, keep, r, w = G2) => {
       for (let t = 0; t < Math.PI * 2; t += 0.6 / Math.max(1, rad)) if (r() < keep) w(x + Math.cos(t) * rad, y + Math.sin(t) * rad, c);
     };
     const MARKS = {
@@ -5367,8 +5450,8 @@ var CockpitGen = (() => {
         } else if (v === "punch") {
           const R1 = 4 + r() * 2;
           film(G2, Math.round(m.x), Math.round(m.y), Math.round(R1), Math.round(R1), [214, 222, 236, 130], 0.7);
-          ring(m.x, m.y, R1, CR, 0.85, r);
-          ring(m.x, m.y, R1 + 1, CS, 0.6, r);
+          ring2(m.x, m.y, R1, CR, 0.85, r);
+          ring2(m.x, m.y, R1 + 1, CS, 0.6, r);
           rays(m.x, m.y, 2 + (r() * 2 | 0), 3, 9, r, R1, 0);
           hole(m.x, m.y, 1, r);
         } else if (v === "glance") {
@@ -5473,15 +5556,15 @@ var CockpitGen = (() => {
             G2(m.x + Math.cos(t) * d, m.y + Math.sin(t) * d, [30, 26, 26, 120 + r() * 80]);
           }
           rays(m.x, m.y, 8 + (r() * 5 | 0), 25, 75, r, 0, 1);
-          ring(m.x, m.y, 6, CR, 0.6, r);
-          ring(m.x, m.y, 12, CS, 0.5, r);
+          ring2(m.x, m.y, 6, CR, 0.6, r);
+          ring2(m.x, m.y, 12, CS, 0.5, r);
           for (let k = 0; k < 14; k++) G2(m.x + r() * 6 - 3, m.y + r() * 6 - 3, CHIP);
         } else if (v === "bullseye") {
           const n = 3 + (r() * 3 | 0);
           let rad = 5 + r() * 2;
           for (let k = 0; k < n; k++) {
-            ring(m.x, m.y, rad, k % 2 ? CS : CR, 0.8 - k * 0.08, r);
-            ring(m.x, m.y, rad + 1, CS, 0.3, r);
+            ring2(m.x, m.y, rad, k % 2 ? CS : CR, 0.8 - k * 0.08, r);
+            ring2(m.x, m.y, rad + 1, CS, 0.3, r);
             rad += 4 + r() * 3 + k * 1.5;
           }
           rays(m.x, m.y, 10 + (r() * 6 | 0), 8, rad, r, 4, 0.2);
@@ -5660,7 +5743,7 @@ var CockpitGen = (() => {
       }
       for (let i = 0; i < list.length; i += 2) {
         const j = list[i];
-        put(L.glass, xOf(j), yOf(j), SHARD[list[i + 1]]);
+        put2(L.glass, xOf(j), yOf(j), SHARD[list[i + 1]]);
       }
     }
     function wires(m, r, n) {
@@ -6372,8 +6455,8 @@ var CockpitGen = (() => {
         const a = rnd() * 6.28, d = Math.pow(rnd(), 0.7), x = f.x + Math.cos(a) * rx * d, y = f.y - ry * 0.55 + Math.sin(a) * ry * d;
         if (!frameAt(x, y)) continue;
         const base2 = y > f.y - 6 * z;
-        put(L.burn, x, y, base2 ? [10, 7, 6, 110] : d < 0.5 ? [16, 11, 8, 70] : [22, 16, 12, 40]);
-        if (base2 && rnd() < 0.08) put(L.burn, x, y, [60, 22, 10, 200]);
+        put2(L.burn, x, y, base2 ? [10, 7, 6, 110] : d < 0.5 ? [16, 11, 8, 70] : [22, 16, 12, 40]);
+        if (base2 && rnd() < 0.08) put2(L.burn, x, y, [60, 22, 10, 200]);
       }
     }
     const PLOT = 64, plotImg = imageData(PLOT, PLOT), plotC = canvasOf(PLOT, PLOT), plotX = plotC.getContext("2d"), plot32 = new Uint32Array(plotImg.data.buffer, plotImg.data.byteOffset, PLOT * PLOT), hexes = /* @__PURE__ */ new Map();
@@ -6470,7 +6553,7 @@ var CockpitGen = (() => {
       }
       return best || [x, y];
     }
-    function sparks(x, y, n, up, kind) {
+    function sparks2(x, y, n, up, kind) {
       const dir = rnd() * 6.28, z = sizeAt(x, y), far = z !== 1 && { z };
       for (let k = 0; k < n; k++) {
         if (kind === "grind") {
@@ -6544,10 +6627,10 @@ var CockpitGen = (() => {
       if (ownHull) setHull(S.hull - w.dmg);
       if (light) {
         kickFrom(x, y, 0.8, 0);
-        if (consoleAt(x, y)) return sparks(x, y, 3, true);
+        if (consoleAt(x, y)) return sparks2(x, y, 3, true);
         const m2 = { type, x: x | 0, y: y | 0, p, seed: rnd() * 1e9 | 0, t0: frame };
         if (aimed && typeof angle === "number") m2.a = angle;
-        sparks(x, y, 3, false);
+        sparks2(x, y, 3, false);
         if (frameAt(x, y)) {
           m2.onFrame = true;
           S.marks.push(m2);
@@ -6567,7 +6650,7 @@ var CockpitGen = (() => {
           metalHoleFx(S.conFx, x | 0, y | 0, type === "missile");
           if (S.conFx.length > CONFX_PACK) S.conFx = packFx(S.conFx);
         }
-        sparks(x, y, 14, true, sk);
+        sparks2(x, y, 14, true, sk);
         return;
       }
       const m = { type, x, y, p, seed: rnd() * 1e9 | 0, t0: frame };
@@ -6577,7 +6660,7 @@ var CockpitGen = (() => {
         breakNear(x, y, type === "missile" ? 2 : 1, type === "missile" ? 30 : 8);
         m.onFrame = true;
         S.marks.push(m);
-        sparks(x, y, type === "missile" ? 30 : type === "laser" ? 9 : 14, false, sk);
+        sparks2(x, y, type === "missile" ? 30 : type === "laser" ? 9 : 14, false, sk);
         if (type === "missile") {
           for (let k = 0; k < 6; k++) smokePuff(x, y, (rnd() - 0.5) * 0.6, -0.2 - rnd() * 0.3, 120, 0);
           for (let k = 0; k < 7; k++) {
@@ -6588,7 +6671,7 @@ var CockpitGen = (() => {
         return markAdded(worn());
       }
       const [fx, fy] = nearestFrame(x, y);
-      sparks(fx, fy, type === "missile" ? 26 : type === "laser" ? 7 : 10, false, sk);
+      sparks2(fx, fy, type === "missile" ? 26 : type === "laser" ? 7 : 10, false, sk);
       if (p < 0 || S.blown.has(p)) return;
       S.marks.push(m);
       wear(p, type, x, y);
@@ -6731,7 +6814,7 @@ var CockpitGen = (() => {
         kickFrom(200, 300, 6, 0);
         breakModule({ engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind], 1, true);
         const [sx, sy] = MODULE_SPOTS()[kind === "engine" ? 0 : kind === "reactor" ? 2 : 1];
-        sparks(sx, sy, 18, true);
+        sparks2(sx, sy, 18, true);
         heavyBlast("pop", sx, sy - 6, 16, MODULE_BLAST[kind] || "fuel", "in");
         if (ownFires && rnd() < 0.35) addFire(sx, sy, 0.4 + rnd() * 0.4, { engine: "engine", reactor: "power_core", hydraulics: "cooling" }[kind]);
       }
@@ -6894,20 +6977,20 @@ var CockpitGen = (() => {
       onA += ((online() ? flick ? 0.2 : 1 : 0) - onA) * (flick ? 1 : 0.18);
       if (online() && hull < 0.75 && rnd() < (hull < 0.25 ? 0.03 : hull < 0.5 ? 0.015 : 6e-3)) {
         const j = frameList[rnd() * frameList.length | 0];
-        sparks(xOf(j), yOf(j), 6 + rnd() * 8, false);
+        sparks2(xOf(j), yOf(j), 6 + rnd() * 8, false);
       }
       const dmgd = Object.values(S.damaged).reduce((a, b) => a + b, 0);
       if (online() && dmgd && rnd() < 0.01 * dmgd) {
         const [sx, sy] = MODULE_SPOTS()[rnd() * 3 | 0];
         S.arcs.push({ x: sx, y: sy, t: 4 });
-        sparks(sx, sy - 6, 6, true);
+        sparks2(sx, sy - 6, 6, true);
       }
       if (hull < 0.1 && online() && rnd() < 0.01) {
         const l = liveInst(), ci = l[rnd() * l.length | 0];
         breakInstrument(ci, 2);
         for (let k = 0; k < 5; k++) smokePuff(ci ? ci.cx : 200, ci ? ci.cy : 280, (rnd() - 0.5) * 0.4, -0.3, 120);
         const [sx, sy] = ci ? [ci.cx, ci.cy] : MODULE_SPOTS()[rnd() * 3 | 0];
-        sparks(sx, sy, 40, true);
+        sparks2(sx, sy, 40, true);
         S.rings.push({ x: sx, y: sy, t: 0, big: true });
         S.shake = 12;
         if (!venting && ownFires) addFire(sx, sy, 0.7, ci ? ci.mod || null : null);
@@ -6928,7 +7011,7 @@ var CockpitGen = (() => {
         if (!venting && !zeroG && rnd() < 0.05 * f.i) P.push({ k: "ember", x: f.x + (rnd() - 0.5) * FW * 0.6 * (f.w || 1) * z, y: f.y - (6 + rnd() * 14) * z, vx: (rnd() - 0.5) * 0.3 * z, vy: (-0.5 - rnd() * 0.6) * z, life: 0, max: 30 + rnd() * 40 });
         if (fu.arcs && f.air > 0 && rnd() < 0.07 * f.air) {
           S.arcs.push({ x: f.x + (rnd() - 0.5) * 10, y: f.y - 2, t: 2 + (rnd() * 3 | 0), up: (14 + rnd() * 18 * f.i) * z });
-          if (rnd() < 0.5) sparks(f.x + (rnd() - 0.5) * 8, f.y - 6 - rnd() * 10, 3 + (rnd() * 4 | 0), true, "blue");
+          if (rnd() < 0.5) sparks2(f.x + (rnd() - 0.5) * 8, f.y - 6 - rnd() * 10, 3 + (rnd() * 4 | 0), true, "blue");
         }
       }
       S.fires = S.fires.filter((f) => f.air > 0 || f.heat.some((v) => v));
@@ -7010,7 +7093,7 @@ var CockpitGen = (() => {
         if (m.wires) for (const w of m.wires) {
           const sw = Math.sin(frame * 0.05 + w.ph) * w.sway, [ex, ey] = wire(m.x, m.y, w.len, w.len, (k) => m.x + w.dx * (k / w.len) + sw * (k / w.len) ** 2, w.col);
           px(ex, ey + 1, "#c8a070");
-          if (w.live && online() && rnd() < 0.02) sparks(ex, ey + 1, 4, false);
+          if (w.live && online() && rnd() < 0.02) sparks2(ex, ey + 1, 4, false);
         }
         if (m.smoke && !venting && rnd() < 0.05) smokePuff(m.x, m.y, (rnd() - 0.5) * 0.3, -0.25, 140);
       }
@@ -7125,7 +7208,7 @@ var CockpitGen = (() => {
             px(ex - 1, ey + 1, "#c8a070");
             px(ex + 1, ey + 1, "#c8a070");
             px(ex, ey + 2, "#e0b880");
-            if (w.live && online() && rnd() < 0.025) sparks(ex, ey + 2, 5, false);
+            if (w.live && online() && rnd() < 0.025) sparks2(ex, ey + 2, 5, false);
           }
         }
       }
@@ -7435,7 +7518,7 @@ var CockpitGen = (() => {
         (i.again || (i.again = [])).push(a);
         i.fx = (i.fx || []).concat(againFx(i, a));
       }
-      sparks(x, y, big ? 18 : 8, true);
+      sparks2(x, y, big ? 18 : 8, true);
       if (big) i.smokeT = Math.max(i.smokeT || 0, 240);
     }
     function againFx(i, [x, y, big]) {
@@ -7460,7 +7543,7 @@ var CockpitGen = (() => {
       i.hist = hist.concat([[at3 ? at3[0] | 0 : null, at3 ? at3[1] | 0 : null, i.dmg]]);
       i.fx = makeFx(i);
       if (i.dmg === 2) {
-        sparks(i.cx, i.cy, 22, true);
+        sparks2(i.cx, i.cy, 22, true);
         heavyBlast("crackle", i.cx, i.cy, 12, "electric", "in");
         S.rings.push({ x: i.cx, y: i.cy, t: 0, big: false });
         i.smokeT = 420;
@@ -7496,7 +7579,7 @@ var CockpitGen = (() => {
         }
       }
       breakInstrument(i, 1, at3, false);
-      sparks(at3[0], at3[1], 10, true);
+      sparks2(at3[0], at3[1], 10, true);
       S.rings.push({ x: at3[0], y: at3[1], t: 0, big: false });
       return true;
     }
@@ -7779,7 +7862,7 @@ var CockpitGen = (() => {
           i.smokeT--;
           if (rnd() < 0.07) smokePuff(i.cx + (rnd() - 0.5) * 6, i.cy - 3, (rnd() - 0.5) * 0.3, -0.3, 150);
         }
-        if (modState(i) >= 2 && i.mod && FITTED.has(i.mod) && online() && rnd() < 0.01) sparks(i.cx, i.cy, 5, true);
+        if (modState(i) >= 2 && i.mod && FITTED.has(i.mod) && online() && rnd() < 0.01) sparks2(i.cx, i.cy, 5, true);
       }
       if (!kept) for (const [x, y, c] of S.conFx) px(x, y, c);
       else if (fxPicture()) vx.drawImage(fxC, FX0, 0);
@@ -8146,7 +8229,7 @@ var CockpitGen = (() => {
       emit,
       frame: () => frame,
       wear: () => o.wear !== false,
-      sparks,
+      sparks: sparks2,
       smokePuff
     });
     AN = createAnnihilation({
@@ -8169,7 +8252,7 @@ var CockpitGen = (() => {
       },
       insts: () => INST.filter((i) => i.t !== "switches"),
       breakInstrument: (i, by, at3, big) => breakInstrument(i, by, at3, big),
-      sparks,
+      sparks: sparks2,
       shake: (n) => {
         if (!calm) S.shake = Math.max(S.shake, n);
       },
@@ -8654,11 +8737,11 @@ var CockpitGen = (() => {
   var OUT = 4;
   var SHADOW = 3;
   var hex2 = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  var dz5 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+  var dz4 = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
   var pick2 = (r, t, x, y) => {
     t = Math.max(0, Math.min(1, t)) * (r.length - 1);
     const b = Math.floor(t);
-    return r[Math.min(r.length - 1, b + (dz5(x, y) < t - b ? 1 : 0))];
+    return r[Math.min(r.length - 1, b + (dz4(x, y) < t - b ? 1 : 0))];
   };
   function createPopout(o = {}) {
     const env = o.env || { createCanvas: (w, h) => {
@@ -8701,7 +8784,7 @@ var CockpitGen = (() => {
       const G2 = OUT + INSET, scr = (px, py) => px >= G2 && px < w - G2 && py >= G2 && py < h - G2;
       for (let py = 0; py < ch; py++) for (let px = 0; px < cw; px++) {
         if (sd(px, py) <= 0) continue;
-        if (sd(px - SHADOW + 1, py - SHADOW + 1) <= 0 && dz5(px, py) < 0.6) set(px, py, P.H[0]);
+        if (sd(px - SHADOW + 1, py - SHADOW + 1) <= 0 && dz4(px, py) < 0.6) set(px, py, P.H[0]);
       }
       for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
         const s = sd(px, py);
@@ -8768,7 +8851,7 @@ var CockpitGen = (() => {
         if (o.glare !== false) sx.fillStyle = "#cfe0f0";
         if (o.glare !== false) for (let k = 0; k < s.h * 0.6; k++) for (let j = 0; j < 4; j++) {
           const gx = s.x + s.w - 18 - k + j, gy = s.y + k;
-          if (gx > s.x && dz5(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1);
+          if (gx > s.x && dz4(gx, gy) < (j === 1 || j === 2 ? 0.2 : 0.08)) sx.fillRect(gx, gy, 1, 1);
         }
         const t = Number.isFinite(m.frame) ? m.frame : n;
         sx.fillStyle = t >> 4 & 1 ? "#7dffa0" : "#1f5a34";
@@ -8811,7 +8894,7 @@ var CockpitGen = (() => {
     if (e >= 1) return;
     const a = (1 - e) * 0.8;
     ctx.fillStyle = "#03030a";
-    for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) if (dz5(px, py) < a) ctx.fillRect(px, py, 1, 1);
+    for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) if (dz4(px, py) < a) ctx.fillRect(px, py, 1, 1);
   }
 
   // src/cuts.js

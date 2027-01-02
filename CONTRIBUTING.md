@@ -15,7 +15,7 @@ npm test                          # art, engine, kit, crew and perf tests
 
 - `src/engine.js` is the cockpit (`createCockpit`): one closure per cockpit, no DOM, no clock, no `Math.random`.
 - `src/kit.js` draws the instruments, `src/extras.js` the guns, crew and repair rig,
-  `src/annihilate.js` and `src/palette.js` the ship's end, `src/blast.js` the explosion kit, `src/popout.js` the
+  `src/annihilate.js` and `src/palette.js` the ship's end, `src/blast.js` the explosion kit (made elsewhere: open an issue to change it), `src/popout.js` the
   monitors. Docks and boarding are each game's own. `src/data.js` holds every table.
 - `src/universe.mjs` is a copy of the MultiPirates universe list, kept in a private repo: do not edit it here. Open an
   issue if a ship's facts are wrong.
