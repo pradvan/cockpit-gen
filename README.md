@@ -126,7 +126,7 @@ These are my own games, and every one runs on this kit. Play one to see what it 
 | Game | What cockpit-gen does in it | Play |
 |---|---|---|
 | **[MultiPirates](https://multipirates.com/canopy-down?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | The cockpit you fly the whole game from | Free, in the browser |
-| **[Hardstep](https://radvangames.com/hardstep?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | The walkers' cockpits, glass and damage | Open beta, in the browser |
+| **[Hardstep](https://radvangames.com/hardstep?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | The walkers' cockpits, glass and damage | Early access, in the browser |
 | **[Crush Depth: Unknown](https://radvangames.com/crush-depth?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | Its own copy of the engine, turned into the inside of a WW2 submarine | Out now, in the browser |
 | **[Long Haul](https://multipirates.com/long-haul?utm_source=github&utm_medium=referral&utm_campaign=cockpit-gen-readme)** | The cockpit you trade, mine and fight from | Coming |
 
